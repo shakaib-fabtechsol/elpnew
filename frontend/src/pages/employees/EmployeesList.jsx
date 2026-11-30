@@ -58,6 +58,7 @@ import {
   employeeDocuments,
   documentStanding,
 } from "./employeeData";
+import EmployeeAvatar from "./EmployeePhoto";
 import { can } from "@/lib/access";
 import useDataset from "@/lib/api/useDataset";
 
@@ -231,12 +232,26 @@ const filterFields = (canSeeDocuments) =>
       type: "radio",
       // Only lawyers are admitted to a court, so choosing a level narrows the
       // list to lawyers by the same stroke.
+      // Named as the Lawyers card names them; "All lawyers" is the card itself.
       options: [
         { value: "all", label: "All" },
-        { value: "Trainee", label: "Trainee" },
-        { value: "Primary", label: "Primary" },
-        { value: "Appeal", label: "Appeal" },
+        { value: "any", label: "All lawyers" },
+        { value: "Primary", label: "Trial" },
+        { value: "Appeal", label: "Appellate" },
         { value: "Supreme", label: "Supreme" },
+        { value: "Trainee", label: "Initial" },
+      ],
+    },
+    {
+      key: "leftAs",
+      label: "Reason for Leaving",
+      icon: UserX,
+      type: "radio",
+      options: [
+        { value: "all", label: "All" },
+        { value: "Termination", label: "Termination" },
+        { value: "Resignation", label: "Resignation" },
+        { value: "End of Service", label: "End of Service" },
       ],
     },
     {
@@ -270,7 +285,10 @@ const matches = (row, filters, leaves) =>
           documentsFor(row.id).some((doc) => value.includes(documentStatus(doc)))
         );
       case "practiceLevel":
-        return levelOf(row) === value;
+        return value === "any" ? isLawyerRow(row) : levelOf(row) === value;
+      // Somebody no longer here, by how they left.
+      case "leftAs":
+        return isEndedStatus(row.status) && leftAs(row) === value;
       default:
         return row[key] === value;
     }
@@ -290,6 +308,9 @@ const levelOf = (row) => {
   return "";
 };
 
+/** A lawyer: admitted to a court, or holding the role. */
+const isLawyerRow = (row) => Boolean(levelOf(row)) || row.role === "Lawyer";
+
 /** How somebody no longer here left, where the record says. */
 const leftAs = (row) => {
   const why = [row.managementReason, row.reasonForLeaving].join(" ");
@@ -301,16 +322,6 @@ const leftAs = (row) => {
 
 /** The contract as the sheet words it. */
 const CONTRACT_WORD = { "Indefinite-term": "Permanent", "Fixed-term": "Temporary" };
-
-/** "Mohammed Al Yahyaei" -> "MY": the mark where a photo would be. */
-const initials = (name) =>
-  String(name || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .filter((_, index, all) => index === 0 || index === all.length - 1)
-    .join("")
-    .toUpperCase();
 
 /** Whether an ISO date falls in the current calendar month. */
 const inThisMonth = (iso) =>
@@ -452,9 +463,14 @@ export default function EmployeesList({ adding = false }) {
   );
 
   /** A card toggles its own filter on and off, and leaves the rest alone. */
+  // A breakdown tile means "only this one": pressed again it lets go, and
+  // pressed while its whole card is chosen it narrows to itself.
+  const only = (key, value) =>
+    filters[key] === value ||
+    (Array.isArray(filters[key]) && filters[key].length === 1 && filters[key][0] === value);
   const toggle = (key, value) =>
     narrow(
-      filters[key] === value || (Array.isArray(filters[key]) && filters[key].includes(value))
+      only(key, value)
         ? { ...filters, [key]: undefined }
         : { ...filters, [key]: key === "documentStatus" ? [value] : value }
     );
@@ -462,7 +478,7 @@ export default function EmployeesList({ adding = false }) {
   // The breakdowns under the figures, counted off the same records.
   const omani = active.filter((row) => row.nationality === "Omani").length;
   const share = (n) => (active.length ? Math.round((n / active.length) * 100) : 0);
-  const lawyers = employees.filter((row) => levelOf(row) || row.role === "Lawyer");
+  const lawyers = employees.filter(isLawyerRow);
   const atLevel = (level) => lawyers.filter((row) => levelOf(row) === level).length;
   const inactive = employees.filter((row) => isEndedStatus(row.status));
   const leftBy = (how) => inactive.filter((row) => leftAs(row) === how).length;
@@ -477,7 +493,7 @@ export default function EmployeesList({ adding = false }) {
         : status === "Missing"
           ? missingDocuments
           : expiringDocuments.length,
-    active: Array.isArray(filters.documentStatus) && filters.documentStatus.includes(status),
+    active: only("documentStatus", status),
     onClick: canSeeRestricted ? () => toggle("documentStatus", status) : undefined,
   });
   const levelTile = (label, level) => ({
@@ -486,6 +502,17 @@ export default function EmployeesList({ adding = false }) {
     active: filters.practiceLevel === level,
     onClick: () => toggle("practiceLevel", level),
   });
+  const leftTile = (label) => ({
+    label,
+    value: leftBy(label),
+    active: filters.leftAs === label,
+    onClick: () => toggle("leftAs", label),
+  });
+  // The Documents card as a whole: every paper that needs somebody to act.
+  const DOCUMENT_PROBLEMS = ["Missing", "Expiring Soon", "Expired"];
+  const allDocumentProblems =
+    Array.isArray(filters.documentStatus) &&
+    DOCUMENT_PROBLEMS.every((status) => filters.documentStatus.includes(status));
 
   const summary = [
     {
@@ -528,6 +555,9 @@ export default function EmployeesList({ adding = false }) {
         levelTile("Supreme", "Supreme"),
         levelTile("Initial", "Trainee"),
       ],
+      // The card itself: every lawyer, whatever the court.
+      active: filters.practiceLevel === "any",
+      onClick: () => toggle("practiceLevel", "any"),
     },
     {
       key: "leave",
@@ -551,6 +581,11 @@ export default function EmployeesList({ adding = false }) {
         documentTile("Expiring Soon", "Expiring Soon", "orange"),
         documentTile("Expired", "Expired", "red"),
       ],
+      // The card itself: missing, expiring and expired together.
+      active: allDocumentProblems,
+      onClick: canSeeRestricted
+        ? () => narrow({ ...filters, documentStatus: allDocumentProblems ? undefined : DOCUMENT_PROBLEMS })
+        : undefined,
     },
     {
       key: "inactive",
@@ -558,11 +593,7 @@ export default function EmployeesList({ adding = false }) {
       tone: "red",
       value: inactive.length,
       label: "Inactive Employees",
-      tiles: [
-        { label: "Termination", value: leftBy("Termination") },
-        { label: "Resignation", value: leftBy("Resignation") },
-        { label: "End of Service", value: leftBy("End of Service") },
-      ],
+      tiles: [leftTile("Termination"), leftTile("Resignation"), leftTile("End of Service")],
       active: filters.status === "Inactive",
       onClick: () => toggle("status", "Inactive"),
     },
@@ -583,12 +614,8 @@ export default function EmployeesList({ adding = false }) {
       // administrative information.
       render: (value, row) => (
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-slate-100 text-base font-semibold text-primary"
-          >
-            {initials(value)}
-          </span>
+          {/* Their photo where one is on file, their initials otherwise. */}
+          <EmployeeAvatar employee={row} className="size-12 text-base" />
           <div className="min-w-0 space-y-0.5">
             <button
               type="button"

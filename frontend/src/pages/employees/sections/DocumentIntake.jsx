@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,6 @@ import {
   ChevronDown,
   CircleAlert,
   CircleX,
-  CloudUpload,
   Eye,
   File,
   FileSignature,
@@ -25,11 +24,11 @@ import {
   Trash2,
   TriangleAlert,
   Upload,
-  X,
   ImagePlus as ImageUser,
 } from "lucide-react";
 import { Loader } from "@/components/shared/Loader";
-import { INTAKE_ACCEPT, INTAKE_TYPES, intakeFileProblem, intakeType } from "../documentIntake";
+import FileDrop from "@/components/shared/FileDrop";
+import { INTAKE_ACCEPT, INTAKE_TYPES, intakeFileProblem } from "../documentIntake";
 
 /** Each kind's mark and colour, on its tile and its chip in the table. */
 const LOOK = {
@@ -101,9 +100,11 @@ function RowAction({ label, onClick, danger, children }) {
  *
  * Papers can be dropped several at once without saying what they are: each
  * is classified, read, mapped onto the profile and checked against the
- * others, and the draft is filled. A tile's + uploads a paper already known
- * to be of that kind. A kind guessed wrong is put right in the table, and the
- * paper is read again as that kind.
+ * others, and the draft is filled. A tile (or its +) opens the file picker
+ * for a paper already known to be of that kind, and takes files dropped on
+ * it the same way; Upload Documents opens the picker for several papers of
+ * any kind at once. There is no window in between. A kind guessed wrong is
+ * put right in the table, and the paper is read again as that kind.
  */
 export default function DocumentIntake({
   intake,
@@ -123,64 +124,42 @@ export default function DocumentIntake({
   note = "Upload employee documents. SADEED will classify them, extract the information and automatically fill the employee profile.",
 }) {
   const { docs, busy, summary } = intake;
-  const rows = [...filed.map((paper) => ({ ...paper, filed: true })), ...docs];
-  // The upload panel: closed, open for any paper (""), or for one kind.
-  const [uploading, setUploading] = useState(null);
+  // A paper filed on the record the moment it was read is listed once, with
+  // the papers on file.
+  const rows = [...filed.map((paper) => ({ ...paper, filed: true })), ...docs.filter((doc) => !doc.filedId)];
   const [problem, setProblem] = useState("");
+  // Files dropped anywhere on the step that is not a card: kind found by reading.
   const [dragging, setDragging] = useState(false);
-  const inputRef = useRef(null);
-  const panelRef = useRef(null);
   // The row whose paper is being replaced, while its file is chosen.
   const replaceRef = useRef(null);
   const replacing = useRef(null);
-  const open = uploading !== null;
 
-  // The upload panel closes on a click anywhere outside it, or on Escape.
-  // A click on another tile closes it here and opens it again for that kind.
-  useEffect(() => {
-    if (!open) return;
-    const close = () => {
-      setUploading(null);
-      setProblem("");
-      setDragging(false);
-    };
-    const onPointer = (e) => {
-      if (panelRef.current && !panelRef.current.contains(e.target)) close();
-    };
-    const onKey = (e) => e.key === "Escape" && close();
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const openPanel = (typeKey) => {
-    setUploading(typeKey);
-    setProblem("");
-  };
-  const closePanel = () => {
-    setUploading(null);
-    setProblem("");
-    setDragging(false);
-  };
-
-  /** Every file that can be taken is; the rest are named and why. */
-  const take = (fileList) => {
+  /** Every file that can be taken is, read at once; the rest are named and why. */
+  const take = (fileList, typeKey = null) => {
     const files = [...fileList];
     const wrong = files.map(intakeFileProblem).filter(Boolean);
     const good = files.filter((file) => !intakeFileProblem(file));
-    if (good.length) intake.upload(good, uploading || null);
-    if (wrong.length) setProblem(wrong.join(" "));
-    else closePanel();
+    if (good.length) intake.upload(good, typeKey);
+    setProblem(wrong.join(" "));
   };
-
-  const kind = uploading ? intakeType(uploading)?.label : "";
 
   return (
     <Card>
-      <CardContent className="relative p-4 sm:p-6">
+      <CardContent
+        className={cn("relative p-4 sm:p-6", dragging && "ring-2 ring-inset ring-blue-600/40")}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (e.dataTransfer.files?.length) take(e.dataTransfer.files);
+        }}
+      >
         {/* The step's head, as every step of Add Employee has it, with the
             way to upload any paper without saying first what it is. */}
         <div className="mb-6 flex flex-wrap items-center gap-3 border-b pb-4">
@@ -191,137 +170,76 @@ export default function DocumentIntake({
             <p className="text-sm text-primary/75">{note}</p>
           </div>
           {progress}
-          <Button type="button" variant="outline" onClick={() => openPanel("")}>
+          {/* Several papers of any kind at once: the picker opens straight
+              away, and each paper's kind is found by reading it. */}
+          <FileDrop
+            accept={INTAKE_ACCEPT}
+            multiple
+            onFiles={(files) => take(files)}
+            className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium text-primary shadow-xs transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <Upload className="me-2 h-4 w-4" aria-hidden="true" />
             Upload Documents
-          </Button>
+          </FileDrop>
         </div>
 
         {setup && <div className="mb-6">{setup}</div>}
 
-        {/* One tile per kind of paper; the + under it adds one of that kind. */}
-        {/* As many to a row as fit, all the same width - the setup answers
+        {/* One tile per kind of paper. Pressing it (or its +) opens the file
+            picker for that kind; a file dropped on it is taken as that kind.
+            As many to a row as fit, all the same width - the setup answers
             decide how many cards there are. */}
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))" }}>
           {types.map((type) => {
             const look = LOOK[type.key];
             const Icon = look.icon;
+            const count = docs.filter((doc) => doc.typeKey === type.key).length;
             return (
-              <button
+              <FileDrop
                 key={type.key}
-                type="button"
-                onClick={() => openPanel(type.key)}
-                className={cn(
-                  "flex flex-col items-center gap-2 rounded-xl border bg-blue-50/30 px-2 py-3 text-center transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  uploading === type.key && "border-blue-600 bg-blue-50"
-                )}
+                accept={INTAKE_ACCEPT}
+                // One photo; any other paper may come in several files (a
+                // card's front and back, a contract's pages).
+                multiple={type.key !== "photo"}
+                onFiles={(files) => take(files, type.key)}
+                label={"Upload " + type.label}
+                className="group relative flex flex-col items-center gap-2 rounded-xl border bg-blue-50/30 px-2 py-3 text-center transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span
-                  aria-hidden="true"
-                  className={cn("flex size-12 items-center justify-center rounded-lg", look.tile)}
-                >
-                  <Icon className="size-6" strokeWidth={1.75} />
-                </span>
-                <span className="flex min-h-10 items-center text-sm font-medium leading-tight text-primary">
-                  {type.label}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="flex size-8 items-center justify-center rounded-full bg-white text-primary shadow-sm"
-                >
-                  <Plus className="size-4" />
-                </span>
-                <span className="sr-only">Upload {type.label}</span>
-              </button>
+                {({ dragging: over }) => (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={cn("flex size-12 items-center justify-center rounded-lg", look.tile)}
+                    >
+                      <Icon className="size-6" strokeWidth={1.75} />
+                    </span>
+                    <span className="flex min-h-10 items-center text-sm font-medium leading-tight text-primary">
+                      {over ? "Drop to upload" : type.label}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-8 items-center justify-center rounded-full bg-white text-primary shadow-sm transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
+                    >
+                      <Plus className="size-4" />
+                    </span>
+                    {count > 0 && (
+                      <span className="absolute end-2 top-2 rounded-full bg-green-600 px-1.5 text-[11px] font-semibold text-white">
+                        {count}
+                      </span>
+                    )}
+                  </>
+                )}
+              </FileDrop>
             );
           })}
         </div>
-
-        {/* Where papers are dropped or chosen, over the tiles' right side. */}
-        {open && (
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label="Upload Documents"
-            className="absolute end-4 top-4 z-20 w-[calc(100%-2rem)] space-y-4 rounded-xl border bg-card p-5 shadow-xl sm:end-6 sm:top-6 sm:w-md"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-lg font-bold text-primary">
-                Upload Document
-                <span className="ms-2 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                  {kind || "Type detected automatically"}
-                </span>
-              </h3>
-              <button
-                type="button"
-                onClick={closePanel}
-                className="rounded-md p-1 text-primary hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="size-5" aria-hidden="true" />
-                <span className="sr-only">Close</span>
-              </button>
-            </div>
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                if (e.dataTransfer.files?.length) take(e.dataTransfer.files);
-              }}
-              onClick={() => inputRef.current?.click()}
-              className={cn(
-                "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors",
-                dragging ? "border-blue-600 bg-blue-50" : "border-blue-200 bg-blue-50/30"
-              )}
-            >
-              <span className="flex size-14 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                <CloudUpload className="size-7" aria-hidden="true" />
-              </span>
-              <p className="font-semibold text-primary">Drag &amp; drop your files here</p>
-              <p className="text-sm text-primary/75">or click to browse - several at once</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  inputRef.current?.click();
-                }}
-              >
-                <Upload className="me-2 h-4 w-4" aria-hidden="true" />
-                Browse Files
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                Supported formats: PDF, JPG, JPEG, PNG (Max 10 MB each)
-              </p>
-              <input
-                ref={inputRef}
-                type="file"
-                multiple
-                accept={INTAKE_ACCEPT}
-                className="hidden"
-                onChange={(e) => {
-                  const files = e.target.files;
-                  if (files?.length) take(files);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-            {problem && (
-              <p role="alert" className="text-sm text-destructive">
-                {problem}
-              </p>
-            )}
-            <div className="flex justify-end border-t pt-4">
-              <Button type="button" variant="outline" onClick={closePanel}>
-                Cancel
-              </Button>
-            </div>
-          </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Click a card or drag files onto it. PDF, JPG, JPEG or PNG, up to 10 MB each.
+        </p>
+        {problem && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {problem}
+          </p>
         )}
 
         {/* The file that replaces a row's paper, chosen from the row. */}
@@ -464,6 +382,15 @@ export default function DocumentIntake({
           </p>
         )}
         {docs
+          .filter((doc) => doc.fileLater)
+          .map((doc) => (
+            <p key={"later" + doc.id} role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span className="font-semibold">{doc.fileName}: </span>
+              read, and will be filed when you press Save
+              {doc.fileProblem ? " (" + doc.fileProblem.replace(/\.$/, "") + ")" : ""}.
+            </p>
+          ))}
+        {docs
           .filter((doc) => doc.problem || doc.duplicateOf)
           .map((doc) => (
             <p key={doc.id} role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -526,6 +453,60 @@ export default function DocumentIntake({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** A value as a person reads it: a list as words, nothing as a dash. */
+const shown = (value) =>
+  Array.isArray(value) ? value.join(", ") || "-" : value === undefined || value === null || value === "" ? "-" : String(value);
+
+/**
+ * On a saved record: what the papers just added did to it - every field
+ * filled or updated, its new value and the one it had before, and the paper
+ * it came from. On Documents all of them, each with its tab; on a tab only
+ * its own. The fields are changed on the form; Save keeps them.
+ */
+export function IntakeChanges({ items, tabs = null, onOpenTab }) {
+  if (!items.length) return null;
+  const tabLabel = (key) => tabs?.find((tab) => tab.key === key)?.label;
+  return (
+    <section className="space-y-3 rounded-xl border border-green-200 bg-green-50/60 p-4">
+      <h3 className="flex flex-wrap items-center gap-2 font-bold text-green-800">
+        <Check className="size-5" aria-hidden="true" />
+        Updated from documents ({items.length})
+        <span className="text-sm font-normal text-green-900/80">
+          - the fields below were filled in from the latest papers. Check them, then press Save to keep them.
+        </span>
+      </h3>
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((item) => (
+          <li key={item.key} className="rounded-lg border border-green-200 bg-white px-3 py-2 text-sm">
+            <p className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-primary">{item.label}</span>
+              {tabs && onOpenTab && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTab(item.tab)}
+                  className="shrink-0 text-xs font-medium text-record-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {tabLabel(item.tab) || "Open"} →
+                </button>
+              )}
+            </p>
+            <p className="mt-0.5 break-words text-primary">{shown(item.value)}</p>
+            {item.was !== undefined && (
+              <p className="break-words text-xs text-primary/60">
+                was: <span className="line-through">{shown(item.was)}</span>
+              </p>
+            )}
+            <p className="text-xs text-primary/60">
+              from {item.source}
+              {item.status === "Conflict" || item.status === "Review required" ? " · needs review" : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

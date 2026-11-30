@@ -302,14 +302,20 @@ export function extractDemo(doc) {
 /**
  * Maps what the papers read into the draft.
  *
- * For every field the papers carry, the candidates are put in the order the
- * field's sources are believed in. A value the user has confirmed, or typed
- * themselves, is never written over. Where papers disagree the first is
- * filled but marked a conflict, to be confirmed; where the reading is unsure
- * it is marked for review. Every value is kept with its source document, its
- * confidence and its review status.
+ * For every field the papers carry, the candidates are put in order: the
+ * latest upload first, then the order the field's sources are believed in.
+ * A value the user has confirmed, or typed themselves, is never written
+ * over. Where papers disagree the first is filled but marked a conflict, to
+ * be confirmed; where the reading is unsure it is marked for review. Every
+ * value is kept with its source document, its confidence and its review
+ * status.
+ *
+ * `saved` is the record as last saved, when papers are added to an existing
+ * employee. What the record already held is not something typed: the newest
+ * paper updates it, and the value it replaced is kept as `was`, so the
+ * change can be shown and undone.
  */
-export function mapExtraction(docs, current, previous) {
+export function mapExtraction(docs, current, previous, saved = null) {
   const candidates = {};
   docs
     .filter((doc) => doc.status === "processed" || doc.status === "review")
@@ -320,6 +326,8 @@ export function mapExtraction(docs, current, previous) {
           confidence: read.confidence,
           source: doc.fileName,
           typeKey: doc.typeKey,
+          // Which upload it came in: a later one is believed first.
+          batch: doc.batch || 0,
         });
       });
     });
@@ -341,18 +349,30 @@ export function mapExtraction(docs, current, previous) {
     if (meta[key]) return;
     const before = previous[key];
     const now = current[key];
+    // On a saved record: the value it was saved with, not changed since.
+    const fromRecord = Boolean(saved) && String(now ?? "") === String(saved[key] ?? "");
     // Typed by the user - over nothing, or over what a paper had filled.
     // An empty list (Languages starts as []) is nothing typed, as "" is.
-    if (!isEmptyValue(now) && (!before || String(now) !== String(before.value))) {
+    if (!isEmptyValue(now) && !fromRecord && (!before || String(now) !== String(before.value))) {
       meta[key] = { value: now, source: "Entered manually", confidence: 100, status: "Confirmed", candidates: list };
       return;
     }
     const order = sourceOrder(key);
     const ranked = [...list].sort(
-      (a, b) => order.indexOf(a.typeKey) - order.indexOf(b.typeKey) || b.confidence - a.confidence
+      (a, b) =>
+        b.batch - a.batch ||
+        order.indexOf(a.typeKey) - order.indexOf(b.typeKey) ||
+        b.confidence - a.confidence
     );
     const top = ranked[0];
     const distinct = [...new Set(ranked.map((c) => String(c.value)))];
+    // What the record said before a paper changed it.
+    const was =
+      before?.was !== undefined
+        ? before.was
+        : fromRecord && !isEmptyValue(now) && String(now) !== String(top.value)
+          ? now
+          : undefined;
     meta[key] = {
       value: top.value,
       source: top.source,
@@ -364,6 +384,7 @@ export function mapExtraction(docs, current, previous) {
             ? "Review required"
             : "Auto-filled",
       candidates: ranked,
+      ...(was !== undefined && { was }),
     };
     if (String(now ?? "") !== String(top.value)) fills[key] = top.value;
   });

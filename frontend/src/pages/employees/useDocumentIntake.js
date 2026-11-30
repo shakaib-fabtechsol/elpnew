@@ -13,15 +13,19 @@ const READ_MS = 900;
  * classify, extract, map to fields, detect conflicts, fill the draft - and
  * writes only into fields the user has not confirmed or typed themselves.
  */
-export function useDocumentIntake(formData, setFormData) {
+export function useDocumentIntake(formData, setFormData, saved = null) {
   const [docs, setDocs] = useState([]);
   const [meta, setMeta] = useState({});
   // Read by the timers, which outlive the render they were started from.
-  const latest = useRef({ formData, docs, meta });
+  // `saved` is the record as last saved, when papers are added to an
+  // existing employee (see mapExtraction).
+  const latest = useRef({ formData, docs, meta, saved });
   useEffect(() => {
-    latest.current = { formData, docs, meta };
+    latest.current = { formData, docs, meta, saved };
   });
   const nextId = useRef(0);
+  // Each upload is numbered, so the latest paper is believed first.
+  const nextBatch = useRef(0);
 
   /**
    * What one paper says. Read by the AI on the server; where no AI is
@@ -56,11 +60,11 @@ export function useDocumentIntake(formData, setFormData) {
 
   /** Puts one paper's reading in its place, then maps everything read into the draft. */
   const settle = (id, reading) => {
-    const { docs: now, formData: current, meta: previous } = latest.current;
+    const { docs: now, formData: current, meta: previous, saved: record } = latest.current;
     // Removed, or replaced by another copy, while it was being read.
     if (!now.some((doc) => doc.id === id)) return;
     const read = now.map((doc) => (doc.id === id ? { ...doc, ...reading } : doc));
-    const { meta: mapped, fills } = mapExtraction(read, current, previous);
+    const { meta: mapped, fills } = mapExtraction(read, current, previous, record);
     latest.current = { ...latest.current, docs: read, meta: mapped };
     setDocs(read);
     setMeta(mapped);
@@ -82,10 +86,11 @@ export function useDocumentIntake(formData, setFormData) {
         });
     }, READ_MS);
 
-  const fromFile = (file, typeKey) => {
+  const fromFile = (file, typeKey, batch) => {
     nextId.current += 1;
     return {
       id: nextId.current,
+      batch,
       fileName: file.name,
       fileUrl: URL.createObjectURL(file),
       // The copy itself, sent to the API when the paper is filed.
@@ -99,15 +104,18 @@ export function useDocumentIntake(formData, setFormData) {
 
   /** Several papers at once; each is classified unless a kind was chosen. */
   const upload = (files, typeKey) => {
-    const added = files.map((file) => fromFile(file, typeKey));
+    nextBatch.current += 1;
+    const added = files.map((file) => fromFile(file, typeKey, nextBatch.current));
     setDocs((prev) => [...prev, ...added]);
     readLater(added.map((doc) => doc.id));
   };
 
   /** A new copy of a paper, read afresh in its place. */
   const replace = (id, file) => {
+    nextBatch.current += 1;
+    const batch = nextBatch.current;
     setDocs((prev) =>
-      prev.map((doc) => (doc.id === id ? { ...fromFile(file, null), id } : doc))
+      prev.map((doc) => (doc.id === id ? { ...fromFile(file, null, batch), id } : doc))
     );
     readLater([id]);
   };
@@ -124,7 +132,7 @@ export function useDocumentIntake(formData, setFormData) {
     const rest = docs.filter((doc) => doc.id !== id);
     setDocs(rest);
     // What only that paper said is no longer sourced; what the user settled stays.
-    const { meta: mapped } = mapExtraction(rest, formData, meta);
+    const { meta: mapped } = mapExtraction(rest, formData, meta, saved);
     setMeta(mapped);
   };
 
@@ -141,6 +149,13 @@ export function useDocumentIntake(formData, setFormData) {
       [key]: { ...prev[key], value, source: source || prev[key]?.source, status: "Confirmed" },
     }));
     setFormData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  /** Notes kept on one paper: that it is being filed, or has been, on the record. */
+  const mark = (id, patch) => {
+    const next = latest.current.docs.map((doc) => (doc.id === id ? { ...doc, ...patch } : doc));
+    latest.current = { ...latest.current, docs: next };
+    setDocs(next);
   };
 
   /** A fresh start, for another employee being added. */
@@ -191,6 +206,7 @@ export function useDocumentIntake(formData, setFormData) {
     remove,
     reprocess,
     confirm,
+    mark,
     reset,
   };
 }

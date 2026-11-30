@@ -49,7 +49,10 @@ const TILE_INK = {
  *   value    the figure
  *   note     { text, icon: "trend" | "dot", tone } - the foot strip's message
  *   tiles    [{ label, value, tone, onClick, active }] - the foot strip's breakdown
- *   onClick  pressing the card (a filter, usually); `active` marks it chosen
+ *   onClick  pressing the card (a filter, usually); `active` marks it chosen.
+ *            SADEED's rule: a card with a breakdown filters at both levels -
+ *            the card itself (its title or figure) by the whole category,
+ *            each tile by its own part. Give both `onClick`s.
  *   status   the state of the data the figure is counted from (useDataset's
  *            status): "loading" draws placeholders where the figures go,
  *            "failed" a dash - never a 0 that is not true

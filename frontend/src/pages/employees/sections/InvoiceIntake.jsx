@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import {
   BadgeCheck,
   Building2,
@@ -11,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { Loader } from "@/components/shared/Loader";
+import FileDrop from "@/components/shared/FileDrop";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { amountValue } from "@/lib/money";
@@ -199,8 +199,6 @@ export function InvoiceAnalysis({ invoice, risk, title = "AI Invoice Analysis", 
  * the AI reads it before anything else is asked.
  */
 export default function InvoiceIntake({ invoice, risk, analyzing, onPick, onClear }) {
-  const input = useRef(null);
-  const [over, setOver] = useState(false);
 
   if (analyzing) {
     return (
@@ -219,46 +217,25 @@ export default function InvoiceIntake({ invoice, risk, analyzing, onPick, onClea
   const take = (file) => file && onPick(file);
   return (
     <section className="space-y-3">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          take(e.dataTransfer.files?.[0]);
-        }}
-        className={cn(
-          "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors",
-          over ? "border-primary bg-blue-50" : "border-blue-200 bg-blue-50/30"
-        )}
+      {/* The whole zone opens the file picker, and takes a file dropped on it. */}
+      <FileDrop
+        as="div"
+        accept=".pdf,.jpg,.jpeg,.png"
+        onFiles={(files) => take(files[0])}
+        label="Upload the invoice"
+        className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/30 px-4 py-10 text-center transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        draggingClassName="border-primary bg-blue-50"
       >
         <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-white text-primary shadow-sm">
           <CloudUpload className="size-7" />
         </span>
         <p className="text-lg font-bold text-primary">Upload the invoice</p>
         <p className="max-w-xl text-sm text-primary/75">
-          Drag and drop the invoice here, or browse for it. The AI reads the invoice number, supplier, purpose,
+          Click here or drop the invoice on this box. The AI reads the invoice number, supplier, purpose,
           amount and VAT, and fills in the request for you.
         </p>
-        <Button type="button" variant="outline" onClick={() => input.current?.click()}>
-          Browse Files
-        </Button>
         <p className="text-xs text-primary/60">PDF, JPG or PNG - up to 10 MB</p>
-        <input
-          ref={input}
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            take(file);
-          }}
-        />
-      </div>
+      </FileDrop>
       <p className="flex items-start gap-2 rounded-lg bg-blue-50/60 px-4 py-2.5 text-sm text-primary/80">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
         The invoice is checked for duplicates and repeated claims, and given a risk rating before the request is

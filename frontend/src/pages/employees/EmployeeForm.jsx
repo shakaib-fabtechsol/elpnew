@@ -156,7 +156,8 @@ import { can } from "@/lib/access";
 import SystemPermissionsSection from "./sections/SystemPermissionsSection";
 import { createdRequest } from "@/lib/api/modules/unified";
 import GeneralRequestSection from "./sections/GeneralRequestSection";
-import DocumentIntake, { IntakeReview } from "./sections/DocumentIntake";
+import DocumentIntake, { IntakeChanges, IntakeReview } from "./sections/DocumentIntake";
+import EmployeeAvatar from "./EmployeePhoto";
 import {
   INTAKE_FIELDS,
   isLawyer,
@@ -1711,7 +1712,37 @@ export default function EmployeeForm({ self }) {
   }, [photoPaper?.id]);
   // The papers uploaded on Document Intake while a new employee is added, and
   // every value they filled with its source, confidence and review status.
-  const intake = useDocumentIntake(formData, setFormData);
+  // On a saved record, what it was saved with: a newer paper may update it
+  // (the value it replaced is kept to be shown), where while adding only an
+  // empty field is filled.
+  const savedValues = useMemo(() => (record && !isAdding ? toFormData(record) : null), [record, isAdding]);
+  const intake = useDocumentIntake(formData, setFormData, savedValues);
+
+  // On a saved record a paper is filed as soon as it has been read - there is
+  // no Save to press for the paper itself. One the API will not file yet (a
+  // Civil ID whose number is not saved on the record) waits for Save.
+  useEffect(() => {
+    if (!record?.id || isAdding) return;
+    intake.docs
+      .filter((doc) => (doc.status === "processed" || doc.status === "review") && doc.file && !doc.filedId && !doc.filing && !doc.fileLater)
+      .forEach(async (doc) => {
+        intake.mark(doc.id, { filing: true });
+        try {
+          const paper = await documentsApi.upload(record.id, {
+            type: intakeType(doc.typeKey)?.fileAs || "Other",
+            file: doc.file,
+            number: doc.number,
+            expiry: doc.expiry,
+          });
+          intake.mark(doc.id, { filing: false, filedId: paper.id });
+          setDocuments(documentsFor(record.id));
+        } catch (error) {
+          intake.mark(doc.id, { filing: false, fileLater: true, fileProblem: error?.message || "" });
+        }
+      });
+    // The papers' readings are what decide it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intake.docs, record?.id, isAdding]);
 
   /*
    * The draft of a new employee, kept in this browser as it is filled in, so
@@ -1923,7 +1954,8 @@ export default function EmployeeForm({ self }) {
    */
   const fileIntakePapers = async (employeeId, papers) => {
     for (const doc of papers) {
-      if (!doc.file) continue;
+      // Already filed the moment it was read (a saved record).
+      if (!doc.file || doc.filedId) continue;
       await attempt(() =>
         documentsApi.upload(employeeId, {
           type: intakeType(doc.typeKey)?.fileAs || "Other",
@@ -2412,7 +2444,13 @@ export default function EmployeeForm({ self }) {
   // the papers are read, or once completing has been tried.
   const marking = isAdding && (intake.settled || finalTried);
   const missingMarks = marking ? intake.missingKeys : [];
-  const reviewMarks = marking ? intake.reviewKeys.filter((key) => !missingMarks.includes(key)) : [];
+  // On a saved record, papers added mark what they left to review; a field
+  // the record never had is not marked missing - older records predate many
+  // of the fields the form now asks for.
+  const reviewMarks =
+    marking || (!isAdding && intake.settled)
+      ? intake.reviewKeys.filter((key) => !missingMarks.includes(key))
+      : [];
   // Which steps still hold a gap, or a value to review - shown on the bar.
   const stepFlags = {};
   // What needs doing on each step, said under it on the bar.
@@ -2489,11 +2527,24 @@ export default function EmployeeForm({ self }) {
       .map((key) => markRule([key], "#dc2626", serverErrors[key].message.replace(/["\\]/g, "")))
       .join("");
   // The values on the open step that still wait on a person.
-  const reviewHere = marking
-    ? reviewMarks
-        .filter((key) => stepOfPart(fieldStep(key)) === step)
-        .map((key) => ({ key, label: INTAKE_FIELDS[key]?.label || key, entry: intake.meta[key] }))
-    : [];
+  const reviewHere = reviewMarks
+    .filter((key) => stepOfPart(fieldStep(key)) === (isAdding ? step : profileTab))
+    .map((key) => ({ key, label: INTAKE_FIELDS[key]?.label || key, entry: intake.meta[key] }));
+  // On a saved record: every field the papers just filled or updated, with
+  // the value it had before - on its own tab, and all of them on Documents.
+  const paperChanges = isAdding
+    ? []
+    : Object.entries(intake.meta)
+        .filter(([key, entry]) => entry.source !== "Entered manually" && INTAKE_FIELDS[key])
+        .map(([key, entry]) => ({
+          key,
+          label: INTAKE_FIELDS[key].label,
+          tab: stepOfPart(fieldStep(key)),
+          value: formData[key],
+          was: entry.was,
+          source: entry.source,
+          status: entry.status,
+        }));
 
   // The month's pay, worked out from its parts rather than typed, so the
   // totals can never disagree with the lines they add up.
@@ -2850,9 +2901,13 @@ export default function EmployeeForm({ self }) {
                 <span className="font-semibold text-primary" aria-current="page">{record.shortName || record.name}</span>
               </nav>
               <div className="flex items-center gap-4">
-                <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-menu-selected">
-                  <UserCog strokeWidth={1.5} aria-hidden="true" className="size-8 text-primary" />
-                </span>
+                {/* Their photo where one is on file - the latest uploaded. */}
+                <EmployeeAvatar
+                  employee={record}
+                  papers={documents}
+                  className="size-16 bg-menu-selected"
+                  fallback={<UserCog strokeWidth={1.5} aria-hidden="true" className="size-8 text-primary" />}
+                />
                 <span aria-hidden="true" className="h-12 w-px bg-container-border" />
                 {/* The name on record, not one being retyped in a correction. */}
                 <h1 className="text-2xl font-bold text-primary">{record.shortName || record.name}</h1>
@@ -2894,6 +2949,15 @@ export default function EmployeeForm({ self }) {
                   Changes saved.
                 </p>
               )}
+              {/* What the papers just added did to the record: all of it on
+                  Documents, each tab's own on that tab - then Save keeps it. */}
+              <IntakeChanges
+                items={profileTab === "documents" ? paperChanges : paperChanges.filter((item) => item.tab === profileTab)}
+                tabs={profileTab === "documents" ? profileSteps : null}
+                onOpenTab={openProfileTab}
+              />
+              {fieldMarkCss && <style>{fieldMarkCss}</style>}
+              <IntakeReview items={reviewHere} onConfirm={intake.confirm} />
             </div>
           )}
 
