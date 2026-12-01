@@ -61,14 +61,23 @@ class TextExtractor
                 // layout analysis splits them into two columns.
                 $text .= $this->ocr($prepared, $this->languages(), 4)."\n";
                 $mrz .= $this->ocr($prepared, 'eng', 6, self::MRZ_CHARS)."\n";
+                // Telling what a paper is needs one reading, not three.
+                if (! $quick) {
+                    // Without PHP's image functions (GD) there is no black-and-
+                    // white copy: the same paper is then read again as it is,
+                    // as a block and as scattered text - Tesseract's own
+                    // thresholding still reads those right where the column
+                    // reading misread a digit.
+                    $bw = $this->blackAndWhite($image);
+                    $again = $bw ?? $prepared;
+                    $variants[0][] = $this->ocr($again, $this->languages(), 6);
+                    $variants[1][] = $this->ocr($again, $this->languages(), 11);
+                    if ($bw) {
+                        @unlink($bw);
+                    }
+                }
                 if ($prepared !== $image) {
                     @unlink($prepared);
-                }
-                // Telling what a paper is needs one reading, not three.
-                if (! $quick && ($bw = $this->blackAndWhite($image))) {
-                    $variants[0][] = $this->ocr($bw, $this->languages(), 6);
-                    $variants[1][] = $this->ocr($bw, $this->languages(), 11);
-                    @unlink($bw);
                 }
             }
         } finally {

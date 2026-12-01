@@ -767,6 +767,15 @@ final class StandardPaperReader
         }
         $words = preg_split('/\s+/', trim(preg_replace('/[^A-Za-z\' -]/', ' ', $found['value'])));
         $words = array_values(array_filter($words, fn ($w) => strlen($w) > 1 || $w === 'A'));
+        // Two letters at either end of a name are OCR crumbs ("... Mohammed Ie"),
+        // unless they are part of a name ("Al", "El", "Bu").
+        $crumb = fn ($w) => strlen($w) <= 2 && ! in_array(strtolower($w), ['al', 'el', 'bu', 'bn'], true);
+        while ($words && $crumb(end($words))) {
+            array_pop($words);
+        }
+        while ($words && $crumb($words[0])) {
+            array_shift($words);
+        }
         if (count($words) < 2 || count($words) > 7) {
             return null;
         }
