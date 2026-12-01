@@ -17,7 +17,12 @@ export default function ApiNotice() {
 
   useEffect(() => {
     if (!notice || notice.sticky) return undefined;
-    const timer = setTimeout(() => setNotice(null), notice.lines?.length ? 10000 : 6000);
+    // A confirmation goes after two seconds (the client's rule); a refusal
+    // stays long enough to read what to correct.
+    const timer = setTimeout(
+      () => setNotice(null),
+      notice.tone === "success" ? 2000 : notice.lines?.length ? 10000 : 6000
+    );
     return () => clearTimeout(timer);
   }, [notice]);
 

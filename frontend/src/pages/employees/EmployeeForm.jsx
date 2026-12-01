@@ -1655,8 +1655,14 @@ export default function EmployeeForm({ self }) {
   const [requestsTab, setRequestsTab] = useState(justCreated?.key || REQUEST_CATEGORIES[0].items[0].key);
   // What is open under Employee Management: nothing until a card is chosen.
   const [managementTab, setManagementTab] = useState(MANAGEMENT_ITEMS[0].key);
-  // Said once Employee Information has been saved, until the person moves on.
+  // Said once Employee Information has been saved - for two seconds, as
+  // every confirmation in SADEED (the client's rule).
   const [profileSaved, setProfileSaved] = useState(false);
+  useEffect(() => {
+    if (!profileSaved) return undefined;
+    const timer = setTimeout(() => setProfileSaved(false), 2000);
+    return () => clearTimeout(timer);
+  }, [profileSaved]);
   // Which side of Financial Benefits is open. Held here because the tabs
   // that choose it sit in the section's heading, which this page draws.
   const [benefitsTab, setBenefitsTab] = useState(

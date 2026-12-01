@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   Banknote,
+  Bot,
   CalendarDays,
   Check,
   ChevronDown,
@@ -14,7 +15,9 @@ import {
   Info,
   LayoutGrid,
   ListChecks,
+  Paperclip,
   Plus,
+  Save,
   Send,
   Sparkles,
   Type,
@@ -27,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DateField from "@/components/shared/DateField";
+import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
 import { unifiedApi, valuesOf } from "@/lib/api/modules/unified";
 import { cn } from "@/lib/utils";
@@ -155,24 +159,6 @@ const daysBetween = (from, to) => {
   return Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
 };
 
-/**
- * Whether the employee may ask for this, where the record says: "Eligible"
- * while there is room under the limit, "Limit reached" when there is none.
- */
-function eligibilityOf(draft) {
-  const facts = factsOf(draft);
-  const limitFact = LIMIT_FACT[draft?.type];
-  if (facts["Open Loan Request"]) return { ok: false, label: "Open request" };
-  if (limitFact && facts[limitFact] != null) {
-    return moneyIn(facts[limitFact]) > 0 ? { ok: true, label: "Eligible" } : { ok: false, label: "Limit reached" };
-  }
-  const leaveLeft = Object.keys(facts).find((label) => label.startsWith("Annual Leave Left"));
-  if (leaveLeft && (draft.type === "leave" || draft.type === "leaveEncashment")) {
-    return moneyIn(facts[leaveLeft]) > 0 ? { ok: true, label: "Eligible" } : { ok: false, label: "No days left" };
-  }
-  return null;
-}
-
 /** The AI's word on the draft: the limits, what follows from it, what is missing. */
 function recommendationsFor(draft, values) {
   const out = [];
@@ -219,14 +205,6 @@ function recommendationsFor(draft, values) {
   return out;
 }
 
-/** The reading's confidence, as the badge says it. */
-function confidenceBadge(confidence) {
-  if (confidence == null) return null;
-  if (confidence >= 0.8) return { label: "High Confidence", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
-  if (confidence >= 0.5) return { label: "Medium Confidence", tone: "bg-amber-50 text-amber-700 ring-amber-200" };
-  return { label: "Low Confidence", tone: "bg-red-50 text-red-700 ring-red-200" };
-}
-
 const EMPTY = {
   mode: "smart",
   stage: "describe",
@@ -252,7 +230,12 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   const [busy, setBusy] = useState(""); // "reading" | "retyping" | "sending"
   const [created, setCreated] = useState(null);
   const [notice, setNotice] = useState(""); // "restored" | "saved"
-  const [showHistory, setShowHistory] = useState(true);
+  // "Draft saved" goes after two seconds; "restored" stays, with its Discard.
+  useEffect(() => {
+    if (notice !== "saved") return undefined;
+    const timer = setTimeout(() => setNotice(""), 2000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const fileRef = useRef(null);
   const opener = useRef(null);
 
@@ -432,8 +415,6 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   const typeShown = draft?.type && groupOf(draft.type) === group ? draft.type : null;
   const typeMeta = typeShown ? REQUEST_TYPES[typeShown] : null;
   const myHistory = typeShown ? history.filter((row) => row.type === typeShown) : [];
-  const badge = mode === "smart" ? confidenceBadge(draft?.confidence) : null;
-  const eligible = mode === "browse" && draft?.type ? eligibilityOf(draft) : null;
   const groupMeta = REQUEST_GROUPS.find((one) => one.key === group) || REQUEST_GROUPS[0];
 
   return (
@@ -520,41 +501,61 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
                 <GroupTabs value={group} onChange={setGroup} />
 
-                <section aria-label={groupMeta.label + " requests"} className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <groupMeta.icon className="mt-0.5 size-7 shrink-0 text-primary" strokeWidth={1.5} aria-hidden="true" />
-                    <div>
-                      <h3 className="text-lg font-bold text-primary">{groupMeta.label} Requests</h3>
-                      <p className="text-sm text-primary/75">{groupMeta.note}</p>
-                    </div>
-                  </div>
-                  <div role="radiogroup" aria-label="Request type" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {typesIn(group).map((type) => {
-                      const Icon = type.icon;
-                      const on = typeShown === type.key;
-                      return (
-                        <button
-                          key={type.key}
-                          type="button"
-                          role="radio"
-                          aria-checked={on}
-                          disabled={Boolean(busy)}
-                          onClick={() => chooseType(type.key)}
-                          className={cn(
-                            "relative flex flex-col items-center gap-2 rounded-xl border px-4 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                            on ? "border-blue-400 bg-blue-50 shadow-sm" : "border-container-border bg-card hover:bg-slate-50"
-                          )}
-                        >
-                          {on && (
-                            <span className="absolute end-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-blue-600 text-white">
-                              <Check className="size-3.5" aria-hidden="true" />
+                {/* Request Details: the kinds of this category as one row of
+                    choices, and a document to go with the request beside them. */}
+                <section aria-label="Request details" className="space-y-3">
+                  <h3 className="flex items-center gap-2.5 text-lg font-bold text-primary">
+                    <FileText className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                    Request Details
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-x-1 gap-y-2 rounded-xl border border-container-border bg-slate-50/60 p-1.5">
+                    <div role="radiogroup" aria-label={groupMeta.label + " request type"} className="flex flex-wrap items-center gap-1">
+                      {typesIn(group).map((type) => {
+                        const on = typeShown === type.key;
+                        return (
+                          <button
+                            key={type.key}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            disabled={Boolean(busy)}
+                            onClick={() => chooseType(type.key)}
+                            className={cn(
+                              "inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                              on ? "bg-blue-100/80 font-bold text-primary" : "font-medium text-primary/85 hover:bg-white"
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "flex size-[18px] shrink-0 items-center justify-center rounded-full border-2",
+                                on ? "border-blue-600" : "border-slate-400"
+                              )}
+                            >
+                              {on && <span className="size-2 rounded-full bg-blue-600" />}
                             </span>
-                          )}
-                          <Icon className="size-7 text-primary" strokeWidth={1.5} aria-hidden="true" />
-                          <span className="text-sm font-bold text-primary">{type.label}</span>
-                        </button>
-                      );
-                    })}
+                            {type.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-container-border sm:block" />
+                    <FileDrop
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      disabled={Boolean(busy)}
+                      onFiles={(files) => attachOnReview(files[0])}
+                      label="Upload documents"
+                      className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                    >
+                      <Paperclip className="size-5 shrink-0" aria-hidden="true" />
+                      <span className="leading-tight">
+                        <span className="block text-sm font-semibold">Upload Documents</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {draft?.type && (draft.missing || []).includes("invoice") ? "(Invoice required)" : "(Optional)"}
+                        </span>
+                      </span>
+                    </FileDrop>
+                    {file && <FileChip name={file.name} onRemove={() => setFile(null)} />}
                   </div>
                 </section>
 
@@ -563,54 +564,6 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
                 {typeShown && busy !== "retyping" && (
                   <div className="space-y-4">
-                    {/* The type, how sure the reading was (or whether the
-                        employee may ask), and a document to go with it. */}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-container-border bg-slate-50/70 px-4 py-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary">
-                        <typeMeta.icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
-                      </span>
-                      <div>
-                        <p className="text-xs text-primary/70">Request Type</p>
-                        <p className="font-bold text-primary">{typeMeta.full || typeMeta.label}</p>
-                      </div>
-                      {badge && (
-                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset", badge.tone)}>
-                          <Check className="size-3.5" aria-hidden="true" />
-                          {badge.label}
-                        </span>
-                      )}
-                      {eligible && (
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
-                            eligible.ok ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"
-                          )}
-                        >
-                          {eligible.ok ? <Check className="size-3.5" aria-hidden="true" /> : <AlertTriangle className="size-3.5" aria-hidden="true" />}
-                          {eligible.label}
-                        </span>
-                      )}
-                      <label className="ms-auto inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-white focus-within:ring-2 focus-within:ring-ring">
-                        <CloudUpload className="size-5" aria-hidden="true" />
-                        Upload Document(s)
-                        <span className="font-normal text-muted-foreground">
-                          {(draft.missing || []).includes("invoice") ? "(Invoice required)" : "(Optional)"}
-                        </span>
-                        <input
-                          type="file"
-                          className="sr-only"
-                          accept=".pdf,.jpg,.jpeg,.png"
-                          disabled={Boolean(busy)}
-                          onChange={(event) => {
-                            attachOnReview(event.target.files?.[0]);
-                            event.target.value = "";
-                          }}
-                        />
-                      </label>
-                      {file && (
-                        <FileChip name={file.name} onRemove={() => setFile(null)} />
-                      )}
-                    </div>
 
                     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                       <div className="min-w-0 space-y-4">
@@ -632,12 +585,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
                         {draft.invoice && <InvoiceAnalysis invoice={draft.invoice} risk={draft.risk} />}
 
-                        <TypeHistory
-                          label={typeMeta.label}
-                          rows={myHistory}
-                          open={showHistory}
-                          onToggle={() => setShowHistory((now) => !now)}
-                        />
+                        <TypeHistory key={typeShown} label={typeMeta.label} rows={myHistory} />
                       </div>
 
                       <Recommendations items={recommendationsFor(draft, values)} />
@@ -694,9 +642,13 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
                   Back
                 </Button>
+                <Button type="button" variant="cancel" onClick={saveDraft} disabled={Boolean(busy)}>
+                  <Save aria-hidden="true" />
+                  Save as Draft
+                </Button>
                 <div className="ms-auto flex items-center gap-3">
-                  <Button type="button" variant="add" onClick={saveDraft} disabled={Boolean(busy)}>
-                    Save as Draft
+                  <Button type="button" variant="cancel" onClick={close} disabled={busy === "sending"}>
+                    Cancel
                   </Button>
                   <Button type="button" onClick={submit} disabled={!typeShown || Boolean(busy)}>
                     {busy === "sending" ? <Loader size={16} label="Sending" /> : <Send aria-hidden="true" />}
@@ -736,12 +688,15 @@ function ModeTabs({ mode, onSmart, onBrowse }) {
   );
 }
 
-/** The three steps of a smart request, on the review: the first done, the second here. */
+/**
+ * The two steps of a smart request, on the review: the first done, the
+ * second here. There is no third: Submit on the review sends the request
+ * (the client's rule, December 2026).
+ */
 function StepBar() {
   const steps = [
     { title: "1. Smart Request", note: "Request details & documents", state: "done" },
-    { title: "Review & Complete", note: "Verify the extracted details", state: "here" },
-    { title: "Submit", note: "Send your request", state: "ahead" },
+    { title: "2. Review & Complete", note: "Verify the details before submitting", state: "here" },
   ];
   return (
     <ol aria-label="Request steps" className="flex flex-wrap items-center gap-3">
@@ -755,15 +710,12 @@ function StepBar() {
           >
             <span
               aria-hidden="true"
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-                step.state === "done" ? "bg-blue-600 text-white" : step.state === "here" ? "bg-blue-600 text-white" : "bg-slate-100 text-primary"
-              )}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white"
             >
               {step.state === "done" ? <Check className="size-5" /> : index + 1}
             </span>
             <span className="min-w-0">
-              <span className={cn("block text-sm font-bold", step.state === "ahead" ? "text-primary" : "text-blue-700")}>{step.title}</span>
+              <span className="block text-sm font-bold text-blue-700">{step.title}</span>
               <span className="block text-xs text-primary/70">{step.note}</span>
             </span>
             {step.state === "done" && <span className="sr-only">(done)</span>}
@@ -881,10 +833,16 @@ function SmartDescribe({ text, onText, file, onFile, onClearFile, fileRef, busy 
 
 function GroupTabs({ value, onChange }) {
   return (
-    <div role="tablist" aria-label="Request category" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      {REQUEST_GROUPS.map((group) => {
+    // One row of tabs, as the client's design: the chosen one filled navy.
+    <div
+      role="tablist"
+      aria-label="Request category"
+      className="flex items-stretch overflow-x-auto rounded-xl border border-container-border bg-card p-1 shadow-sm"
+    >
+      {REQUEST_GROUPS.map((group, index) => {
         const Icon = group.icon;
         const on = group.key === value;
+        const before = REQUEST_GROUPS[index - 1]?.key === value;
         return (
           <button
             key={group.key}
@@ -893,11 +851,13 @@ function GroupTabs({ value, onChange }) {
             aria-selected={on}
             onClick={() => onChange(group.key)}
             className={cn(
-              "flex flex-col items-center gap-1.5 rounded-lg border px-3 py-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              on ? "border-primary bg-primary text-primary-foreground" : "border-container-border bg-card text-primary hover:bg-slate-50"
+              "relative flex min-w-max flex-1 items-center justify-center gap-2.5 rounded-lg px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "bg-[#0b2447] text-white shadow-sm" : "text-primary hover:bg-slate-50",
+              // A thin rule between two tabs neither of which is chosen.
+              index > 0 && !on && !before && "before:absolute before:inset-y-2.5 before:start-0 before:w-px before:bg-container-border"
             )}
           >
-            <Icon className="size-6" strokeWidth={1.5} aria-hidden="true" />
+            <Icon className="size-5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             {group.label}
           </button>
         );
@@ -956,14 +916,11 @@ function FormField({ field, values, onChange, error, disabled }) {
       ? [...options, { value: selectValue, label: selectValue.replace("|", " ") }]
       : options;
 
+  // The client's design: the label over the box, and the field's mark inside it.
+  const mark = <Icon className="size-[18px] shrink-0 text-primary/70" strokeWidth={1.6} aria-hidden="true" />;
   return (
-    <div className={cn("flex gap-3 rounded-xl border border-container-border bg-card p-3", wide && "sm:col-span-2")}>
-      {!wide && (
-        <span aria-hidden="true" className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary">
-          <Icon className="size-5" strokeWidth={1.6} />
-        </span>
-      )}
-      <div className="form-field min-w-0 flex-1 space-y-1.5">
+    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
+      <div className="form-field min-w-0 space-y-1.5">
         <label htmlFor={id} className="block text-sm font-semibold text-primary">
           {field.label}
           {field.required && <span className="ms-0.5 text-red-600">*</span>}
@@ -971,7 +928,10 @@ function FormField({ field, values, onChange, error, disabled }) {
         {shownOptions ? (
           <Select value={selectValue} onValueChange={choose} disabled={disabled}>
             <SelectTrigger id={id} aria-invalid={Boolean(error) || undefined}>
-              <SelectValue placeholder="Please select" />
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
+                {mark}
+                <SelectValue placeholder="Please select" />
+              </div>
             </SelectTrigger>
             <SelectContent className="max-h-72">
               {shownOptions.map((option) => (
@@ -1000,6 +960,8 @@ function FormField({ field, values, onChange, error, disabled }) {
             className="min-h-20"
           />
         ) : (
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center">{mark}</span>
           <Input
             id={id}
             // An amount in OMR reads with its three decimals, as on the sheet ("300.000").
@@ -1016,8 +978,9 @@ function FormField({ field, values, onChange, error, disabled }) {
             }
             aria-invalid={Boolean(error) || undefined}
             disabled={disabled}
-            className="numeric-value"
+            className="numeric-value ps-10"
           />
+          </div>
         )}
         {error && (
           <p role="alert" className="field-error">
@@ -1029,26 +992,34 @@ function FormField({ field, values, onChange, error, disabled }) {
   );
 }
 
-/** The employee's earlier requests of this kind, folded away on request. */
-function TypeHistory({ label, rows, open, onToggle }) {
+/** How many earlier requests show before View All. */
+const HISTORY_SHOWN = 4;
+
+/** The employee's earlier requests of this kind: the latest few, and View All for the rest. */
+function TypeHistory({ label, rows }) {
+  const [all, setAll] = useState(false);
   const detailLabel = rows[0]?.detailLabel || "Details";
+  const shown = all ? rows : rows.slice(0, HISTORY_SHOWN);
   return (
-    <section className="rounded-xl border border-container-border bg-card">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full items-center gap-2.5 px-4 py-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <History className="size-5 text-blue-600" aria-hidden="true" />
-        <span className="font-bold text-primary">{label} History</span>
+    <section aria-label={label + " history"} className="rounded-xl border border-container-border bg-card">
+      <div className="flex items-center gap-2.5 px-4 py-3">
+        <History className="size-5 text-primary" aria-hidden="true" />
+        <h4 className="font-bold text-primary">{label} History</h4>
         <span className="text-sm text-muted-foreground">({rows.length})</span>
-        <ChevronDown className={cn("ms-auto size-5 text-primary transition-transform", open && "rotate-180")} aria-hidden="true" />
-      </button>
-      {open &&
-        (rows.length ? (
+        {rows.length > HISTORY_SHOWN && (
+          <button
+            type="button"
+            onClick={() => setAll((now) => !now)}
+            aria-expanded={all}
+            className="ms-auto text-sm font-semibold text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {all ? "Show Less" : "View All"}
+          </button>
+        )}
+      </div>
+      {rows.length ? (
           <div className="overflow-x-auto px-4 pb-4">
-            <table className="w-full text-sm">
+            <table className="sheet-table w-full text-sm">
               <thead>
                 <tr className="bg-table-head text-start text-xs font-semibold text-table-head-ink">
                   <th className="px-3 py-2 text-start">#</th>
@@ -1059,7 +1030,7 @@ function TypeHistory({ label, rows, open, onToggle }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, index) => (
+                {shown.map((row, index) => (
                   <tr key={row.id} className="border-b border-container-border last:border-0">
                     <td className="px-3 py-2 text-primary/80">{index + 1}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-record-link">{longDate(row.date) || "–"}</td>
@@ -1075,17 +1046,20 @@ function TypeHistory({ label, rows, open, onToggle }) {
           </div>
         ) : (
           <p className="px-4 pb-4 text-sm text-muted-foreground">No earlier {label.toLowerCase()} requests.</p>
-        ))}
+        )}
     </section>
   );
 }
 
 function Recommendations({ items }) {
   return (
-    <aside aria-label="AI recommendations" className="h-fit rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+    <aside aria-label="AI recommendations" className="h-fit rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-4">
       <p className="mb-3 flex items-center gap-2 font-bold text-blue-800">
-        <WandSparkles className="size-5" aria-hidden="true" />
+        <Sparkles className="size-5" aria-hidden="true" />
         AI Recommendations
+        <span aria-hidden="true" className="ms-auto flex size-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-blue-100">
+          <Bot className="size-5 text-[#0b2447]" strokeWidth={1.75} />
+        </span>
       </p>
       <ul className="space-y-3 text-sm text-primary">
         {items.map((item) => (
@@ -1153,8 +1127,24 @@ function FileChip({ name, onRemove }) {
   );
 }
 
-/** The request is in: its number, as the server gave it. */
+/** How long the confirmation stays before it closes by itself (the client's rule: two seconds or less). */
+const CONFIRMATION_MS = 2000;
+
+/**
+ * The request is in: its number, as the server gave it. It closes by itself
+ * after two seconds, back to the table the request was made from.
+ */
 function SubmittedDialog({ created, onClose }) {
+  // The latest close, so the page re-drawing behind does not restart the count.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    if (!created) return undefined;
+    const timer = setTimeout(() => closeRef.current(), CONFIRMATION_MS);
+    return () => clearTimeout(timer);
+  }, [created]);
   return (
     <Dialog open={Boolean(created)} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="w-[min(560px,94vw)] max-w-none gap-0 overflow-hidden p-0 text-center">
@@ -1174,7 +1164,7 @@ function SubmittedDialog({ created, onClose }) {
             </p>
           )}
           {/* As the sheet: the tick, the words and the number - nothing more.
-              The window closes with its ×, Escape, or a click outside. */}
+              It closes by itself; its ×, Escape or a click outside close it sooner. */}
         </div>
       </DialogContent>
     </Dialog>

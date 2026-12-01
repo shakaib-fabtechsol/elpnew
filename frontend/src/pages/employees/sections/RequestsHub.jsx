@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import {
   CalendarDays,
-  ChevronRight,
   CircleCheck,
   CircleX,
   Clock3,
@@ -196,19 +195,50 @@ export default function RequestsHub({
         }
   );
 
+  // The client's sheet: type, category and summary in one first column, the
+  // type opening the request - so no sequence and no Details column.
   const columns = [
     {
-      key: "seq",
-      header: "#",
-      width: "4%",
-      sort: "number",
+      key: "typeLabel",
+      header: "Request",
+      width: showEmployee ? "34%" : "44%",
+      sort: "text",
       hideable: false,
-      render: (value) => <span className="numeric-value text-primary/80">{value}</span>,
+      exportValue: (row) =>
+        [row.typeLabel + (row.number ? " (" + row.number + ")" : ""), row.category, row.summary]
+          .filter(Boolean)
+          .join(" · "),
+      render: (value, row) => {
+        const Icon = REQUEST_TYPES[row.type]?.icon || Layers;
+        return (
+          <div className="flex items-start gap-2.5">
+            <Icon className="mt-0.5 size-[18px] shrink-0 text-primary/80" strokeWidth={1.6} aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => view(row)}
+                  className="text-start font-semibold text-primary hover:text-record-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {value}
+                  <span className="sr-only"> {row.number} - open the request</span>
+                </button>
+                {row.category && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-primary/70">
+                    {row.category}
+                  </span>
+                )}
+              </div>
+              {row.summary && <p className="line-clamp-2 text-xs text-primary/70">{row.summary}</p>}
+            </div>
+          </div>
+        );
+      },
     },
     showEmployee && {
       key: "employee",
       header: "Employee",
-      width: "14%",
+      width: "16%",
       sort: "text",
       render: (value) => (
         <span className="flex items-center gap-2 font-medium text-primary">
@@ -216,39 +246,6 @@ export default function RequestsHub({
           {value || "–"}
         </span>
       ),
-    },
-    {
-      key: "typeLabel",
-      header: "Request Type",
-      width: showEmployee ? "16%" : "18%",
-      sort: "text",
-      exportValue: (row) => row.typeLabel + (row.number ? " (" + row.number + ")" : ""),
-      render: (value, row) => {
-        const Icon = REQUEST_TYPES[row.type]?.icon || Layers;
-        return (
-          <div className="flex items-start gap-2.5">
-            <Icon className="mt-0.5 size-[18px] shrink-0 text-primary/80" strokeWidth={1.6} aria-hidden="true" />
-            <div className="min-w-0">
-              {/* The name and the number open the request, as everywhere. */}
-              <button
-                type="button"
-                onClick={() => view(row)}
-                className="text-start font-semibold text-primary hover:text-record-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {value}
-              </button>
-            </div>
-          </div>
-        );
-      },
-    },
-    { key: "category", header: "Category", width: "10%", sort: "text" },
-    {
-      key: "summary",
-      header: "Request Summary",
-      width: "22%",
-      sort: false,
-      render: (value) => <span className="line-clamp-2 text-primary/90">{value || "–"}</span>,
     },
     {
       key: "date",
@@ -280,24 +277,6 @@ export default function RequestsHub({
       sortOrder: ["On Hold", "Pending", "Approved", "Rejected"],
       exportValue: (row) => row.statusLabel,
       render: (value, row) => <StatusPill status={value} label={row.statusLabel} />,
-    },
-    {
-      key: "details",
-      header: "Details",
-      width: "10%",
-      sort: false,
-      exportValue: () => "",
-      render: (value, row) => (
-        <button
-          type="button"
-          onClick={() => view(row)}
-          className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-record-link hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          View Details
-          <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-          <span className="sr-only">of {row.typeLabel} {row.number}</span>
-        </button>
-      ),
     },
   ].filter(Boolean);
 
