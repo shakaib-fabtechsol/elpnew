@@ -130,7 +130,7 @@ class TextExtractor
     }
 
     /**
-     * The paper in black and white: grey, scaled to 2400 pixels wide, and
+     * The paper in black and white: grey, scaled to about 2400 pixels wide, and
      * every pixel set black or white at the level that best parts the ink
      * from the paper (Otsu's method on its histogram). Patterned card
      * backgrounds drop away, and small print keeps its shape.
@@ -146,7 +146,17 @@ class TextExtractor
                 return null;
             }
             $width = imagesx($source);
-            $picture = imagescale($source, 2400, (int) round(imagesy($source) * 2400 / max(1, $width)), IMG_BICUBIC) ?: $source;
+            $height = imagesy($source);
+            // Too small to hold readable print: not worth a second reading.
+            if ($width < 300 || $height < 150) {
+                imagedestroy($source);
+
+                return null;
+            }
+            // 2400 wide, but never more than about 6 million pixels (a tall
+            // page scan), and never more than three times its own size.
+            $target = (int) min(2400, $width * 3, sqrt(6_000_000 * $width / $height));
+            $picture = imagescale($source, $target, (int) round($height * $target / $width), IMG_BICUBIC) ?: $source;
             if ($picture !== $source) {
                 imagedestroy($source);
             }
