@@ -86,6 +86,16 @@ final class InvoiceRiskChecker
             'notes' => $notes,
             'repeated' => $repeated,
             'duplicateOf' => $sameNumber ? ($sameNumber->entitlement_no ?: $sameNumber->request_no) : '',
+            // The earlier claim, as the "Duplicate Invoice" strip shows it.
+            'duplicate' => $sameNumber ? [
+                'requestNo' => $sameNumber->entitlement_no ?: $sameNumber->request_no,
+                'submittedOn' => $sameNumber->request_date?->format('Y-m-d'),
+                'employee' => $sameNumber->employee_id !== $employeeId ? $sameNumber->employee?->name : null,
+                'invoiceNo' => $sameNumber->invoice['invoiceNo'] ?? $sameNumber->invoice_no,
+                'invoiceDate' => $sameNumber->invoice['invoiceDate'] ?? null,
+                'supplierName' => $sameNumber->invoice['supplierName'] ?? null,
+                'total' => isset($sameNumber->invoice['total']) ? (float) $sameNumber->invoice['total'] : null,
+            ] : null,
             'supplier' => $supplier ? ['id' => $supplier->id, 'supplierNo' => $supplier->supplier_no, 'name' => $supplier->name, 'vatNumber' => $supplier->vat_number] : null,
         ];
     }

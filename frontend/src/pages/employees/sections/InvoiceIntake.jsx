@@ -1,12 +1,16 @@
 import {
   BadgeCheck,
   Building2,
+  CalendarDays,
+  CircleCheck,
   CloudUpload,
   FileText,
+  Layers,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   TriangleAlert,
+  UserRound,
   X,
 } from "lucide-react";
 import { Loader } from "@/components/shared/Loader";
@@ -51,6 +55,115 @@ function Read({ label, value, confidence, children }) {
         {value || "-"}
       </p>
       {children}
+    </div>
+  );
+}
+
+/** One fact of an invoice strip: its mark, its label, and the value under it. */
+function StripFact({ icon: Icon, label, children, tone = "blue", grow = false }) {
+  // Only a name gives way when the row is tight; a date, number or amount never does.
+  return (
+    <div className={cn("flex items-start gap-2 px-2.5 py-1 first:ps-0", grow ? "min-w-[150px] flex-1" : "shrink-0")}>
+      {Icon && (
+        <Icon
+          className={cn("mt-0.5 size-5 shrink-0", tone === "red" ? "text-red-700" : "text-primary/80")}
+          strokeWidth={1.6}
+          aria-hidden="true"
+        />
+      )}
+      <div className="min-w-0">
+        <dt className="whitespace-nowrap text-xs text-primary/70">{label}</dt>
+        <dd className={cn("numeric-value text-sm font-bold text-primary", grow ? "truncate" : "whitespace-nowrap")}>{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+/** The document mark with a tick (read) or an exclamation (duplicate). */
+function InvoiceMark({ duplicate }) {
+  const Badge = duplicate ? TriangleAlert : CircleCheck;
+  return (
+    <span aria-hidden="true" className="relative shrink-0">
+      <FileText className={cn("size-10", duplicate ? "text-red-600" : "text-blue-600")} strokeWidth={1.4} />
+      <Badge
+        className={cn(
+          "absolute -bottom-1 -end-1 size-5 rounded-full p-0.5 text-white",
+          duplicate ? "bg-red-600" : "bg-emerald-600"
+        )}
+        strokeWidth={2.5}
+      />
+    </span>
+  );
+}
+
+const omrText = (value) => (value != null ? "OMR " + amountValue(value) : "-");
+
+/**
+ * An uploaded invoice as the client's design shows it, on any request: what
+ * it is, who issued it, its date and number, the amount before VAT, the VAT
+ * and the total - and, when it was claimed before, the red "Duplicate
+ * Invoice" strip with the earlier claim's details at once.
+ */
+export function InvoiceStrip({ invoice, risk }) {
+  const rate = invoice.subtotal ? Math.round((invoice.vat / invoice.subtotal) * 100) : 0;
+  const duplicate = risk?.duplicate;
+  return (
+    <div className="space-y-3">
+      <section
+        aria-label="Uploaded invoice"
+        className="flex flex-wrap items-center gap-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-3"
+      >
+        <div className="flex min-w-[200px] items-start gap-3 pe-3 xl:w-[210px] xl:min-w-0 xl:shrink-0">
+          <InvoiceMark />
+          <div className="min-w-0">
+            <p className="truncate font-bold text-blue-800">{invoice.title || "Invoice"}</p>
+            {invoice.purpose && invoice.purpose !== invoice.title && (
+              <p className="line-clamp-2 text-xs text-primary/80">{invoice.purpose}</p>
+            )}
+          </div>
+        </div>
+        <dl className="flex min-w-0 flex-1 flex-wrap items-center divide-x divide-container-border rtl:divide-x-reverse">
+          <StripFact icon={UserRound} grow label="Invoice Issuer:">{invoice.supplierName || "-"}</StripFact>
+          <StripFact icon={CalendarDays} label="Invoice Date:">{longDate(invoice.invoiceDate) || "-"}</StripFact>
+          <StripFact icon={FileText} label="Invoice No.:">{invoice.invoiceNo || "-"}</StripFact>
+          <StripFact label="Amount (Excl. VAT)">{omrText(invoice.subtotal)}</StripFact>
+          <StripFact label={"VAT (" + rate + "%)"}>{omrText(invoice.vat)}</StripFact>
+        </dl>
+        <div className="ms-auto flex shrink-0 items-center gap-2 rounded-lg bg-blue-100/80 px-3 py-2">
+          <Layers className="size-5 text-primary" strokeWidth={1.6} aria-hidden="true" />
+          <div>
+            <p className="text-xs font-semibold text-primary">Total Amount</p>
+            <p className="numeric-value text-base font-extrabold text-blue-800">{omrText(invoice.total)}</p>
+          </div>
+        </div>
+      </section>
+
+      {duplicate && (
+        <section
+          role="alert"
+          aria-label="Duplicate invoice"
+          className="flex flex-wrap items-center gap-y-3 rounded-xl border border-red-200 bg-red-50 p-3"
+        >
+          <div className="flex min-w-[200px] items-start gap-3 pe-3 xl:w-[210px] xl:min-w-0 xl:shrink-0">
+            <InvoiceMark duplicate />
+            <div className="min-w-0">
+              <p className="font-bold text-red-700">Duplicate Invoice</p>
+              <p className="text-xs text-red-900/80">
+                This invoice (No. {duplicate.invoiceNo || invoice.invoiceNo}) was already submitted
+                {duplicate.submittedOn ? " on " + longDate(duplicate.submittedOn) : ""}
+                {duplicate.employee ? " by " + duplicate.employee : ""}
+                {duplicate.requestNo ? " (" + duplicate.requestNo + ")" : ""}.
+              </p>
+            </div>
+          </div>
+          <dl className="flex min-w-0 flex-1 flex-wrap items-center divide-x divide-red-200 rtl:divide-x-reverse">
+            <StripFact icon={UserRound} tone="red" grow label="Invoice Issuer:">{duplicate.supplierName || invoice.supplierName || "-"}</StripFact>
+            <StripFact icon={CalendarDays} tone="red" label="Invoice Date:">{longDate(duplicate.invoiceDate || invoice.invoiceDate) || "-"}</StripFact>
+            <StripFact icon={FileText} tone="red" label="Invoice No.:">{duplicate.invoiceNo || invoice.invoiceNo}</StripFact>
+            <StripFact icon={Layers} tone="red" label="Amount:">{omrText(duplicate.total ?? invoice.total)}</StripFact>
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

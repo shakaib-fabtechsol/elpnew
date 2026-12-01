@@ -352,6 +352,8 @@ final class RequestCatalog
         $date = (string) ($invoice['invoiceDate'] ?? '');
 
         return [
+            // The invoice's own heading ("Electricity Invoice"), where it was read.
+            'title' => filled($invoice['title'] ?? null) ? mb_substr((string) $invoice['title'], 0, 120) : null,
             'invoiceNo' => mb_substr((string) $invoice['invoiceNo'], 0, 60),
             'invoiceDate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && $date <= now()->format('Y-m-d') ? $date : now()->format('Y-m-d'),
             'supplierName' => mb_substr((string) $invoice['supplierName'], 0, 255),

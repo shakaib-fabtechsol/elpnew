@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Services\Eligibility;
 use App\Services\Invoices\InvoiceRiskChecker;
+use App\Services\Invoices\StandardInvoiceReader;
 use App\Services\LeaveBalance;
 use App\Services\Requests\InterpreterUnavailable;
 use App\Services\Requests\RequestCatalog;
@@ -13,6 +14,7 @@ use App\Services\Requests\RequestInterpreter;
 use App\Services\Requests\RuleBasedRequestInterpreter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -58,6 +60,8 @@ class UnifiedRequestController extends Controller
             $proposal = (new RuleBasedRequestInterpreter)->interpret($data['text'] ?? null, $file);
             $notes[] = $this->fallbackNote($down, 'the request');
         }
+
+        $proposal = $this->withInvoice($proposal, $file);
 
         if ($proposal['engine'] === 'rules' && ! $notes) {
             $notes[] = 'AI reading is not switched on, so the request was read with basic rules. Please check every field.';
@@ -127,6 +131,8 @@ class UnifiedRequestController extends Controller
             $proposal = (new RuleBasedRequestInterpreter)->revise($type, $current, $invoice, $data['message'] ?? null, $file);
             $notes[] = $this->fallbackNote($down, 'your answer');
         }
+
+        $proposal = $this->withInvoice($proposal, $file);
 
         // What the answer settles goes over the draft; whatever it does not
         // mention stays as it was. The kind of request does not change on an
@@ -223,7 +229,10 @@ class UnifiedRequestController extends Controller
         }
 
         $needsInvoice = in_array($type, RequestCatalog::INVOICE_TYPES, true);
-        $invoice = $needsInvoice ? RequestCatalog::cleanInvoice($proposal['invoice'] ?? null) : null;
+        // An invoice attached to any request is shown with its details and
+        // checked for a duplicate (the client's rule) - not only on the
+        // claims that are made on one.
+        $invoice = RequestCatalog::cleanInvoice($proposal['invoice'] ?? null);
 
         if ($needsInvoice && ! $invoice) {
             $notes[] = $hasFile
@@ -254,6 +263,50 @@ class UnifiedRequestController extends Controller
             'notes' => $notes,
             'types' => $this->typeOptions(),
         ];
+    }
+
+    /**
+     * An attached document that nothing read as an invoice is read as one
+     * here, without AI (StandardInvoiceReader). Where the request itself
+     * could not be told, the invoice says what it is for: a hospital's bill
+     * is a medical claim, a hotel's a travel claim.
+     */
+    private function withInvoice(array $proposal, ?UploadedFile $file): array
+    {
+        if (! $file || RequestCatalog::cleanInvoice($proposal['invoice'] ?? null)) {
+            return $proposal;
+        }
+        try {
+            $read = app(StandardInvoiceReader::class)->read($file);
+        } catch (\Throwable) {
+            // No OCR on this server, or a file it cannot open: the request goes on without it.
+            return $proposal;
+        }
+        if (! $read) {
+            return $proposal;
+        }
+        $proposal['invoice'] = $read;
+        if (empty($proposal['type']) && ($kind = $this->kindOfInvoice($read))) {
+            $proposal['type'] = $kind;
+            $proposal['confidence'] = 0.6;
+            $proposal['summary'] = ($read['title'] ?: 'Invoice').' from '.($read['supplierName'] ?: 'the supplier').'.';
+        }
+
+        return $proposal;
+    }
+
+    /** The claim an invoice is for, by what it bills. */
+    private function kindOfInvoice(array $invoice): ?string
+    {
+        $about = mb_strtolower(implode(' ', [$invoice['title'] ?? '', $invoice['purpose'] ?? '', $invoice['supplierName'] ?? '', ...array_column($invoice['items'] ?? [], 'name')]));
+
+        return match (true) {
+            (bool) preg_match('/medical|hospital|clinic|pharmacy|doctor|consultation|dental|مستشفى|صيدلية|عيادة|طبي|طبية/u', $about) => 'medical',
+            (bool) preg_match('/airline|airways|flight|air ticket|boarding|طيران|تذكرة/u', $about) => 'airTicket',
+            (bool) preg_match('/hotel|resort|accommodation|فندق|إقامة/u', $about) => 'travel',
+            (bool) preg_match('/fuel|petrol|taxi|parking|وقود|بنزين|تاكسي|أجرة/u', $about) => 'transport',
+            default => null,
+        };
     }
 
     private function fallbackNote(InterpreterUnavailable $down, string $what): string

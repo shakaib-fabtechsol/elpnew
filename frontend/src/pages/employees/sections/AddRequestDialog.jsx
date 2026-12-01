@@ -35,7 +35,7 @@ import { Loader } from "@/components/shared/Loader";
 import { unifiedApi, valuesOf } from "@/lib/api/modules/unified";
 import { cn } from "@/lib/utils";
 import { startMonths } from "../loanData";
-import { InvoiceAnalysis } from "./InvoiceIntake";
+import { InvoiceStrip } from "./InvoiceIntake";
 import { StatusPill } from "./RequestsHub";
 import { REQUEST_GROUPS, REQUEST_TYPES, groupOf, longDate, omr, typesIn } from "../requestsHub";
 
@@ -559,6 +559,9 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   </div>
                 </section>
 
+                {/* An uploaded invoice, as the design shows it - and a duplicate at once. */}
+                {typeShown && draft?.invoice && busy !== "retyping" && <InvoiceStrip invoice={draft.invoice} risk={draft.risk} />}
+
                 {busy === "retyping" && <Working>Preparing the request form…</Working>}
                 {busy === "reading" && <Working>Reading your document…</Working>}
 
@@ -583,7 +586,6 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                           ))}
                         </div>
 
-                        {draft.invoice && <InvoiceAnalysis invoice={draft.invoice} risk={draft.risk} />}
 
                         <TypeHistory key={typeShown} label={typeMeta.label} rows={myHistory} />
                       </div>
