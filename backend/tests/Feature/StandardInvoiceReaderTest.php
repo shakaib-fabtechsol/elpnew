@@ -95,7 +95,7 @@ class StandardInvoiceReaderTest extends ApiTestCase
         Http::fake();
         $this->app->instance(TextExtractor::class, new class extends TextExtractor
         {
-            public function extract(UploadedFile $file): array
+            public function extract(UploadedFile $file, bool $quick = false): array
             {
                 return ['text' => StandardInvoiceReaderTest::GARAGE, 'mrzText' => '', 'method' => 'ocr'];
             }
@@ -136,7 +136,7 @@ class StandardInvoiceReaderTest extends ApiTestCase
         Http::fake();
         $this->app->instance(TextExtractor::class, new class extends TextExtractor
         {
-            public function extract(UploadedFile $file): array
+            public function extract(UploadedFile $file, bool $quick = false): array
             {
                 return ['text' => "MEDICAL INVOICE\nAl Noor Medical Center Invoice No. MED-778\nInvoice Date 01/11/2026\n1 Medical consultation 1 15.000 15.000\nTotal 15.000\n", 'mrzText' => '', 'method' => 'pdf-text'];
             }

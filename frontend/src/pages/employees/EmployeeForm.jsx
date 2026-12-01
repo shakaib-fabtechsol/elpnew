@@ -106,6 +106,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import StepTracker from "@/components/shared/StepTracker";
+import { takeHandOver } from "@/lib/smartAdd";
 import { amountValue } from "@/lib/money";
 import { readDocumentControl } from "@/lib/settings/documentControl";
 import { Rial } from "@/components/shared/Rial";
@@ -1712,6 +1713,21 @@ export default function EmployeeForm({ self }) {
       }
       return { ...now, [key]: value };
     });
+  // Papers dropped into Smart Add for a new employee: the setup answers they
+  // settle (a lawyer card - a lawyer; a passport - not Omani), then every
+  // paper read into the form, as if uploaded here.
+  const handedOver = useRef(false);
+  useEffect(() => {
+    if (!isAdding || handedOver.current) return;
+    handedOver.current = true;
+    const papers = takeHandOver("employee");
+    if (!papers?.length) return;
+    if (papers.some((one) => one.kind === "lawyerCard")) answerSetup("professionalClassification", "Lawyer");
+    if (papers.some((one) => one.kind === "passport")) answerSetup("nationality", "Non-Omani");
+    intake.upload(papers.map((one) => one.file));
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // What the CV is written from: what is on file, and what the papers said.
   const readQualification = intake.docs.find((doc) => doc.qualification)?.qualification;
   const cvFacts = {

@@ -288,7 +288,7 @@ class StandardPaperReaderTest extends ApiTestCase
         config(['services.gemini.key' => 'test-key']);
         $this->app->instance(TextExtractor::class, new class extends TextExtractor
         {
-            public function extract(UploadedFile $file): array
+            public function extract(UploadedFile $file, bool $quick = false): array
             {
                 return ['text' => "PASSPORT\n".StandardPaperReaderTest::mrz(), 'mrzText' => '', 'method' => 'ocr'];
             }
@@ -306,7 +306,7 @@ class StandardPaperReaderTest extends ApiTestCase
 
         $this->app->instance(TextExtractor::class, new class extends TextExtractor
         {
-            public function extract(UploadedFile $file): array
+            public function extract(UploadedFile $file, bool $quick = false): array
             {
                 throw new OcrUnavailable('tesseract is not installed on the server.');
             }

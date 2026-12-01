@@ -32,8 +32,18 @@ final class ClientPaperReader
     public function read(UploadedFile $file, ?string $typeKey = null): array
     {
         $text = $this->extractor->extract($file);
+        $read = $this->readText($text['text'], $text['mrzText'], $typeKey);
+        // An ID card or passport photographed: read as the employee papers
+        // are, every reading of it agreeing on each value.
+        if ($read['typeKey'] === 'identity' && ! empty($text['variants'])) {
+            $readings = array_map(
+                fn (string $one) => $this->identity($one, $text['mrzText']),
+                [$text['text'], ...$text['variants']]
+            );
+            $read['fields'] = StandardPaperReader::agree($readings, [1, 1, 0.75]);
+        }
 
-        return [...$this->readText($text['text'], $text['mrzText'], $typeKey), 'method' => $text['method']];
+        return [...$read, 'method' => $text['method']];
     }
 
     public function readText(string $text, string $mrzText = '', ?string $typeKey = null): array
@@ -49,6 +59,12 @@ final class ClientPaperReader
         };
 
         return ['typeKey' => $kind ?? 'other', 'fields' => $fields, 'engine' => 'standard'];
+    }
+
+    /** Which client paper this text is (cr, poa, identity), without reading its fields. */
+    public function kindOf(string $text): ?string
+    {
+        return $this->classify($this->normalise($text));
     }
 
     private function classify(string $text): ?string

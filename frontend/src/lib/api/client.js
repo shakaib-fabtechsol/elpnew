@@ -48,14 +48,14 @@ export class ApiError extends Error {
   }
 }
 
+const isFile = (value) =>
+  (typeof File !== "undefined" && value instanceof File) || (typeof Blob !== "undefined" && value instanceof Blob);
+
+/** Whether the body carries a file - on its own, or in a list (Smart Add's papers). */
 const hasFile = (body) =>
   body &&
   typeof body === "object" &&
-  Object.values(body).some(
-    (value) =>
-      (typeof File !== "undefined" && value instanceof File) ||
-      (typeof Blob !== "undefined" && value instanceof Blob)
-  );
+  Object.values(body).some((value) => isFile(value) || (Array.isArray(value) && value.some(isFile)));
 
 /** A plain object as multipart form data; nested objects go as JSON-ish keys. */
 function toFormData(body) {

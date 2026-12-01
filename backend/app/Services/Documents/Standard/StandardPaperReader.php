@@ -192,6 +192,15 @@ final class StandardPaperReader
 
     /* ------------------------------------------------------------ which paper */
 
+    /** Which of the five papers this text is, without reading its fields (Smart Add). */
+    public function kindOf(string $text, string $mrzText = ''): ?string
+    {
+        $text = $this->normalise($text);
+        $mrz = Mrz::find($mrzText !== '' ? $mrzText : $text) ?? ($mrzText !== '' ? Mrz::find($text) : null);
+
+        return $this->classify($text, $mrz);
+    }
+
     private function classify(string $text, ?array $mrz): ?string
     {
         if ($mrz['format'] ?? null) {

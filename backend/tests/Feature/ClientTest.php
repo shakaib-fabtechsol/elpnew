@@ -128,7 +128,7 @@ class ClientTest extends ApiTestCase
     {
         $this->app->instance(TextExtractor::class, new class extends TextExtractor
         {
-            public function extract(UploadedFile $file): array
+            public function extract(UploadedFile $file, bool $quick = false): array
             {
                 return ['text' => "Commercial Registration Certificate\nRegistration Details\nRegistration Number 1036920 رقم السجل\n( فرع عمان الرئيسي )فرع عمان- بنك ابوظبي الأول\nRegistration Name اسم السجل\nFIRST ABU DHABI BANK (Oman Branch)\nLegal Type Foreign Company Branch فرع شركة أجنبية الشكل القانوني\nE-mail - بريد إلكتروني Mobile - هاتف نقال\ncustomersupport.oman@bankfab.com 968 92136151 100 303\nFiscal Year End Registration Date 28/07/1976 تاريخ التسجيل\nRegister Status Active Expiry Date 14/07/2026 انتهاء الصلاحية\n", 'mrzText' => '', 'method' => 'pdf-text'];
             }
@@ -149,7 +149,7 @@ class ClientTest extends ApiTestCase
     {
         $this->app->instance(TextExtractor::class, new class extends TextExtractor
         {
-            public function extract(UploadedFile $file): array
+            public function extract(UploadedFile $file, bool $quick = false): array
             {
                 return ['text' => "التاريخ1446 / 7 / 14 :\nالموافق2025/01/14 :\nتاريخ إنتهاء الوكالة\n250301009718\n2030/1/12\nوكالة محاماة\n8336718 الرقم المدني الجنسية عمان علي بن قاسم بن محمد اللواتي الطرف الأول\nمدير مفوض بنك ابوظبي الأول -فرع شركة أجنبية سجل تجاري رقم1036920 / الصفة\nويسري العمل بهذه الوكالة داخل سلطنة عمان حتى تاريخ .2030/1/12\n", 'mrzText' => '', 'method' => 'pdf-text'];
             }

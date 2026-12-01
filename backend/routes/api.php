@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
 use App\Http\Controllers\Api\OffboardingController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
+use App\Http\Controllers\Api\SmartAddController;
 use App\Http\Controllers\Api\SalaryPaymentController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\UnifiedRequestController;
@@ -143,6 +144,9 @@ Route::prefix('v1')->group(function () {
         Route::post('requests/revise', [UnifiedRequestController::class, 'revise'])->middleware('throttle:20,1');
         Route::post('requests/retype', [UnifiedRequestController::class, 'retype']);
         Route::post('requests/submit', [UnifiedRequestController::class, 'submit']);
+        /* -------------------------------------------------------- Smart Add */
+        Route::post('smart-add/classify', SmartAddController::class)->middleware('throttle:30,1');
+
         /* -------------------------------------------------------- clients */
         Route::get('clients/next-number', [ClientController::class, 'nextNumber']);
         Route::post('clients/conflict-check', [ClientController::class, 'conflictCheck'])->middleware('throttle:60,1');

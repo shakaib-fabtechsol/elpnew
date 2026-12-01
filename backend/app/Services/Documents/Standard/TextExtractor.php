@@ -31,7 +31,7 @@ class TextExtractor
      *
      * @throws OcrUnavailable
      */
-    public function extract(UploadedFile $file): array
+    public function extract(UploadedFile $file, bool $quick = false): array
     {
         $path = $file->getRealPath();
         $isPdf = $file->getMimeType() === 'application/pdf' || strtolower($file->getClientOriginalExtension()) === 'pdf';
@@ -64,7 +64,8 @@ class TextExtractor
                 if ($prepared !== $image) {
                     @unlink($prepared);
                 }
-                if ($bw = $this->blackAndWhite($image)) {
+                // Telling what a paper is needs one reading, not three.
+                if (! $quick && ($bw = $this->blackAndWhite($image))) {
                     $variants[0][] = $this->ocr($bw, $this->languages(), 6);
                     $variants[1][] = $this->ocr($bw, $this->languages(), 11);
                     @unlink($bw);

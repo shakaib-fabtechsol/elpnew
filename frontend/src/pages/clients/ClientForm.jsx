@@ -42,6 +42,7 @@ import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
 import StepTracker from "@/components/shared/StepTracker";
 import { notify } from "@/lib/api/notice";
+import { takeHandOver } from "@/lib/smartAdd";
 import { RECEIVING_BANKS } from "@/lib/constants";
 import {
   BRANCHES,
@@ -423,6 +424,7 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
 
   /* -------------------------------------------- step 1: conflict check */
   const runCheck = async () => {
+    const values = valuesRef.current;
     if (!values.nameAr.trim() && !values.nameEn.trim() && !values.referenceNo.trim()) {
       setTried((prev) => new Set(prev).add("conflict"));
       notify("Enter the client's name or reference number to check.");
@@ -533,6 +535,29 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
       }
     }
   };
+
+  // Papers dropped into Smart Add for a new client: the client type they
+  // show (a CR - a company), each filed on its card and read into the
+  // fields, and then the conflict of interest check run on what they say.
+  const handedOver = useRef(false);
+  useEffect(() => {
+    if (editing || handedOver.current) return;
+    handedOver.current = true;
+    const papers = takeHandOver("client");
+    if (!papers?.length) return;
+    const identity = (kind) => ["civilId", "passport", "identity"].includes(kind);
+    const type = papers.some((one) => one.kind === "cr") ? "Company" : papers.every((one) => identity(one.kind) || !one.kind) ? "Individual" : valuesRef.current.type;
+    valuesRef.current = { ...valuesRef.current, type };
+    setValues(valuesRef.current);
+    const cardFor = (kind) =>
+      CLIENT_DOCUMENTS[type].find((card) => card.key === (identity(kind) ? "identity" : kind)) || OTHER_DOCUMENT;
+    (async () => {
+      for (const one of papers) await take([one.file], cardFor(one.kind));
+      await runCheck();
+    })();
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const removeRow = async (row) => {
     if (row.paper) setPapers((prev) => prev.filter((one) => one.id !== row.paper.id));
