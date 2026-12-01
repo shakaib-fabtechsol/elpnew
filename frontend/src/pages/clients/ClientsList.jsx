@@ -153,13 +153,15 @@ function ClientMark({ client }) {
   );
 }
 
-function LinkRow({ children, onClick }) {
+function LinkRow({ children, onClick, icon }) {
+  const Icon = icon;
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1 text-xs font-semibold text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
+      {Icon && <Icon className="size-3.5 text-primary/70" aria-hidden="true" />}
       {children}
       <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
     </button>
@@ -320,7 +322,6 @@ export default function ClientsList() {
             >
               {value}
             </button>
-            {row.nameAr && row.nameEn && <p className="truncate text-xs text-primary/70" dir="rtl">{row.nameAr}</p>}
             <p className="numeric-value text-xs text-primary/80">
               {row.type === "Individual" ? "Civil ID: " : "CR: "}
               {row.referenceNo || "–"}
@@ -344,7 +345,9 @@ export default function ClientsList() {
             <CalendarDays className="size-4 text-primary/60" aria-hidden="true" />
             {longDate(value) || "–"}
           </p>
-          <LinkRow onClick={() => open(row, "contracts")}>View Contracts ({row.contracts?.length || 0})</LinkRow>
+          <LinkRow icon={FileText} onClick={() => open(row, "contracts")}>
+            View Contracts ({row.contracts?.length || 0})
+          </LinkRow>
         </div>
       ),
     },
@@ -419,10 +422,17 @@ export default function ClientsList() {
       width: "11%",
       sort: false,
       exportValue: () => "0",
+      // As the sheet: how many are unpaid, how much, and how long the oldest
+      // has waited. Counted from Billing once it keeps its invoices here.
       render: () => (
-        <div className="space-y-0.5 text-center">
-          <p className="font-bold text-primary">0</p>
-          <p className="text-xs text-muted-foreground">No unpaid invoices</p>
+        <div className="space-y-1 text-center">
+          <p className="flex items-center justify-center gap-1 text-base font-bold text-red-700">
+            <FileText className="size-4" aria-hidden="true" />0
+          </p>
+          <p className="numeric-value text-sm font-bold text-red-700">OMR 0</p>
+          <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-primary/80">
+            Oldest Unpaid: –
+          </span>
         </div>
       ),
     },
@@ -433,12 +443,16 @@ export default function ClientsList() {
       sort: false,
       hidden: true,
       exportValue: () => "0.000",
-      render: () => (
+      render: (value, row) => (
         <div className="space-y-1 text-center">
-          <p className="flex items-center justify-center gap-1 font-bold text-emerald-700">
-            <Banknote className="size-4" aria-hidden="true" />
-            OMR 0
+          <p className="flex items-center justify-center gap-1.5 font-bold text-emerald-700">
+            <Banknote className="size-5" aria-hidden="true" />
+            <span className="numeric-value leading-tight">
+              OMR
+              <br />0
+            </span>
           </p>
+          <LinkRow onClick={() => open(row, "billing")}>View Payments</LinkRow>
         </div>
       ),
     },
@@ -450,18 +464,26 @@ export default function ClientsList() {
       hidden: true,
       exportValue: (row) => "VAT " + (row.vatNo || "-") + " / Tax " + (row.tin || "-"),
       render: (value, row) => (
-        <dl className="space-y-0.5 text-xs">
-          <div className="flex gap-1">
-            <dt className="text-primary/70">VAT No.:</dt>
-            <dd className="numeric-value font-semibold text-primary">{row.vatNo || "—"}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt className="text-primary/70">Tax No.:</dt>
-            <dd className="numeric-value font-semibold text-primary">{row.tin || "—"}</dd>
-          </div>
-          <div className="flex gap-1">
+        <dl className="space-y-1 text-xs">
+          {[
+            ["VAT No.:", row.vatNo],
+            ["Tax No.:", row.tin],
+          ].map(([label, number]) => (
+            <div key={label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <CalendarDays className="size-3.5 shrink-0 text-primary/60" aria-hidden="true" />
+              <dt className="text-primary/70">{label}</dt>
+              <dd className="numeric-value font-semibold text-primary">{number || "—"}</dd>
+            </div>
+          ))}
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <FileText className="size-3.5 shrink-0 text-primary/60" aria-hidden="true" />
             <dt className="text-primary/70">Status:</dt>
-            <dd className={cn("font-semibold", row.vatRegistered ? "text-emerald-700" : "text-primary/70")}>
+            <dd
+              className={cn(
+                "rounded-md px-1.5 py-0.5 font-semibold",
+                row.vatRegistered ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-primary/70"
+              )}
+            >
               {row.vatRegistered ? "Active" : "N/A"}
             </dd>
           </div>
