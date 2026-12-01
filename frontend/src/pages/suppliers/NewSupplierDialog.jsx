@@ -47,7 +47,7 @@ export default function NewSupplierDialog({ open, onOpenChange, onCreated }) {
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Add supplier</DialogTitle>
+          <DialogTitle>Add business partner</DialogTitle>
           <DialogDescription>
             The supplier is added to the directory and selected for this
             request.

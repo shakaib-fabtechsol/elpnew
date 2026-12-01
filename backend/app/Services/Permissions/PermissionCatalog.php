@@ -78,7 +78,7 @@ final class PermissionCatalog
             'expenses' => ['Expenses', 'General invoices and expense classification', self::MONEY],
             'paymentRequests' => ['Payment Requests', 'Requests for payment raised to finance', ['view', 'create', 'approve', 'reject', 'pay']],
             'taxes' => ['Taxes', 'VAT and tax records', ['view', 'create', 'edit']],
-            'suppliers' => ['Suppliers', 'Supplier register', self::CRUD],
+            'suppliers' => ['Business Partners', 'Business partner register', self::CRUD],
         ]],
         'administration' => ['Firm Administration', 'How the firm and the system are set up', [
             'firmSettings' => ['Firm Settings', 'Branches, firm bank accounts and firm details', ['view', 'edit']],

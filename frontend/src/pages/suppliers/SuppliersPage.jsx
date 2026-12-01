@@ -26,7 +26,7 @@ export default function SuppliersPage() {
       // A supplier that has stopped says so beside its number; a live one
       // says nothing, so the table needs no status column either way.
       key: "supplierId",
-      header: "Supplier ID",
+      header: "Business Partner ID",
       width: "14%",
       // An ID in natural order: each run of digits compares as a number.
       sort: "text",
@@ -34,7 +34,7 @@ export default function SuppliersPage() {
         <span className="inline-flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate("/suppliers/" + row.id)}
+            onClick={() => navigate("/business-partners/" + row.id)}
             className="numeric-value font-medium text-record-link hover:opacity-80"
           >
             {value}
@@ -45,7 +45,7 @@ export default function SuppliersPage() {
     },
     {
       key: "name",
-      header: "Supplier Name",
+      header: "Business Partner Name",
       width: "24%",
       skeleton: "lines",
       exportValue: (row) => row.name + " | " + row.category,
@@ -63,7 +63,7 @@ export default function SuppliersPage() {
     { key: "phone", header: "Phone", width: "16%", sort: false },
     {
       key: "bank",
-      header: "Supplier Account",
+      header: "Business Partner Account",
       width: "22%",
       skeleton: "lines",
       // Combined information: bank and account number.
@@ -115,26 +115,26 @@ export default function SuppliersPage() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         icon={Truck}
-        title="Suppliers"
-        note="Manage your suppliers"
+        title="Business Partners"
+        note="Manage your business partners"
         action={
           <Button
             variant="outline"
-            onClick={() => downloadCsv(toCsv(columns, suppliers), "suppliers.csv")}
+            onClick={() => downloadCsv(toCsv(columns, suppliers), "business-partners.csv")}
           >
             <ExcelIcon className="me-2 size-[18px]" />
             Export
           </Button>
         }
-        onAdd={() => navigate("/suppliers/create")}
-        addLabel="Add Supplier"
+        onAdd={() => navigate("/business-partners/create")}
+        addLabel="Add Business Partner"
       />
 
       <Card>
         <CardContent className="p-4 sm:p-6">
           <DataTable
             columns={columns}
-            itemLabel="suppliers"
+            itemLabel="business partners"
             dataset={dataset}
             data={suppliers}
             // A supplier no longer dealt with is kept, at the foot of the list.

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import MainLayout from "@/components/layout/MainLayout";
 import LanguageProvider from "@/lib/language/LanguageProvider";
 import CircularsProvider from "@/lib/circulars/CircularsProvider";
@@ -80,6 +80,12 @@ import CourtHearing from "@/pages/litigation/CourtHearing";
 import PostJudgement from "@/pages/litigation/PostJudgement";
 import Execution from "@/pages/litigation/Execution";
 
+/** Suppliers are Business Partners now: an old /suppliers link lands on its new address. */
+function FormerSuppliersLink() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace(/^\/suppliers/, "/business-partners") + search} replace />;
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -116,9 +122,10 @@ function App() {
               <Route path="settings/system" element={<SystemSettings />} />
 
               {/* Expenses */}
-              <Route path="suppliers" element={<SuppliersPage />} />
-              <Route path="suppliers/create" element={<SupplierForm />} />
-              <Route path="suppliers/:id" element={<SupplierForm />} />
+              <Route path="business-partners" element={<SuppliersPage />} />
+              <Route path="business-partners/create" element={<SupplierForm />} />
+              <Route path="business-partners/:id" element={<SupplierForm />} />
+              <Route path="suppliers/*" element={<FormerSuppliersLink />} />
 
               {/* Leases */}
               <Route path="leases" element={<LeasesPage />} />

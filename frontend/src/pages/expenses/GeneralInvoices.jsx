@@ -424,12 +424,12 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
         </div>
 
         <div className="space-y-2">
-          <Label>Supplier&apos;s Bank</Label>
+          <Label>Business Partner&apos;s Bank</Label>
           <Input value={supplierAccount?.bank || "-"} readOnly disabled className="bg-locked" />
         </div>
 
         <div className="space-y-2">
-          <Label>Supplier&apos;s Account Number</Label>
+          <Label>Business Partner&apos;s Account Number</Label>
           <Input
             value={supplierAccount?.accountNumber || "-"}
             readOnly
@@ -583,7 +583,7 @@ function SupplierHistoryDialog({ invoice, invoices, accountFor, onOpenChange }) 
               <thead>
                 <tr className="border-b text-start text-xs text-muted-foreground">
                   <th className="pb-2 font-medium">Id</th>
-                  <th className="pb-2 font-medium">Supplier</th>
+                  <th className="pb-2 font-medium">Business Partner</th>
                   <th className="pb-2 font-medium">Invoice Date / Number</th>
                   <th className="pb-2 font-medium">Expense Details</th>
                   <th className="pb-2 text-end font-medium">Invoice Amount</th>
@@ -659,7 +659,7 @@ function SupplierHistoryDialog({ invoice, invoices, accountFor, onOpenChange }) 
 
                       <td className="py-2">
                         <div className="flex flex-wrap gap-1">
-                          {sameSupplier && <Badge variant="outline">Same supplier</Badge>}
+                          {sameSupplier && <Badge variant="outline">Same business partner</Badge>}
                           {sameKind && <Badge variant="outline">Same expense</Badge>}
                           {sameApplicant && <Badge variant="outline">Same applicant</Badge>}
                         </div>
@@ -1014,7 +1014,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
 
                   <InfoBox
                     icon={Building2}
-                    label="Supplier details"
+                    label="Business partner details"
                     action={
                       canReview && (
                         <button

@@ -289,7 +289,7 @@ class UnifiedRequestController extends Controller
         if (empty($proposal['type']) && ($kind = $this->kindOfInvoice($read))) {
             $proposal['type'] = $kind;
             $proposal['confidence'] = 0.6;
-            $proposal['summary'] = ($read['title'] ?: 'Invoice').' from '.($read['supplierName'] ?: 'the supplier').'.';
+            $proposal['summary'] = ($read['title'] ?: 'Invoice').' from '.($read['supplierName'] ?: 'the business partner').'.';
         }
 
         return $proposal;

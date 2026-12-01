@@ -528,7 +528,7 @@ export default function LeaseDetails() {
                     value={draft.landlord}
                     onChange={(value) => set("landlord", value)}
                     options={landlordOptions}
-                    placeholder="Select landlord from suppliers"
+                    placeholder="Select landlord from business partners"
                   />
                   <Choice
                     id="detailBranch"

@@ -132,7 +132,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
 
   const submit = () => {
     if (!invoiceNumber.trim()) return setError("Enter the invoice number.");
-    if (!supplier) return setError("Select the supplier.");
+    if (!supplier) return setError("Select the business partner.");
     if (!noInvoice && !invoiceFile)
       return setError("Upload the invoice copy, or mark it as no invoice.");
     if (!lines.every(lineComplete))
@@ -260,7 +260,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
           </div>
 
           <div className={cn("space-y-2", supplierKnown && "hidden")}>
-            <Label htmlFor="supplier">Supplier</Label>
+            <Label htmlFor="supplier">Business Partner</Label>
             <div className="flex gap-2">
               <SearchableSelect
                 id="supplier"
@@ -272,18 +272,18 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
                   value: s.name,
                   label: s.name,
                 }))}
-                searchPlaceholder="Search supplier..."
+                searchPlaceholder="Search business partner..."
               />
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 className="shrink-0"
-                title="Add a new supplier"
+                title="Add a new business partner"
                 onClick={() => setAddingSupplier(true)}
               >
                 <Plus className="h-4 w-4" />
-                <span className="sr-only">Add a new supplier</span>
+                <span className="sr-only">Add a new business partner</span>
               </Button>
             </div>
           </div>

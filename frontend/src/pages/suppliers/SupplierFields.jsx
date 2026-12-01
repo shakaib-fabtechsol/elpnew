@@ -29,7 +29,7 @@ export default function SupplierFields({
   return (
     <>
       <div className="form-field space-y-2">
-        <Label htmlFor={id("name")}>Supplier Name</Label>
+        <Label htmlFor={id("name")}>Business Partner Name</Label>
         <Input
           required
           id={id("name")}
@@ -93,7 +93,7 @@ export default function SupplierFields({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={id("bank")}>Supplier&apos;s Bank</Label>
+        <Label htmlFor={id("bank")}>Business Partner&apos;s Bank</Label>
         <Select value={draft.bank} onValueChange={(value) => set("bank", value)}>
           <SelectTrigger id={id("bank")}>
             <SelectValue placeholder="Please Select" />
@@ -109,7 +109,7 @@ export default function SupplierFields({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={id("account")}>Supplier&apos;s Account Number</Label>
+        <Label htmlFor={id("account")}>Business Partner&apos;s Account Number</Label>
         <Input
           id={id("account")}
           name="accountNumber"

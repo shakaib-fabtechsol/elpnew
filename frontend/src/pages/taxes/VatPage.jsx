@@ -444,7 +444,7 @@ export default function VatPage() {
           <FormHeading
             icon={ListChecks}
             title="VAT Records"
-            note="Every invoice that carries VAT - charged to clients, or paid to suppliers, landlords and on assets"
+            note="Every invoice that carries VAT - charged to clients, or paid to business partners, landlords and on assets"
           />
           <DataTable
             columns={columns}

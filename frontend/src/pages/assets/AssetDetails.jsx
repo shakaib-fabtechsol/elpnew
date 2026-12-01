@@ -628,7 +628,7 @@ export default function AssetDetails() {
                     </TextField>
                     <Choice
                       id="assetSupplier"
-                      label="Supplier"
+                      label="Business Partner"
                       value={draft.supplier}
                       onChange={(value) => set("supplier", value)}
                       options={supplierOptions(suppliers, draft.supplier)}

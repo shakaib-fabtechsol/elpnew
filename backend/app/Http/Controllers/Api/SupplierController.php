@@ -74,8 +74,8 @@ class SupplierController extends Controller
             'address' => ['nullable', 'string', 'max:500'],
             'status' => ['sometimes', Rule::in(Supplier::STATUSES)],
         ], [
-            'commercialRegistration.unique' => 'Another supplier already has this commercial registration.',
-            'vatNumber.unique' => 'Another supplier already has this VAT number.',
+            'commercialRegistration.unique' => 'Another business partner already has this commercial registration.',
+            'vatNumber.unique' => 'Another business partner already has this VAT number.',
         ]);
 
         return Keys::snake($data);

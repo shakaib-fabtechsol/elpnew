@@ -102,8 +102,8 @@ export default function SupplierPaymentsSection({ supplier }) {
             columns={columns}
             itemLabel="expenses"
             data={rows}
-            searchPlaceholder="Ask about this supplier's expenses..."
-            exportFileName="supplier-expenses.csv"
+            searchPlaceholder="Ask about this business partner's expenses..."
+            exportFileName="business-partner-expenses.csv"
             enableColumnSearch={false}
             onAdd={adding ? null : () => setAdding(true)}
             addLabel="Add Expense Request"

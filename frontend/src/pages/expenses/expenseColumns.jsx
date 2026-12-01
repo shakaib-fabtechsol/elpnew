@@ -48,8 +48,8 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
     },
     {
       key: "supplier",
-      header: "Supplier Details",
-      subHeader: "(Supplier Information)",
+      header: "Business Partner Details",
+      subHeader: "(Business Partner Information)",
       width: "16%",
       // Combined information: the supplier's name, bank and registrations.
       sort: false,
@@ -67,7 +67,7 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
         const account = accountFor(value);
         return (
           <div className="space-y-1.5 text-xs">
-            <Line label="Supplier ID:">
+            <Line label="Business Partner ID:">
               <span className="text-primary">{account?.supplierId || "-"}</span>
             </Line>
             <p className="font-semibold text-primary">{value}</p>

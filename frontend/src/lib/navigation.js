@@ -59,11 +59,11 @@ export const navSections = [
         description: "Invoices and the money against them",
       },
       {
-        name: "Suppliers",
-        path: "/suppliers",
+        name: "Business Partners",
+        path: "/business-partners",
         key: "suppliers",
         icon: Truck,
-        description: "Supplier directory and tax numbers",
+        description: "Business partner directory and tax numbers",
       },
       {
         name: "Company Profile",

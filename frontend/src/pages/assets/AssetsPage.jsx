@@ -269,7 +269,7 @@ export default function AssetsPage() {
     {
       key: "purchaseDate",
       header: "Purchase Details",
-      subHeader: "Date / Supplier / Invoice No.",
+      subHeader: "Date / Business Partner / Invoice No.",
       width: "15%",
       skeleton: "lines",
       exportValue: (row) =>
@@ -443,7 +443,7 @@ export default function AssetsPage() {
 
                 <IconSelect
                   id="assetSupplier"
-                  label="Supplier"
+                  label="Business Partner"
                   value={draft.supplier}
                   onChange={(value) => set("supplier", value)}
                   options={suppliers

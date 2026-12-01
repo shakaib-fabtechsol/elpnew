@@ -77,7 +77,7 @@ final class InvoiceRiskChecker
 
         $supplier = Supplier::matching($invoice['supplierVat'] ?? null, $invoice['supplierName']);
         if (! $supplier) {
-            $notes[] = 'New supplier - will be registered automatically with its VAT number.';
+            $notes[] = 'New business partner - will be registered automatically with its VAT number.';
         }
 
         return [

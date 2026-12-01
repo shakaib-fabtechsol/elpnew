@@ -420,8 +420,8 @@ export default function SupplierDocumentsSection({ supplier }) {
         columns={columns}
         itemLabel="documents"
         data={documents}
-        searchPlaceholder="Ask about this supplier's documents..."
-        exportFileName="supplier-documents.csv"
+        searchPlaceholder="Ask about this business partner's documents..."
+        exportFileName="business-partner-documents.csv"
         enableColumnSearch={false}
         onAdd={adding ? null : () => setAdding(true)}
         addLabel="Add Document"

@@ -42,10 +42,10 @@ import { SUPPLIER_CATEGORIES, SUPPLIER_STATUSES } from "./supplierData";
  * read on the same page as those details.
  */
 const SECTIONS = [
-  { key: "information", label: "Supplier Information", icon: FileText },
+  { key: "information", label: "Business Partner Information", icon: FileText },
   {
     key: "payments",
-    label: "Supplier Payments",
+    label: "Business Partner Payments",
     icon: Wallet,
     existingOnly: true,
   },
@@ -80,7 +80,7 @@ const draftFrom = (supplier) => {
 
 export default function SupplierForm() {
   const navigate = useNavigate();
-  const goBack = useGoBack("/suppliers");
+  const goBack = useGoBack("/business-partners");
   const { id } = useParams();
   const { suppliers, addSupplier, updateSupplier } = useSuppliers();
 
@@ -115,7 +115,7 @@ export default function SupplierForm() {
     e.preventDefault();
     if (saving) return;
     if (!canSave) {
-      setError("A supplier needs at least a name and a category.");
+      setError("A business partner needs at least a name and a category.");
       return;
     }
     const { dialCode, phone, ...rest } = draft;
@@ -127,7 +127,7 @@ export default function SupplierForm() {
     setSaving(false);
     // Refused by the server (a VAT number already on the list, say): the
     // reason is on screen, and the form stays open on what was typed.
-    if (saved) navigate("/suppliers");
+    if (saved) navigate("/business-partners");
   };
 
   if (isEdit && !existing) {
@@ -150,18 +150,18 @@ export default function SupplierForm() {
       {/* Page Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <BackButton fallback="/suppliers" />
+          <BackButton fallback="/business-partners" />
           <div className="rounded-xl bg-primary p-2 sm:p-3">
             <Truck className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-primary sm:text-2xl">
-              {isEdit ? "Supplier Details" : "Add Supplier"}
+              {isEdit ? "Business Partner Details" : "Add Business Partner"}
             </h1>
             <p className="text-xs text-primary/75 sm:text-sm">
               {isEdit
                 ? existing.supplierId + " - review and modify"
-                : "Create a new supplier record"}
+                : "Create a new business partner record"}
             </p>
           </div>
         </div>
@@ -170,7 +170,7 @@ export default function SupplierForm() {
         {isInformation && (
           <Button type="submit" form="supplier-form" disabled={saving}>
             <Save className="me-2 h-4 w-4" />
-            {isEdit ? "Save Changes" : "Save Supplier"}
+            {isEdit ? "Save Changes" : "Save Business Partner"}
           </Button>
         )}
       </div>
@@ -180,10 +180,10 @@ export default function SupplierForm() {
             navy icon-and-name rail the same way as every other record. */}
         <RecordSidebar
           id="supplier"
-          backTo="/suppliers"
-          backLabel="All suppliers"
-          title={existing?.name || "New supplier"}
-          subtitle="Supplier Details"
+          backTo="/business-partners"
+          backLabel="All business partners"
+          title={existing?.name || "New business partner"}
+          subtitle="Business Partner Details"
           active={activeSection}
           onSelect={setActiveSection}
           groups={sections.map((section) => ({
@@ -205,7 +205,7 @@ export default function SupplierForm() {
           <form id="supplier-form" onSubmit={handleSubmit} className="space-y-6">
             <div className="form-grid">
               <div className="form-field space-y-2">
-                <Label htmlFor="supplierName">Supplier Name</Label>
+                <Label htmlFor="supplierName">Business Partner Name</Label>
                 <Input
                   required
                   id="supplierName"
@@ -273,7 +273,7 @@ export default function SupplierForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="supplierBank">Supplier&apos;s Bank</Label>
+                <Label htmlFor="supplierBank">Business Partner&apos;s Bank</Label>
                 <Select
                   value={draft.bank}
                   onValueChange={(value) => set("bank", value)}

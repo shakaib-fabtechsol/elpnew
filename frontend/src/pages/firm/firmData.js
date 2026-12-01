@@ -277,7 +277,7 @@ const EXPENSE_SHAPES = {
     documentLabel: "Expense Invoice No.",
     documentAction: "View Invoice",
     details: (e) =>
-      [e.supplier && "Supplier: " + e.supplier, e.expenseType && "Type: " + e.expenseType].filter(Boolean),
+      [e.supplier && "Business Partner: " + e.supplier, e.expenseType && "Type: " + e.expenseType].filter(Boolean),
   },
   Court: {
     title: "Court Expense Payment",
