@@ -466,7 +466,7 @@ export default function AssignedAssets({ employeeId, draft = [], onDraftChange, 
             Assigned Assets Register
           </h3>
           <p className="text-sm text-muted-foreground">
-            {saved ? "Saved assets and their return or disposal dates." : "Filed to the register when the employee is created."}
+            Saved assets and their return or disposal dates.
           </p>
         </div>
 
@@ -529,11 +529,12 @@ export default function AssignedAssets({ employeeId, draft = [], onDraftChange, 
           </tbody>
         </RecordTable>
 
+        {/* The sheet's two notes: the box under the register, the line at the foot. */}
         <p className="flex items-start gap-2 rounded-xl border border-container-border bg-slate-50 px-4 py-3 text-sm text-muted-foreground">
           <Package className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Return Date and Disposal Date are recorded when the item is returned or disposed of. Returning or disposing of an
-          item updates its status and preserves the asset history.
+          Return Date and Disposal Date are recorded when the item is returned or disposed of.
         </p>
+        <p className="text-sm text-muted-foreground">Returning or disposing of an item updates its status and preserves the asset history.</p>
       </section>
 
       {/* Keyed by the item, so the date starts again at today for each one. */}

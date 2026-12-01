@@ -174,6 +174,16 @@ const FILTER_FIELDS = [
     options: STANDINGS.map((one) => ({ value: one, label: one })),
   },
   {
+    // The "For My Department" card: circulars addressed to a group, not to everyone.
+    key: "scope",
+    label: "Addressed To",
+    icon: Users,
+    options: [
+      { value: "all", label: "Everyone" },
+      { value: "department", label: "My Department" },
+    ],
+  },
+  {
     key: "date",
     label: "Date",
     icon: CalendarDays,
@@ -264,6 +274,7 @@ export default function EmployeeCircularsSection({ employee }) {
     if (filters.targetGroup?.length && !filters.targetGroup.includes(c.targetGroup)) return false;
     if (filters.standing?.length && !filters.standing.includes(c.standing)) return false;
     if (filters.date && filters.date !== "all" && !DATE_WINDOWS[filters.date](c.date)) return false;
+    if (filters.scope === "department" && c.targetGroup === ALL_EMPLOYEES) return false;
     return true;
   });
 
@@ -293,6 +304,11 @@ export default function EmployeeCircularsSection({ employee }) {
     setFilters(next);
     setPage(1);
   };
+  // A card shows its own part of the list (in place of the filters set),
+  // and lets go when pressed again - as the Employees cards do.
+  const isOn = (key, value) =>
+    JSON.stringify(filters[key]) === JSON.stringify(value) && Object.keys(filters).filter((k) => filters[k] && filters[k] !== "all" && (!Array.isArray(filters[k]) || filters[k].length)).length === 1;
+  const toggle = (key, value) => narrow(isOn(key, value) ? {} : { [key]: value });
 
   const exportRows = (rows) =>
     downloadCsv(
@@ -347,6 +363,7 @@ export default function EmployeeCircularsSection({ employee }) {
 
   return (
     <div className="space-y-4">
+      {/* Every card filters the list (SADEED's rule); pressed again, it lets go. */}
       <StatCards count={5}>
         <StatCard
           icon={FileText}
@@ -355,6 +372,8 @@ export default function EmployeeCircularsSection({ employee }) {
           value={total}
           status={status}
           note={{ text: "+" + thisMonth + " this month", icon: "trend" }}
+          onClick={() => narrow({})}
+          active={false}
         />
         <StatCard
           icon={Eye}
@@ -363,14 +382,8 @@ export default function EmployeeCircularsSection({ employee }) {
           value={unread}
           status={status}
           note={{ text: pct(unread), icon: "dot", tone: "orange" }}
-          onClick={() =>
-            narrow(
-              filters.standing?.length === 1 && filters.standing[0] === UNREAD
-                ? withoutChip(filters, { field: "standing", option: UNREAD })
-                : { ...filters, standing: [UNREAD] }
-            )
-          }
-          active={filters.standing?.length === 1 && filters.standing[0] === UNREAD}
+          onClick={() => toggle("standing", [UNREAD])}
+          active={isOn("standing", [UNREAD])}
         />
         <StatCard
           icon={Users}
@@ -379,6 +392,8 @@ export default function EmployeeCircularsSection({ employee }) {
           value={department}
           status={status}
           note={{ text: pct(department), icon: "dot" }}
+          onClick={() => toggle("scope", "department")}
+          active={isOn("scope", "department")}
         />
         <StatCard
           icon={CalendarDays}
@@ -387,6 +402,8 @@ export default function EmployeeCircularsSection({ employee }) {
           value={thisMonth}
           status={status}
           note={{ text: pct(thisMonth), icon: "dot" }}
+          onClick={() => toggle("date", "month")}
+          active={isOn("date", "month")}
         />
         <StatCard
           icon={CheckCircle2}
@@ -394,7 +411,9 @@ export default function EmployeeCircularsSection({ employee }) {
           label="Acknowledged"
           value={acknowledged}
           status={status}
-          note={{ text: pct(acknowledged), icon: "dot" }}
+          note={{ text: pct(acknowledged), icon: "check" }}
+          onClick={() => toggle("standing", [ACKNOWLEDGED])}
+          active={isOn("standing", [ACKNOWLEDGED])}
         />
       </StatCards>
 

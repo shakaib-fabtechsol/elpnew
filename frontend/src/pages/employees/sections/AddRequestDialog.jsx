@@ -755,7 +755,7 @@ function SmartDescribe({ text, onText, file, onFile, onClearFile, fileRef, busy 
           value={text}
           maxLength={TEXT_LIMIT}
           onChange={(event) => onText(event.target.value)}
-          placeholder={'What would you like to request?\nFor example: "I need a salary advance of 300 OMR deducted from December"'}
+          placeholder="What would you like to request?"
           disabled={Boolean(busy)}
           rows={4}
           className="block h-32 w-full resize-y rounded-field border border-field-border bg-card px-4 py-3 pb-7 text-base text-primary placeholder:text-muted-foreground focus-visible:border-[var(--focus-navy)] focus-visible:shadow-[var(--focus-ring)] focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-disabled"

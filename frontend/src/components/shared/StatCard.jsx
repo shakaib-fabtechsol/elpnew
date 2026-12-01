@@ -1,4 +1,4 @@
-import { TrendingUp } from "lucide-react";
+import { CircleCheck, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Bone } from "./TableStates";
 
@@ -47,7 +47,7 @@ const TILE_INK = {
  *   tone     blue | green | purple | orange | amber | red | slate
  *   label    what the figure counts
  *   value    the figure
- *   note     { text, icon: "trend" | "dot", tone } - the foot strip's message
+ *   note     { text, icon: "trend" | "dot" | "check", tone } - the foot strip's message
  *   tiles    [{ label, value, tone, onClick, active }] - the foot strip's breakdown
  *   onClick  pressing the card (a filter, usually); `active` marks it chosen.
  *            SADEED's rule: a card with a breakdown filters at both levels -
@@ -131,6 +131,7 @@ export function StatCard({
           )}
         >
           {note.icon === "trend" && <TrendingUp className="size-4 shrink-0" aria-hidden="true" />}
+          {note.icon === "check" && <CircleCheck className="size-4 shrink-0" aria-hidden="true" />}
           {note.icon === "dot" && (
             <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", noteColours.dot)} />
           )}

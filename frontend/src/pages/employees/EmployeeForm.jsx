@@ -33,6 +33,7 @@ import {
   ListTree,
 
   CalendarClock,
+  Home,
   Megaphone,
   Gauge,
   Lock,
@@ -2712,7 +2713,20 @@ export default function EmployeeForm({ self }) {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div>
+            {/* Circulars: "Employee / Circulars" over the title, and its
+                megaphone beside it (Employees 4, sheet 2). */}
+            {activeSection === "circulars" && (
+              <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-sm">
+                <Home className="size-4 text-primary/60" aria-hidden="true" />
+                <span className="text-primary/60">Employee</span>
+                <span aria-hidden="true" className="px-1 text-primary/40">/</span>
+                <span className="font-semibold text-primary" aria-current="page">Circulars</span>
+              </nav>
+            )}
             <div className="flex flex-wrap items-center gap-3">
+              {activeSection === "circulars" && (
+                <Megaphone className="size-7 text-primary" strokeWidth={1.6} aria-hidden="true" />
+              )}
               {/* Employee Information and Requests head their own pages
                   further in; above them the page keeps the employee file's
                   own title, as it always had. */}
@@ -3046,10 +3060,17 @@ export default function EmployeeForm({ self }) {
                   icon={isAdding ? User : isProfile ? UserCog : undefined}
                   note={
                     isAdding
-                      ? "Complete personal details and save to continue."
+                      ? "Enter the employee's identity, contact, and academic details."
                       : isProfile
                         ? "View the employee's personal information."
                         : undefined
+                  }
+                  aside={
+                    isAdding ? (
+                      <p className="text-sm text-primary/75">
+                        Fields marked with <span className="text-red-600">*</span> are required.
+                      </p>
+                    ) : undefined
                   }
                   footer={actionsAfter("personal")}
                 >

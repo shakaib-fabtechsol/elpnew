@@ -42,7 +42,8 @@ export const intakeTypesFor = (values, nonOmani) =>
     // While adding, the card shows until "Non-Lawyer" is chosen; on a record,
     // only for a lawyer.
     if (type.key === "lawyerCard")
-      return values.professionalClassification ? isLawyer(values) : !values.id || isLawyer(values);
+      // Shown once "Lawyer" is chosen (the sheet); on a record, for a lawyer.
+      return isLawyer(values);
     return true;
   });
 
