@@ -27,7 +27,7 @@ class TextExtractor
     private const MRZ_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
 
     /**
-     * @return array{text:string, mrzText:string, method:string}
+     * @return array{text:string, mrzText:string, method:string, variants?:list<string>}
      *
      * @throws OcrUnavailable
      */
@@ -48,6 +48,11 @@ class TextExtractor
 
         $text = '';
         $mrz = '';
+        // Further readings of the same paper: its black-and-white copy, read
+        // as a block and as scattered text. One reading of a photographed
+        // card misreads a digit now and then (a civil number 1111111 read as
+        // 2111111); the reader keeps what most readings agree on.
+        $variants = [[], []];
         try {
             foreach ($images as $image) {
                 $prepared = $this->prepare($image);
@@ -59,6 +64,11 @@ class TextExtractor
                 if ($prepared !== $image) {
                     @unlink($prepared);
                 }
+                if ($bw = $this->blackAndWhite($image)) {
+                    $variants[0][] = $this->ocr($bw, $this->languages(), 6);
+                    $variants[1][] = $this->ocr($bw, $this->languages(), 11);
+                    @unlink($bw);
+                }
             }
         } finally {
             if ($isPdf) {
@@ -66,7 +76,12 @@ class TextExtractor
             }
         }
 
-        return ['text' => $text, 'mrzText' => $mrz, 'method' => 'ocr'];
+        return [
+            'text' => $text,
+            'mrzText' => $mrz,
+            'method' => 'ocr',
+            'variants' => array_values(array_filter(array_map(fn ($pages) => implode("\n", $pages), $variants), fn ($t) => trim($t) !== '')),
+        ];
     }
 
     private function pdfText(string $path): string
@@ -112,6 +127,90 @@ class TextExtractor
         } catch (\Throwable) {
             return $image;
         }
+    }
+
+    /**
+     * The paper in black and white: grey, scaled to 2400 pixels wide, and
+     * every pixel set black or white at the level that best parts the ink
+     * from the paper (Otsu's method on its histogram). Patterned card
+     * backgrounds drop away, and small print keeps its shape.
+     */
+    private function blackAndWhite(string $image): ?string
+    {
+        if (! function_exists('imagecreatefromstring')) {
+            return null;
+        }
+        try {
+            $source = @imagecreatefromstring((string) file_get_contents($image));
+            if (! $source) {
+                return null;
+            }
+            $width = imagesx($source);
+            $picture = imagescale($source, 2400, (int) round(imagesy($source) * 2400 / max(1, $width)), IMG_BICUBIC) ?: $source;
+            if ($picture !== $source) {
+                imagedestroy($source);
+            }
+            imagefilter($picture, IMG_FILTER_GRAYSCALE);
+            $w = imagesx($picture);
+            $h = imagesy($picture);
+
+            $histogram = array_fill(0, 256, 0);
+            for ($y = 0; $y < $h; $y += 2) {
+                for ($x = 0; $x < $w; $x += 2) {
+                    $histogram[imagecolorat($picture, $x, $y) & 0xFF]++;
+                }
+            }
+            $level = self::otsu($histogram);
+
+            $black = imagecolorallocate($picture, 0, 0, 0);
+            $white = imagecolorallocate($picture, 255, 255, 255);
+            for ($y = 0; $y < $h; $y++) {
+                for ($x = 0; $x < $w; $x++) {
+                    imagesetpixel($picture, $x, $y, (imagecolorat($picture, $x, $y) & 0xFF) < $level ? $black : $white);
+                }
+            }
+            $out = tempnam(sys_get_temp_dir(), 'sadeed-bw-').'.png';
+            imagepng($picture, $out);
+            imagedestroy($picture);
+
+            return $out;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** The grey level that best splits a histogram in two (Otsu). */
+    private static function otsu(array $histogram): int
+    {
+        $total = array_sum($histogram);
+        $sum = 0;
+        foreach ($histogram as $level => $count) {
+            $sum += $level * $count;
+        }
+        $sumBack = 0;
+        $weightBack = 0;
+        $best = 0;
+        $level = 128;
+        foreach ($histogram as $t => $count) {
+            $weightBack += $count;
+            if ($weightBack === 0) {
+                continue;
+            }
+            $weightFore = $total - $weightBack;
+            if ($weightFore === 0) {
+                break;
+            }
+            $sumBack += $t * $count;
+            $meanBack = $sumBack / $weightBack;
+            $meanFore = ($sum - $sumBack) / $weightFore;
+            $between = $weightBack * $weightFore * ($meanBack - $meanFore) ** 2;
+            if ($between > $best) {
+                $best = $between;
+                $level = $t;
+            }
+        }
+
+        return $level;
     }
 
     /** The same clean-up with PHP's GD, where Imagick is not installed. */

@@ -102,8 +102,66 @@ final class StandardPaperReader
     public function read(UploadedFile $file, ?string $typeKey = null): array
     {
         $text = $this->extractor->extract($file);
+        $read = $this->readText($text['text'], $text['mrzText'], $typeKey);
 
-        return [...$this->readText($text['text'], $text['mrzText'], $typeKey), 'method' => $text['method']];
+        // Where the paper was read more than once (a photographed card), each
+        // reading is read the same way, as the same kind of paper, and every
+        // field takes the value most readings agree on.
+        $others = array_map(
+            fn (string $variant) => $this->readText($variant, $text['mrzText'], $read['typeKey'] === 'other' ? $typeKey : $read['typeKey'])['fields'],
+            $text['variants'] ?? []
+        );
+        if ($others) {
+            $read['fields'] = self::agree([$read['fields'], ...$others]);
+            if ($read['typeKey'] === 'other' && ! $typeKey && $read['fields']) {
+                $read['typeKey'] = $this->classify($this->normalise(implode("\n", [$text['text'], ...$text['variants']])), null) ?? 'other';
+            }
+        }
+
+        return [...$read, 'method' => $text['method']];
+    }
+
+    /**
+     * The fields several readings of one paper agree on. Each field takes the
+     * value found most often, a sure reading counting double - on a tie the
+     * surer reading's. A value two or
+     * more readings found is surer for it; one a single reading found while
+     * the others found something else is marked for the person to check.
+     *
+     * @param  list<array<string,array{value:mixed,confidence:int}>>  $readings
+     */
+    public static function agree(array $readings): array
+    {
+        $keys = array_unique(array_merge(...array_map('array_keys', $readings)));
+        $out = [];
+        foreach ($keys as $key) {
+            $votes = [];
+            foreach ($readings as $fields) {
+                if (! isset($fields[$key])) {
+                    continue;
+                }
+                $id = json_encode($fields[$key]['value'], JSON_UNESCAPED_UNICODE);
+                $votes[$id] ??= ['field' => $fields[$key], 'count' => 0, 'weight' => 0];
+                $votes[$id]['count']++;
+                // A sure reading (beside its label, or checked) counts double:
+                // two passes that only guessed do not outvote one that read it.
+                $votes[$id]['weight'] += $fields[$key]['confidence'] >= self::NEAR ? 2 : 1;
+                if ($fields[$key]['confidence'] > $votes[$id]['field']['confidence']) {
+                    $votes[$id]['field'] = $fields[$key];
+                }
+            }
+            uasort($votes, fn ($a, $b) => $b['weight'] <=> $a['weight'] ?: $b['field']['confidence'] <=> $a['field']['confidence']);
+            $best = reset($votes);
+            $field = $best['field'];
+            if ($best['count'] >= 2 && $field['confidence'] < Mrz::SURE) {
+                $field['confidence'] = min(95, max($field['confidence'], self::LABELLED - 5) + 5);
+            } elseif ($best['count'] === 1 && count($votes) > 1) {
+                $field['confidence'] = min($field['confidence'], self::PATTERN);
+            }
+            $out[$key] = $field;
+        }
+
+        return $out;
     }
 
     /**
