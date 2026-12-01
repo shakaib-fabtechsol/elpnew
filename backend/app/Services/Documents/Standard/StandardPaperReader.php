@@ -112,7 +112,9 @@ final class StandardPaperReader
             $text['variants'] ?? []
         );
         if ($others) {
-            $read['fields'] = self::agree([$read['fields'], ...$others]);
+            // The scattered-text reading puts a label beside whatever print
+            // lies near it: it counts for less than the other two.
+            $read['fields'] = self::agree([$read['fields'], ...$others], [1, 1, 0.75]);
             if ($read['typeKey'] === 'other' && ! $typeKey && $read['fields']) {
                 $read['typeKey'] = $this->classify($this->normalise(implode("\n", [$text['text'], ...$text['variants']])), null) ?? 'other';
             }
@@ -129,14 +131,15 @@ final class StandardPaperReader
      * the others found something else is marked for the person to check.
      *
      * @param  list<array<string,array{value:mixed,confidence:int}>>  $readings
+     * @param  list<float>  $trust  how much each reading's vote counts (1 if not given)
      */
-    public static function agree(array $readings): array
+    public static function agree(array $readings, array $trust = []): array
     {
         $keys = array_unique(array_merge(...array_map('array_keys', $readings)));
         $out = [];
         foreach ($keys as $key) {
             $votes = [];
-            foreach ($readings as $fields) {
+            foreach ($readings as $i => $fields) {
                 if (! isset($fields[$key])) {
                     continue;
                 }
@@ -145,7 +148,7 @@ final class StandardPaperReader
                 $votes[$id]['count']++;
                 // A sure reading (beside its label, or checked) counts double:
                 // two passes that only guessed do not outvote one that read it.
-                $votes[$id]['weight'] += $fields[$key]['confidence'] >= self::NEAR ? 2 : 1;
+                $votes[$id]['weight'] += ($fields[$key]['confidence'] >= self::NEAR ? 2 : 1) * ($trust[$i] ?? 1);
                 if ($fields[$key]['confidence'] > $votes[$id]['field']['confidence']) {
                     $votes[$id]['field'] = $fields[$key];
                 }

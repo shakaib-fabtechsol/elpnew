@@ -484,4 +484,23 @@ class StandardPaperReaderTest extends ApiTestCase
         // The next column of a two-column CV is not part of the address.
         $this->assertSame('Muscat, Oman', $this->value($read, 'address'));
     }
+
+    public function test_several_readings_of_a_photo_agree_on_each_value(): void
+    {
+        $f = fn ($value, $confidence) => ['value' => $value, 'confidence' => $confidence];
+        $fields = StandardPaperReader::agree([
+            // The first reading misread a digit, cut nothing; the others the reverse.
+            ['civilId' => $f('2111111', 90), 'arabicName' => $f('محمد عبدالله سعيد اليحيائي', 90), 'employeeName' => $f('Mohammed Al Yahyai', 75)],
+            ['civilId' => $f('1111111', 90), 'arabicName' => $f('محمد عبدالله سعيد', 65), 'employeeName' => $f('Mohammed Al Yahyai', 75)],
+            // The scattered-text reading put a label beside stray print.
+            ['civilId' => $f('1111111', 90), 'arabicName' => $f('محمد عبدالله سعيد', 65), 'employeeName' => $f('Lon Lie', 90)],
+        ], [1, 1, 0.75]);
+
+        $this->assertSame('1111111', $fields['civilId']['value']);
+        $this->assertSame(95, $fields['civilId']['confidence']);
+        // One sure reading outweighs two unsure ones.
+        $this->assertSame('محمد عبدالله سعيد اليحيائي', $fields['arabicName']['value']);
+        // Two readings that agree outweigh the scattered one.
+        $this->assertSame('Mohammed Al Yahyai', $fields['employeeName']['value']);
+    }
 }
