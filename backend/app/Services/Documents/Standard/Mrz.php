@@ -34,6 +34,23 @@ final class Mrz
                 return self::td3($lines[$i], $lines[$i + 1]);
             }
         }
+        // A TD3 whose filler OCR misread (<<<<KKKK<<), so the lines came out
+        // longer or shorter than 44. The second line's first 28 characters
+        // hold every number and date at fixed places, and it ends in the
+        // composite check digit: it is rebuilt from those, and the names'
+        // line cut or padded to 44. Check digits still decide how sure each
+        // value is.
+        for ($i = 0; $i < count($lines) - 1; $i++) {
+            $one = $lines[$i];
+            $two = $lines[$i + 1];
+            if ($one[0] === 'P' && strlen($one) >= 36 && strlen($one) <= 54
+                && preg_match('/^[A-Z0-9<]{9}[0-9O<][A-Z<]{3}[0-9OIL]{6}[0-9O][MF<][0-9OIL]{6}[0-9O]/', $two)
+                && strlen($two) >= 36 && strlen($two) <= 54) {
+                $two = substr($two, 0, 28).str_repeat('<', 15).substr($two, -1);
+
+                return self::td3(substr(str_pad($one, 44, '<'), 0, 44), $two);
+            }
+        }
         // TD1: three consecutive lines of 30, the first starting with I, A or C.
         for ($i = 0; $i < count($lines) - 2; $i++) {
             if (strlen($lines[$i]) === 30 && strlen($lines[$i + 1]) === 30 && strlen($lines[$i + 2]) === 30

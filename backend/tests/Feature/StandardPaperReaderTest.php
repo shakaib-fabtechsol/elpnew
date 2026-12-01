@@ -320,4 +320,168 @@ class StandardPaperReaderTest extends ApiTestCase
     {
         return self::PASSPORT_MRZ;
     }
+
+    /*
+     * Below: the OCR text of the client's bilingual sample papers (December
+     * 2026), as Tesseract gave it - direction marks, blank lines, misread
+     * small print and all. Names on the firm's own cards are replaced.
+     */
+
+    public function test_a_bilingual_passport_laid_out_as_a_grid_is_read(): void
+    {
+        $text = "Republic of the Sudan Passport =\n"
+            ."\u{200F}رقم الجواز رمز الدولة نوع الجواز\u{200E}\n"
+            ."Passport Type Country Code Passport No. +\n\n"
+            ."\u{200F}م\u{200E} SDN K466655555\n\n"
+            ."\u{200F}الإسم الكامل\u{200E} : :\n"
+            ."Full Name \u{200F}د انور العطايا علي محمد\u{200E}\n"
+            ."Anwar Alattaya Ali Mohammed i. 7\n"
+            ."\u{200F}الجنس تاريخ الميلاد الجنسية\u{200E} : |\n"
+            ."Naticnalty Date of Birth Sex \u{200F}ذكر\u{200E}\n"
+            ."\u{200E}Sudanese 10/05/1970 Male\n"
+            ."7 \u{200F}تاريخ الإنتهاء تاريخ الإصدار مكان الميلاد\u{200E}\n"
+            ."ame Place of Birth Date of Issue Date of Expiry 4 ce i\n"
+            ."\u{200F}السودان\u{200E} 7 Ne’\n"
+            ."Sp 10/10/201 10/10/2027 1. =\n";
+        // The zone as the MRZ pass read it: filler misread as K, both lines too long.
+        $zone = "P<SDN<<ANWARKALATTAYA<ALI<MOHAMMED<<<<<<<<<<<K<\nK466655555SDN7005105M2710103<<<<<<KKKKKKK<<<<08";
+
+        $read = $this->reader()->readText($text, $zone);
+
+        $this->assertSame('passport', $read['typeKey']);
+        $this->assertSame('K466655555', $this->value($read, 'passportNumber'));
+        $this->assertSame('Anwar Alattaya Ali Mohammed', $this->value($read, 'employeeName'));
+        $this->assertSame('انور العطايا علي محمد', $this->value($read, 'arabicName'));
+        $this->assertSame('1970-05-10', $this->value($read, 'dateOfBirth'));
+        // The issue date sits in the same row; a year cut to "201" is no date.
+        $this->assertSame('2027-10-10', $this->value($read, 'passportExpiry'));
+        $this->assertSame('Sudanese', $this->value($read, 'nationality'));
+        $this->assertSame('Male', $this->value($read, 'gender'));
+    }
+
+    public function test_a_machine_readable_zone_misread_too_long_is_rebuilt(): void
+    {
+        $zone = Mrz::find("P<SDN<<ANWARKALATTAYA<ALI<MOHAMMED<<<<<<<<<<<K<\nK466655555SDN7005105M2710103<<<<<<KKKKKKK<<<<08");
+
+        $this->assertSame('TD3', $zone['format']);
+        $this->assertSame('K46665555', $zone['fields']['passportNumber']['value']);
+        $this->assertSame('1970-05-10', $zone['fields']['dateOfBirth']['value']);
+        $this->assertSame('2027-10-10', $zone['fields']['passportExpiry']['value']);
+        // The sample's check digits are made up: kept, but for the person to check.
+        $this->assertSame(Mrz::UNSURE, $zone['fields']['dateOfBirth']['confidence']);
+    }
+
+    public function test_another_countrys_national_id_card_is_read_as_the_id_card(): void
+    {
+        $text = "ag \u{200F}البطاقة القومية 207 جمهورية السودان\u{200E}\n"
+            ."u Republic of the Sudan ee National ID Card\n"
+            ."أنور العطايا على محمد الإسم الكامل\n"
+            ."\u{200E}Full Name Anwar Alattaya Ali Mohammed\u{200F}\n"
+            ."داذ الجنسية الرقم القو\n"
+            ."\u{200E}a ID No. 298765432109 Nationality eae\u{200F}\n"
+            ."Sudanese\n"
+            ."5 الجذ تاريخ الميلاد\n"
+            ."Date ves 10/ 05/ 1970 hg ee\n"
+            ."ee \u{200F}ار تاريخ الانتهاء السودان مكان الميلاد\u{200E} pict\n"
+            ."Place of Birth \u{200F}سيد بودن\u{200E} 0 10/10/2027 7 Bye = 5\n";
+
+        $read = $this->reader()->readText($text);
+
+        $this->assertSame('civilId', $read['typeKey']);
+        $this->assertSame('298765432109', $this->value($read, 'civilId'));
+        $this->assertSame('Anwar Alattaya Ali Mohammed', $this->value($read, 'employeeName'));
+        // Read right to left, the name comes before its label on the line.
+        $this->assertSame('أنور العطايا على محمد', $this->value($read, 'arabicName'));
+        $this->assertSame('1970-05-10', $this->value($read, 'dateOfBirth'));
+        $this->assertSame('2027-10-10', $this->value($read, 'idExpiry'));
+        $this->assertSame('Sudanese', $this->value($read, 'nationality'));
+    }
+
+    public function test_an_omani_civil_id_with_its_labels_above_and_below_the_values(): void
+    {
+        $text = "سلطنة غمان\n\nوزارة الداخلية البطاقة المندنية\n"
+            ."\u{200E}SULTANATE OF OMAN Ministry of Interior 11\u{200F}\n\u{200E}CIVIL ID CARD\u{200F}\n\n"
+            ."8 . الاسم\n\n"
+            ."سالم حمد سعيد البوسعيدي \u{200E}Name\u{200F}\n\n"
+            ."Salim Hamad Said Al Busaidi\n\n"
+            ."الرقم المدني\n\nCivlioNo. 1234567\n\n"
+            ."تاريخ الميلاد\n\nDate of Birth 9/4/1985\n\n"
+            ."coc?” 2/2/2027\n\nExpiry Date\n";
+
+        $read = $this->reader()->readText($text);
+
+        $this->assertSame('civilId', $read['typeKey']);
+        // The label's small print misread ("Civlio No."): the number is still taken.
+        $this->assertSame('1234567', $this->value($read, 'civilId'));
+        $this->assertSame('Salim Hamad Said Al Busaidi', $this->value($read, 'employeeName'));
+        // The letter م is not taken for a line break: the whole name is there.
+        $this->assertSame('سالم حمد سعيد البوسعيدي', $this->value($read, 'arabicName'));
+        $this->assertSame('1985-04-09', $this->value($read, 'dateOfBirth'));
+        // Printed above its label.
+        $this->assertSame('2027-02-02', $this->value($read, 'idExpiry'));
+        $this->assertSame('Omani', $this->value($read, 'nationality'));
+    }
+
+    public function test_a_lawyer_card_with_its_labels_in_one_row_and_values_in_the_next(): void
+    {
+        $text = "بطاقة المحاماة \u{200E}SADEED\u{200F}\n\nLawyer Card\n\nاسم المحامي\n\n"
+            ."\u{200E}Lawyer Name\u{200F}\n\n"
+            .": ; 00 و ل - “١ت \u{200E}a\u{200F}\n\n"
+            ."{= Salim Hamad Said Al Busaidi\n\n"
+            ."\u{200F}تاريخ انننهاء البطاقة جم درجة التقاضي رقم بطاقة المحاماة\u{200E}\n"
+            ."Lawyer Card No. 2, Litigation Grade Card Expiry Date\n\n"
+            ."9/4/2027 عليا 1/2026\n\nHigher (Supreme)\n";
+
+        $read = $this->reader()->readText($text);
+
+        $this->assertSame('lawyerCard', $read['typeKey']);
+        // 1/2026 is the card's number; 9/4/2027 beside it is a date.
+        $this->assertSame('1/2026', $this->value($read, 'lawyerCardNo'));
+        $this->assertSame('Salim Hamad Said Al Busaidi', $this->value($read, 'employeeName'));
+        $this->assertSame('2027-04-09', $this->value($read, 'lawyerCardExpiry'));
+        $this->assertSame('Supreme Court Lawyer', $this->value($read, 'practiceLevel'));
+        $this->assertSame('Lawyer', $this->value($read, 'occupation'));
+    }
+
+    public function test_an_arabic_cv_taken_off_a_pdf_is_read(): void
+    {
+        // pdftotext's text: embedding marks around each line, and the
+        // lam-alef ligature written backwards ("اإللكتروني", "المؤهالت").
+        $text = "\u{202B}محمد اليحيائي\u{202C}\n"
+            ."\u{202B}محام | خريج كلية الشرطة | حاصل على درجة الماجستير\u{202C}\n"
+            ."\u{202B}الهاتف\u{202A}: 99111111\u{202C}\u{202C}\n"
+            ."\u{202B}البريد اإللكتروني\u{202A}: mmmm@example.om\u{202C}\u{202C}\n"
+            ."\u{202B}سلطنة عُمان\u{202C}\n\n"
+            ."\u{202B}نبذة مهنية\u{202C}\n"
+            ."\u{202B}محام ذو خلفية مهنية وأكاديمية في مجال المحاماة.\u{202C}\n\n"
+            ."\u{202B}الخبرة المهنية\u{202C}\n\u{202B}محامٍ\u{202C}\n\n"
+            ."\u{202B}المؤهالت األكاديمية\u{202C}\n\u{202B}درجة الماجستير\u{202C}\n\n"
+            ."\u{202B}اللغات\u{202C}\n\u{202B}العربية - الإنجليزية\u{202C}\n";
+
+        $read = $this->reader()->readText($text);
+
+        $this->assertSame('cv', $read['typeKey']);
+        $this->assertSame('محمد اليحيائي', $this->value($read, 'arabicName'));
+        $this->assertSame('Lawyer', $this->value($read, 'occupation'));
+        $this->assertSame("Master's Degree", $this->value($read, 'highestEducation'));
+        $this->assertSame('99111111', $this->value($read, 'phone'));
+        $this->assertSame('mmmm@example.om', $this->value($read, 'personalEmail'));
+        $this->assertSame(['Arabic', 'English'], $this->value($read, 'languages'));
+        $this->assertSame('محام ذو خلفية مهنية وأكاديمية في مجال المحاماة.', $this->value($read, 'cvSummary'));
+    }
+
+    public function test_a_cv_title_the_form_does_not_list_is_matched_to_the_nearest_one(): void
+    {
+        $text = "Anwar Alattaya Ali Mohammed\nLegal Counsel | Oil & Gas\n"
+            ."Personal information\nDate of Birth: 10 May 1970\nLocation: Muscat, Oman * Postgraduate Diploma in Oil & Gas Law 2002\n"
+            ."Education\nBachelor of Law (LLB) 1992 - 1996\n";
+
+        $read = $this->reader()->readText($text);
+
+        $this->assertSame('cv', $read['typeKey']);
+        $this->assertSame('Legal Consultant', $this->value($read, 'occupation'));
+        $this->assertSame('1970-05-10', $this->value($read, 'dateOfBirth'));
+        // The next column of a two-column CV is not part of the address.
+        $this->assertSame('Muscat, Oman', $this->value($read, 'address'));
+    }
 }

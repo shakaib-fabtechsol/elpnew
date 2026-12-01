@@ -36,7 +36,17 @@ final class StandardPaperReader
 
     private const EXPIRY = 'expi?r?y?\s*date|date\s*of\s*expi?r?y?|expi?ry|expires|valid\s*(?:until|till|thru)|تاريخ الانتهاء|تاريخ الإنتهاء|صالحة? حتى';
 
+    /**
+     * The label of an ID card's number: an Omani civil number, or the
+     * national number on another country's identity card. The words of a
+     * small label are often misread ("Civlio No."), so they may be cut.
+     */
+    private const ID_NUMBER = 'civ\S{0,4}\s*(?:id\s*)?(?:no\.?|number)|civil\s*id|national\s*id\s*(?:no\.?|number)?|(?<![a-z])id\s*(?:no\.?|number)|الرقم المدني|الرقم القومي|رقم الهوية';
+
     private const LABELLED = 90;
+
+    /** Near its label but not right beside it: just enough not to be marked for review. */
+    private const NEAR = 80;
 
     private const KEYWORD = 75;
 
@@ -50,6 +60,32 @@ final class StandardPaperReader
     ];
 
     private const LANGUAGES = ['Arabic', 'English', 'French', 'Hindi', 'Urdu', 'Swahili', 'Persian', 'German', 'Spanish', 'Chinese'];
+
+    /** The headings of a CV's sections, in English and Arabic. */
+    private const CV_HEADINGS = 'profile|professional profile|summary|professional summary|objective|experience|work experience|professional experience|employment history|education|qualifications|professional qualifications|skills|core skills|languages|references|personal information|نبذة مهنية|نبذة عني|الملخص المهني|الخبرة المهنية|الخبرات العملية|الخبرات|المؤه(?:لا|ال)ت(?: الأكاديمية| العلمية)?|التعليم|المهارات|اللغات|البيانات الشخصية';
+
+    /** The languages as an Arabic CV names them (the first one is the article-less form too). */
+    private const ARABIC_LANGUAGES = [
+        'Arabic' => 'اللغة العربية|(?<!\p{L})العربية(?!\p{L})',
+        'English' => 'الإنجليزية|الانجليزية|الإنكليزية',
+        'French' => 'الفرنسية',
+        'Hindi' => 'الهندية',
+        'Urdu' => 'الأوردية|الاردية|الأردية',
+        'Persian' => 'الفارسية',
+        'German' => 'الألمانية',
+        'Spanish' => 'الإسبانية',
+        'Chinese' => 'الصينية',
+    ];
+
+    /**
+     * Titles CVs and contracts use that the form does not list, as the
+     * nearest title it does.
+     */
+    private const TITLE_ALIASES = [
+        '\blegal\s+(?:counsel|advis[eo]r)\b|\bcounsel\b|مستشار قانوني' => 'Legal Consultant',
+        '\b(?:advocate|attorney)\b|(?<!\p{L})محام(?:ي|ٍ)?(?!\p{L})' => 'Lawyer',
+        '(?<!\p{L})محاسب(?!\p{L})' => 'Accountant',
+    ];
 
     public function __construct(private TextExtractor $extractor) {}
 
@@ -103,7 +139,7 @@ final class StandardPaperReader
         $has = fn (string $pattern) => (bool) preg_match($pattern.'iu', $text);
 
         // A CV is known by its sections as much as by its title.
-        $sections = preg_match_all('/^\s*(profile|summary|objective|experience|work experience|employment history|education|qualifications|skills|languages|references)\s*:?\s*$/imu', $text);
+        $sections = preg_match_all('/^\s*(?:'.self::CV_HEADINGS.')\s*:?\s*$/imu', $text);
 
         return match (true) {
             $has('/\b(curriculum vitae|resume|résumé)\b|السيرة الذاتية/') || $sections >= 2 => 'cv',
@@ -111,7 +147,7 @@ final class StandardPaperReader
             $has('/\b(bar association|lawyers? (register|card)|advocate card)\b|نقابة المحامين|جمعية المحامين|بطاقة محام/')
                 || ($has('/\b(lawyer|advocate)\b|محام/') && $has('/\b(registration|card|licen[cs]e|membership)\s*(no|number)/')) => 'lawyerCard',
             $has('/\bpassport\b|جواز سفر/') => 'passport',
-            $has('/\b(civil (no|number|id)|resident card|identity card)\b|الرقم المدني|البطاقة الشخصية|بطاقة مقيم/') => 'civilId',
+            $has('/\b(civil (no|number|id)|resident card|identity card|national id(entity)?( card)?|id card)\b|الرقم المدني|البطاقة الشخصية|بطاقة مقيم|البطاقة القومية|الرقم القومي|بطاقة الهوية|الهوية الوطنية|البطاقة المدنية/') => 'civilId',
             $has('/\b(education|experience|skills)\b/') && $has('/\b(experience)\b/') => 'cv',
             default => null,
         };
@@ -122,16 +158,23 @@ final class StandardPaperReader
     private function civilId(string $text, ?array $mrz): array
     {
         $fields = [];
-        $this->put($fields, 'civilId', $this->labelled($text, 'civil\s*(?:id\s*)?(?:no\.?|number)|id\s*(?:no\.?|number)|الرقم المدني', '(\d{6,10})'));
-        if (! isset($fields['civilId']) && preg_match('/\b(\d{8,9})\b/', $text, $m)) {
-            $fields['civilId'] = ['value' => $m[1], 'confidence' => self::PATTERN];
+        // OCR garbles the small print of a label ("Civlio No."), so the
+        // words may be cut or misread; the number is what must be right.
+        $this->put($fields, 'civilId', $this->find($text, self::ID_NUMBER, '(?<!\d)(\d{6,12})(?![\d\/.])'));
+        if (! isset($fields['civilId'])) {
+            $this->put($fields, 'civilId', $this->loneNumber($text));
         }
-        $this->put($fields, 'employeeName', $this->name($this->labelled($text, '(?:full\s*)?name', '([A-Za-z][A-Za-z\' .-]{3,80})')));
+        $this->put($fields, 'employeeName', $this->latinName($text, '(?:full\s*)?name|الاسم'));
         $this->put($fields, 'arabicName', $this->arabicName($text));
-        $this->put($fields, 'dateOfBirth', $this->dateAt($text, self::BIRTH));
-        $this->put($fields, 'idExpiry', $this->dateAt($text, self::EXPIRY));
+        $this->put($fields, 'dateOfBirth', $this->dateAt($text, self::BIRTH, 'earliest'));
+        $this->put($fields, 'idExpiry', $this->dateAt($text, self::EXPIRY, 'latest'));
         $this->put($fields, 'gender', $this->gender($text), self::KEYWORD);
         $this->put($fields, 'nationality', Nationality::inText($text), self::KEYWORD);
+        // Oman's civil ID card (not its resident card) is an Omani's own.
+        if (! isset($fields['nationality']) && preg_match('/civil\s*id\s*card|البطاقة المدنية/iu', $text)
+            && ! preg_match('/resident|مقيم/iu', $text)) {
+            $fields['nationality'] = ['value' => 'Omani', 'confidence' => self::KEYWORD];
+        }
         $this->datesByPosition($fields, $text, 'dateOfBirth', 'idExpiry');
 
         return $this->overlay($fields, $mrz['format'] ?? null ? $mrz['fields'] : []);
@@ -140,7 +183,9 @@ final class StandardPaperReader
     private function passport(string $text, ?array $mrz): array
     {
         $fields = [];
-        $this->put($fields, 'passportNumber', $this->labelled($text, 'passport\s*(?:no\.?|number)|رقم الجواز', '([A-Z0-9]{6,9})'));
+        // A passport number has a letter or two and digits ("K46665555"):
+        // never a country code or a word from the next label.
+        $this->put($fields, 'passportNumber', $this->find($text, 'passport\s*(?:no\.?|number)|رقم الجواز', '(?<![A-Z0-9])([A-Z]{0,2}\d{6,9})(?![A-Z0-9])'));
         $surname = $this->labelled($text, 'surname|family\s*name', '([A-Za-z][A-Za-z\' -]{1,40})');
         $given = $this->labelled($text, 'given\s*names?|first\s*name', '([A-Za-z][A-Za-z\' -]{1,60})');
         if ($surname && $given) {
@@ -148,9 +193,12 @@ final class StandardPaperReader
                 'value' => $given['value'].' '.$surname['value'],
                 'confidence' => min($given['confidence'], $surname['confidence']),
             ]));
+        } else {
+            $this->put($fields, 'employeeName', $this->latinName($text, 'full\s*name|(?<![a-z])name'));
         }
-        $this->put($fields, 'dateOfBirth', $this->dateAt($text, self::BIRTH));
-        $this->put($fields, 'passportExpiry', $this->dateAt($text, self::EXPIRY));
+        $this->put($fields, 'arabicName', $this->arabicName($text));
+        $this->put($fields, 'dateOfBirth', $this->dateAt($text, self::BIRTH, 'earliest'));
+        $this->put($fields, 'passportExpiry', $this->dateAt($text, self::EXPIRY, 'latest'));
         $this->put($fields, 'gender', $this->gender($text), self::KEYWORD);
         $this->put($fields, 'nationality', Nationality::inText($text), self::KEYWORD);
 
@@ -168,12 +216,14 @@ final class StandardPaperReader
     private function lawyerCard(string $text): array
     {
         $fields = [];
-        $this->put($fields, 'lawyerCardNo', $this->labelled($text,
-            '(?:card|registration|reg\.?|membership|licen[cs]e|enrol+ment)\s*(?:no\.?|number|#)|رقم القيد|رقم البطاقة|رقم الترخيص|رقم العضوية',
-            '([A-Z0-9][A-Z0-9\/-]{2,19})'));
-        $this->put($fields, 'employeeName', $this->name($this->labelled($text, '(?:lawyer\'?s?\s*)?name', '([A-Za-z][A-Za-z\' .-]{3,80})')));
+        // A card number has digits ("LC-3318/20", "1/2026") and is not a date.
+        $this->put($fields, 'lawyerCardNo', $this->find($text,
+            '(?:card|registration|reg\.?|membership|licen[cs]e|enrol+ment)\s*(?:no\.?|number|#)|رقم القيد|رقم البطاقة|رقم بطاقة المحاماة|رقم الترخيص|رقم العضوية',
+            '(?<![A-Z0-9\/-])((?=[A-Z0-9\/-]*\d)[A-Z0-9][A-Z0-9\/-]{2,19})(?![A-Z0-9\/-])',
+            fn ($value) => ! self::isDate($value)));
+        $this->put($fields, 'employeeName', $this->latinName($text, '(?:lawyer\'?s?\s*)?name'));
         $this->put($fields, 'arabicName', $this->arabicName($text));
-        $this->put($fields, 'lawyerCardExpiry', $this->dateAt($text, self::EXPIRY));
+        $this->put($fields, 'lawyerCardExpiry', $this->dateAt($text, self::EXPIRY, 'latest'));
         $this->put($fields, 'civilId', $this->labelled($text, 'civil\s*(?:id\s*)?(?:no\.?|number)|الرقم المدني', '(\d{6,10})'));
         if ($grade = $this->courtLevel($text)) {
             $fields['practiceLevel'] = ['value' => $grade, 'confidence' => self::KEYWORD];
@@ -241,6 +291,8 @@ final class StandardPaperReader
             }
         }
         $this->put($fields, 'employeeName', $named);
+        // An Arabic CV opens with the name in Arabic.
+        $this->put($fields, 'arabicName', $this->arabicName(implode("\n", array_slice($lines, 0, 3))));
 
         if (preg_match('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', $text, $m)) {
             $fields['personalEmail'] = ['value' => mb_strtolower($m[0]), 'confidence' => self::LABELLED];
@@ -252,7 +304,14 @@ final class StandardPaperReader
             $phone = trim(preg_replace('/^(?:\+|00)\s?968\s?/', '', $phone));
             $fields['phone'] = ['value' => $phone, 'confidence' => self::PATTERN];
         }
-        $this->put($fields, 'address', $this->labelled($text, 'address', '(.{5,120})'));
+        // A CV in two columns runs the next column onto the same line: the
+        // address stops at a wide gap or a bullet.
+        $this->put($fields, 'address', $this->labelled($text, 'address|location|العنوان|مكان الإقامة', '([^\n*•©|]{5,120}?)(?=\s{2,}|\s*[*•©|]|\s*\R|\s*$)'));
+        $this->put($fields, 'dateOfBirth', $this->dateAt($text, self::BIRTH));
+        $nationality = $this->labelled($text, 'nationality|الجنسية', '(.{3,40})');
+        if ($nationality && ($demonym = Nationality::inText($nationality['value']))) {
+            $fields['nationality'] = ['value' => $demonym, 'confidence' => $nationality['confidence']];
+        }
 
         // The job named nearest the top is the one the person holds now: the
         // first line that names one, not the longest title anywhere.
@@ -270,12 +329,13 @@ final class StandardPaperReader
 
         $this->put($fields, 'highestEducation', $this->educationLevel($text), self::KEYWORD);
 
-        $languages = array_values(array_filter(self::LANGUAGES, fn ($language) => preg_match('/\b'.$language.'\b/i', $text)));
+        $languages = array_values(array_filter(self::LANGUAGES, fn ($language) => preg_match('/\b'.$language.'\b/i', $text)
+            || (isset(self::ARABIC_LANGUAGES[$language]) && preg_match('/'.self::ARABIC_LANGUAGES[$language].'/u', $text))));
         if ($languages) {
             $fields['languages'] = ['value' => $languages, 'confidence' => self::KEYWORD];
         }
 
-        $this->put($fields, 'cvSummary', $this->section($text, 'professional\s*summary|profile|summary|objective|about\s*me'), self::LABELLED);
+        $this->put($fields, 'cvSummary', $this->section($text, '(?:professional\s*)?(?:summary|profile)|objective|about\s*me|نبذة مهنية|نبذة عني|الملخص المهني|الملخص'), self::LABELLED);
 
         return $fields;
     }
@@ -343,6 +403,70 @@ final class StandardPaperReader
     }
 
     /**
+     * A value printed near its label, for cards laid out as a grid: a row of
+     * labels with their values in the row below, often with the Arabic label
+     * or a line of noise in between. What is left of the label's line and the
+     * next lines are searched, and the first match that $accept allows is
+     * taken - less surely than a value right beside its label.
+     *
+     * @param  callable(string):bool|null  $accept
+     * @return array{value:string,confidence:int}|null
+     */
+    private function near(string $text, string $labels, string $value, int $lines = 2, ?callable $accept = null): ?array
+    {
+        if (! preg_match_all('/(?:'.$labels.')/iu', $text, $found, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+        foreach ($found[0] as [$label, $at]) {
+            foreach ($this->rowsAfter($text, $at + strlen($label), $lines) as $distance => $line) {
+                preg_match_all('/'.$value.'/iu', $line, $values);
+                foreach ($values[1] as $candidate) {
+                    $candidate = trim($candidate);
+                    if ($this->isValue($candidate) && (! $accept || $accept($candidate))) {
+                        // Further down, more may have come between: checked by the person.
+                        return ['value' => $candidate, 'confidence' => $distance <= 1 ? self::NEAR : self::KEYWORD];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What is left of a line from $offset on, and the $count lines with
+     * anything on them after it (OCR puts blank lines between a card's rows).
+     *
+     * @return list<string>
+     */
+    private function rowsAfter(string $text, int $offset, int $count): array
+    {
+        $lines = preg_split('/\R/u', substr($text, $offset));
+        $rows = [array_shift($lines)];
+        foreach ($lines as $line) {
+            if (count($rows) > $count) {
+                break;
+            }
+            if (trim($line) !== '') {
+                $rows[] = $line;
+            }
+        }
+
+        return $rows;
+    }
+
+    /** Beside its label where it is, near it where the paper is laid out as a grid. */
+    private function find(string $text, string $labels, string $value, ?callable $accept = null): ?array
+    {
+        $beside = $this->labelled($text, $labels, $value);
+        if ($beside && (! $accept || $accept($beside['value']))) {
+            return $beside;
+        }
+
+        return $this->near($text, $labels, $value, 2, $accept);
+    }
+
+    /**
      * Whether what follows a label is its value - not the next label (cards
      * printed in two columns), nor wording such as "the employee named below".
      */
@@ -353,14 +477,47 @@ final class StandardPaperReader
             && ! preg_match('/\b(?:named|below|above|hereinafter|referred|mentioned)\b/i', $found);
     }
 
-    /** A date beside its label, as YYYY-MM-DD. */
-    private function dateAt(string $text, string $labels): ?array
-    {
-        $date = '(\d{1,2}[\/.\- ]\d{1,2}[\/.\- ]\d{2,4}|\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|\d{1,2}[\s\-]+[A-Za-z]{3,9}[\s,\-]+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})';
-        $found = $this->labelled($text, $labels, $date);
-        $value = $found ? self::date($found['value']) : null;
+    /**
+     * A date as printed: 12/03/2026, 12/ 03/ 2026, 2026-03-12, 12 March 2026,
+     * March 12, 2026. A year is two digits or four, never three (a year OCR
+     * cut short is not read as one).
+     */
+    private const DATE = '(\d{1,2}\s?[\/.\-]\s?\d{1,2}\s?[\/.\-]\s?(?:\d{4}|\d{2})(?!\d)|\d{1,2} \d{1,2} \d{4}(?!\d)|\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|\d{1,2}[\s\-]+[A-Za-z]{3,9}[\s,\-]+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})';
 
-        return $value ? ['value' => $value, 'confidence' => $found['confidence']] : null;
+    /**
+     * A date by its label, as YYYY-MM-DD: beside it, under it, or - on a card
+     * laid out as a grid - in the rows under the row of labels, where the
+     * birth date is the earliest of those and an expiry the latest. A date
+     * printed on the line above its label (the label under the value) is
+     * taken last.
+     *
+     * @param  'earliest'|'latest'|null  $pick
+     */
+    private function dateAt(string $text, string $labels, ?string $pick = null): ?array
+    {
+        $found = $this->labelled($text, $labels, self::DATE);
+        $value = $found ? self::date($found['value']) : null;
+        if ($value) {
+            return ['value' => $value, 'confidence' => $found['confidence']];
+        }
+
+        if ($pick && preg_match_all('/(?:'.$labels.')/iu', $text, $labelsFound, PREG_OFFSET_CAPTURE)) {
+            foreach ($labelsFound[0] as [$label, $at]) {
+                preg_match_all('/'.self::DATE.'/u', implode("\n", $this->rowsAfter($text, $at + strlen($label), 2)), $dates);
+                $dates = array_values(array_filter(array_map([self::class, 'date'], $dates[1])));
+                if ($dates) {
+                    sort($dates);
+
+                    return ['value' => $pick === 'earliest' ? $dates[0] : end($dates), 'confidence' => self::NEAR];
+                }
+            }
+        }
+
+        if (preg_match('/'.self::DATE.'[^\n\d]{0,12}(?:[ \t]*\R){1,3}[^\n\d]{0,12}(?:'.$labels.')/iu', $text, $m) && ($value = self::date($m[1]))) {
+            return ['value' => $value, 'confidence' => self::NEAR];
+        }
+
+        return null;
     }
 
     /**
@@ -392,7 +549,7 @@ final class StandardPaperReader
     /** "12/03/2026", "2026-03-12", "12 March 2026", "March 12, 2026" as 2026-03-12. */
     public static function date(string $raw): ?string
     {
-        $raw = trim($raw);
+        $raw = preg_replace('/\s*([\/.\-])\s*/', '$1', trim($raw));
         if (preg_match('/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/', $raw, $m)) {
             [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
         } elseif (preg_match('/^(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{2,4})$/', $raw, $m)) {
@@ -406,6 +563,12 @@ final class StandardPaperReader
         }
 
         return checkdate($mo, $d, $y) ? sprintf('%04d-%02d-%02d', $y, $mo, $d) : null;
+    }
+
+    /** Whether a value is a whole date (day, month and year), not a number such as 1/2026. */
+    private static function isDate(string $value): bool
+    {
+        return (bool) preg_match('/^'.self::DATE.'$/', trim($value)) && self::date($value) !== null;
     }
 
     /** An amount beside its label, as rials with three decimals. */
@@ -440,8 +603,9 @@ final class StandardPaperReader
 
         return match (true) {
             (bool) preg_match('/non[- ]?practi[cs]ing|غير المشتغلين/u', $lower) => 'Non-Practicing Lawyer',
-            (bool) preg_match('/supreme\s*court|المحكمة العليا|العليا/u', $lower) => 'Supreme Court Lawyer',
-            (bool) preg_match('/appeal|استئناف/u', $lower) => 'Appeal Court Lawyer',
+            // A card prints the grade alone - "Higher (Supreme)", "عليا".
+            (bool) preg_match('/supreme|المحكمة العليا|(?<!\p{L})(?:ال)?عليا(?!\p{L})/u', $lower) => 'Supreme Court Lawyer',
+            (bool) preg_match('/appeal|appellate|استئناف/u', $lower) => 'Appeal Court Lawyer',
             (bool) preg_match('/primary\s*court|first\s*instance|ابتدائي/u', $lower) => 'Primary Court Lawyer',
             (bool) preg_match('/trainee|under\s*training|متدرب|تحت التمرين/u', $lower) => 'Trainee Lawyer',
             default => null,
@@ -475,6 +639,11 @@ final class StandardPaperReader
                 return ['title' => $title, 'circle' => $circle];
             }
         }
+        foreach (self::TITLE_ALIASES as $pattern => $title) {
+            if (preg_match('/'.$pattern.'/iu', $text)) {
+                return ['title' => $title, 'circle' => $all[$title]];
+            }
+        }
 
         return null;
     }
@@ -495,6 +664,31 @@ final class StandardPaperReader
         return $circle ? ['value' => $circle, 'confidence' => $found['confidence']] : null;
     }
 
+    /** A name in Latin letters by its label - beside it, or in the rows under it. */
+    private function latinName(string $text, string $labels): ?array
+    {
+        $found = $this->find($text, $labels, '([A-Za-z][A-Za-z\' .-]{3,80})', fn ($value) => $this->name(['value' => $value, 'confidence' => 0]) !== null);
+
+        return $this->name($found);
+    }
+
+    /**
+     * An ID number with no label to vouch for it: a number of 6 to 12 digits
+     * standing on its own - not part of a date, an amount or a phone number.
+     */
+    private function loneNumber(string $text): ?array
+    {
+        preg_match_all('/(?<![\d\/.,+\-])\b(\d{6,12})\b(?![\d\/.,\-])/u', $text, $m);
+        foreach ($m[1] as $number) {
+            // An Omani mobile or landline is 8 digits starting 2, 7 or 9 - not an ID.
+            if (! preg_match('/^[279]\d{7}$/', $number) || ! preg_match('/(?:tel|phone|mobile|gsm|هاتف|جوال)[^\n]{0,20}'.$number.'/iu', $text)) {
+                return ['value' => $number, 'confidence' => self::PATTERN];
+            }
+        }
+
+        return null;
+    }
+
     /** A Latin name as the form keeps it: words in title case, no stray marks. */
     private function name(?array $found): ?array
     {
@@ -513,14 +707,36 @@ final class StandardPaperReader
     /** The name in Arabic letters: beside its label, or the first line that is a name in Arabic. */
     private function arabicName(string $text): ?array
     {
-        if (preg_match('/(?:الاسم|اسم)\s*[:：]?\s*([\x{0621}-\x{064A}\s]{6,80})/u', $text, $m) && count(preg_split('/\s+/u', trim($m[1]))) >= 2) {
-            return ['value' => trim(preg_replace('/\s+/u', ' ', $m[1])), 'confidence' => self::LABELLED];
+        // The words of a card's own labels and headings: a run of them is not a name.
+        $notName = '/(?<!\p{L})(?:سلطنة|عمان|عُمان|البطاقة|الشخصية|شرطة|وزارة|الداخلية|جمعية|المحامين|بطاقة|جمهورية|المملكة|رقم|تاريخ|الجنس|الجنسية|الدولة|نوع|مكان|الجواز|جواز|سفر|الميلاد|الانتهاء|الإنتهاء|انتهاء|الإصدار|الاسم|الإسم|اسم|درجة|التقاضي|القومية|القومي|المدني|صمم|لأغراض|تجربة|تجرية|نموذج|صالح|المحامي|المحاماة|الهاتف|البريد|العنوان|السيرة|الذاتية|نبذة|مهنية|الخبرة|المؤهلات)(?!\p{L})/u';
+        $clean = fn (string $run) => trim(implode(' ', array_filter(
+            preg_split('/\s+/u', trim($run)),
+            // OCR leaves single letters of a stamp or an icon beside a name.
+            fn ($word) => mb_strlen($word) > 1
+        )));
+
+        $label = '(?:الإسم|الاسم|اسم)(?:[ \t]*(?:الكامل|المحامي|الموظف))?';
+        $arabic = '([\x{0621}-\x{064A} ]{6,80})';
+        foreach ([
+            // After its label, on the same line or a line or two under it.
+            '/'.$label.'[ \t]*[:：]?(?:[ \t]*\R){0,3}[ \t]*'.$arabic.'/u',
+            // Before it on the same line: OCR gives a right-to-left row the other way round.
+            '/'.$arabic.'[ \t]*[:：]?[ \t]*'.$label.'[ \t]*$/mu',
+        ] as $pattern) {
+            if (preg_match($pattern, $text, $m)) {
+                $name = $clean($m[1]);
+                if (count(explode(' ', $name)) >= 2 && ! preg_match($notName, $name)) {
+                    return ['value' => $name, 'confidence' => self::LABELLED];
+                }
+            }
         }
         foreach ($this->lines($text) as $line) {
-            if (preg_match('/^[\x{0621}-\x{064A}\s]+$/u', $line)
-                && count(preg_split('/\s+/u', $line)) >= 3
-                && ! preg_match('/سلطنة|عمان|البطاقة|الشخصية|شرطة|وزارة|جمعية|المحامين|بطاقة/u', $line)) {
-                return ['value' => $line, 'confidence' => self::PATTERN];
+            preg_match_all('/[\x{0621}-\x{064A}][\x{0621}-\x{064A}\x{064B}-\x{0652} ]+/u', $line, $runs);
+            foreach ($runs[0] as $run) {
+                $name = $clean($run);
+                if (count(explode(' ', $name)) >= 2 && mb_strlen($name) >= 6 && ! preg_match($notName, $name)) {
+                    return ['value' => $name, 'confidence' => self::PATTERN];
+                }
             }
         }
 
@@ -546,8 +762,10 @@ final class StandardPaperReader
             if (preg_match('/^(?:'.$headings.')\s*:?$/iu', $line)) {
                 $body = [];
                 foreach (array_slice($lines, $i + 1) as $next) {
-                    // The next heading: a short line, all capitals or ending in a colon.
-                    if (mb_strlen($next) < 40 && (preg_match('/^[A-Z &\/]+$/', $next) || str_ends_with($next, ':'))) {
+                    // The next heading: a short line, all capitals, ending in a
+                    // colon, or one of a CV's own headings (in Arabic too).
+                    if (mb_strlen($next) < 40 && (preg_match('/^[A-Z &\/]+$/', $next) || str_ends_with($next, ':')
+                        || preg_match('/^(?:'.self::CV_HEADINGS.')\s*:?$/iu', $next))) {
                         break;
                     }
                     $body[] = $next;
@@ -563,9 +781,26 @@ final class StandardPaperReader
 
     /* ------------------------------------------------------------ bookkeeping */
 
-    /** Arabic-Indic digits as Latin ones; tidy spacing; lines kept. */
+    /**
+     * Arabic-Indic digits as Latin ones; tidy spacing; lines kept.
+     *
+     * OCR and PDF text of bilingual papers carry invisible direction marks
+     * between a label and its value, and PDFs often hold Arabic as its
+     * printed letter shapes (presentation forms) with stretching strokes:
+     * all of that is put back to plain letters, so the labels match.
+     */
     private function normalise(string $text): string
     {
+        $text = preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{061C}\x{0640}]/u', '', $text) ?? $text;
+        if (class_exists(\Normalizer::class) && preg_match('/[\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $text)) {
+            $text = \Normalizer::normalize($text, \Normalizer::FORM_KC) ?: $text;
+        }
+        // Text taken off some PDFs writes the lam-alef ligature backwards, so
+        // a word opens "اإل" for "الإ" - which no Arabic word does. Where that
+        // is seen, the openings are put right.
+        if (preg_match('/(?<!\p{L})ا[إأآا]ل/u', $text)) {
+            $text = preg_replace('/(?<!\p{L})ا([إأآا])ل/u', 'ال$1', $text);
+        }
         $text = strtr($text, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
             '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
 
@@ -575,7 +810,7 @@ final class StandardPaperReader
     /** @return list<string> the non-empty lines, trimmed */
     private function lines(string $text): array
     {
-        return array_values(array_filter(array_map('trim', preg_split('/\R/', $text)), fn ($line) => $line !== ''));
+        return array_values(array_filter(array_map('trim', preg_split('/\R/u', $text)), fn ($line) => $line !== ''));
     }
 
     private function put(array &$fields, string $key, array|string|null $found, int $confidence = self::LABELLED): void
