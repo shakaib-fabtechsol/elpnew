@@ -43,6 +43,7 @@ import { useFirm } from "@/lib/firm/context";
 import { useLanguage, LANGUAGES } from "@/lib/language/context";
 import { navSections } from "@/lib/navigation";
 import NotificationBell from "./NotificationBell";
+import SmartActions from "./SmartActions";
 import logo from "@/assets/logonew.jpeg";
 import { shortName } from "@/lib/shortName";
 
@@ -323,6 +324,9 @@ export default function Header({ onNavClick, activeNav }) {
 
         {/* Spacer - push user to right */}
         <div className="flex-1" />
+
+        {/* Smart Add and Smart Request: adding anything, from every page. */}
+        <SmartActions />
 
         {/* Papers running out. Before the language switch, because it is
             the one thing here that asks for something to be done. */}
