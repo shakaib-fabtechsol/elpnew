@@ -304,7 +304,8 @@ export function extractDemo(doc) {
  * Maps what the papers read into the draft.
  *
  * For every field the papers carry, the candidates are put in order: the
- * latest upload first, then the order the field's sources are believed in.
+ * kind of paper the field is best taken from first, and among papers of one
+ * kind the latest upload.
  * A value the user has confirmed, or typed themselves, is never written
  * over. Where papers disagree the first is filled but marked a conflict, to
  * be confirmed; where the reading is unsure it is marked for review. Every
@@ -359,10 +360,12 @@ export function mapExtraction(docs, current, previous, saved = null) {
       return;
     }
     const order = sourceOrder(key);
+    // A later paper replaces an earlier one of the same kind (a new CV over
+    // the old CV); between kinds, the one the field is best taken from wins
+    // - a name from the ID card, not from a CV uploaded after it.
     const ranked = [...list].sort(
       (a, b) =>
-        b.batch - a.batch ||
-        order.indexOf(a.typeKey) - order.indexOf(b.typeKey) ||
+        (a.typeKey !== b.typeKey ? order.indexOf(a.typeKey) - order.indexOf(b.typeKey) : b.batch - a.batch) ||
         b.confidence - a.confidence
     );
     const top = ranked[0];

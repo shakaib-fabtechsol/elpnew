@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -393,6 +393,12 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
     };
   }, [clientId, editing]);
 
+  // The latest values and what papers filled, for reading papers one after another.
+  const valuesRef = useRef(values);
+  const readFromRef = useRef(readFrom);
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
   const set = (key, value) => setValues((prev) => ({ ...prev, [key]: value }));
   const setContract = (key, value) => setValues((prev) => ({ ...prev, contract: { ...prev.contract, [key]: value } }));
   const missing = useMemo(() => Object.fromEntries(STEPS.map((one) => [one.key, missingIn(one.key, values, conflict)])), [values, conflict]);
@@ -458,20 +464,23 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
 
   /** The reading put into the form: a field empty, or filled by an earlier reading. */
   const applyReading = (fields, fileName) => {
+    // Worked out against the latest values (several papers may be read one
+    // after another), not inside the state update, so the caller knows at
+    // once what changed.
+    const prev = valuesRef.current;
+    const next = { ...prev };
     const changed = [];
-    setValues((prev) => {
-      const next = { ...prev };
-      Object.entries(fields || {}).forEach(([key, read]) => {
-        if (!(key in EMPTY) || read?.value === undefined || read.value === null || read.value === "") return;
-        const fromPaper = Boolean(readFrom[key]);
-        if (isBlank(prev[key]) || fromPaper) {
-          next[key] = read.value;
-          changed.push(key);
-        }
-      });
-      return next;
+    Object.entries(fields || {}).forEach(([key, read]) => {
+      if (!(key in EMPTY) || read?.value === undefined || read.value === null || read.value === "") return;
+      if (isBlank(prev[key]) || readFromRef.current[key]) {
+        next[key] = read.value;
+        changed.push(key);
+      }
     });
-    setReadFrom((prev) => ({ ...prev, ...Object.fromEntries(changed.map((key) => [key, fileName])) }));
+    valuesRef.current = next;
+    readFromRef.current = { ...readFromRef.current, ...Object.fromEntries(changed.map((key) => [key, fileName])) };
+    setValues(next);
+    setReadFrom(readFromRef.current);
     return changed;
   };
 
@@ -500,6 +509,24 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
         const changed = applyReading(read.fields, file.name);
         if (!editing) setPapers((prev) => prev.map((one) => (one.id === id ? { ...one, status: "ready", read: changed } : one)));
         if (changed.length) notify("Read from " + file.name + ": " + changed.map((key) => FIELD_LABELS[key] || key).join(", ") + ".", "success");
+        // A paper that names the client or gives its number is checked
+        // against the clients on record again: the check in step 1 only saw
+        // what was typed there.
+        const named = ["referenceNo", "nameAr", "nameEn"].filter((key) => changed.includes(key));
+        if (!editing && named.length) {
+          const value = (key) => valuesRef.current[key] || null;
+          try {
+            const again = await clientsApi.conflictCheck({ nameAr: value("nameAr"), nameEn: value("nameEn"), reference: value("referenceNo") });
+            if (again.result !== "none") {
+              setConflict(again);
+              setDone(new Set());
+              setStep("conflict");
+              notify("The document shows a client already on record. Review the conflict of interest check before going on.");
+            }
+          } catch {
+            // The check could not be run again: the one in step 1 stands.
+          }
+        }
       } catch (error) {
         if (!editing) setPapers((prev) => prev.map((one) => (one.id === id ? { ...one, status: "failed" } : one)));
         notify(error?.message || "The document could not be read. Fill the fields in by hand.");
