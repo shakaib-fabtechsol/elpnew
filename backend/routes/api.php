@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AssistanceRequestController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BonusController;
 use App\Http\Controllers\Api\CircularController;
+use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CircularInsightController;
 use App\Http\Controllers\Api\CommissionController;
 use App\Http\Controllers\Api\CorrectionRequestController;
@@ -142,6 +143,18 @@ Route::prefix('v1')->group(function () {
         Route::post('requests/revise', [UnifiedRequestController::class, 'revise'])->middleware('throttle:20,1');
         Route::post('requests/retype', [UnifiedRequestController::class, 'retype']);
         Route::post('requests/submit', [UnifiedRequestController::class, 'submit']);
+        /* -------------------------------------------------------- clients */
+        Route::get('clients/next-number', [ClientController::class, 'nextNumber']);
+        Route::post('clients/conflict-check', [ClientController::class, 'conflictCheck'])->middleware('throttle:60,1');
+        Route::post('clients/papers/read', [ClientController::class, 'readPaper'])->middleware('throttle:40,1');
+        Route::apiResource('clients', ClientController::class);
+        Route::post('clients/{client}/documents', [ClientController::class, 'storeDocument']);
+        Route::get('clients/{client}/documents/{document}/download', [ClientController::class, 'downloadDocument']);
+        Route::delete('clients/{client}/documents/{document}', [ClientController::class, 'destroyDocument']);
+        Route::post('clients/{client}/contracts', [ClientController::class, 'storeContract']);
+        Route::patch('clients/{client}/contracts/{contract}', [ClientController::class, 'updateContract']);
+        Route::delete('clients/{client}/contracts/{contract}', [ClientController::class, 'destroyContract']);
+
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);
         Route::patch('suppliers/{supplier}', [SupplierController::class, 'update']);

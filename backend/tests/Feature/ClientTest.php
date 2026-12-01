@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Client;
+use App\Models\FirmBankAccount;
+use App\Services\Documents\Standard\TextExtractor;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+/** Clients, as the client's Clients sheets lay them out: Add New Client's six steps, the list and its cards. */
+class ClientTest extends ApiTestCase
+{
+    private function bank(): FirmBankAccount
+    {
+        return FirmBankAccount::firstOrCreate(['account_number' => '0301-123456-001'], ['bank_name' => 'Bank Muscat', 'account_name' => 'Y & S Associates', 'iban' => 'OM810270301123456001', 'swift' => 'BMUSOMRX']);
+    }
+
+    private function company(array $overrides = []): array
+    {
+        return [
+            'type' => 'Company', 'nameAr' => 'شركة النور للمقاولات', 'nameEn' => 'Al Noor Contracting LLC',
+            'referenceNo' => '1010847265', 'referenceExpiry' => now()->addYear()->format('Y-m-d'),
+            'languages' => ['Arabic', 'English'], 'emails' => ['client@alnoor.com'], 'phones' => ['+968 9123 4567'],
+            'notifyEmail' => true, 'notifyWhatsapp' => true,
+            'vatRegistered' => true, 'vatNo' => 'OM1100123456', 'vatExpiry' => now()->addYear()->format('Y-m-d'),
+            'tin' => '201875421', 'tinExpiry' => now()->addYear()->format('Y-m-d'),
+            'firmBankAccountId' => $this->bank()->id,
+            'bankName' => 'Bank Dhofar', 'accountNo' => '0123456', 'iban' => 'OM0123', 'accountWithIban' => 'OM0123-0123456', 'swift' => 'BDOFOMRU',
+            'contractType' => 'Standing Agreement',
+            'contract' => ['name' => 'General Legal Services Agreement', 'contractNo' => 'CNT-001', 'effectiveDate' => '2026-01-01', 'expiryDate' => '2027-12-31'],
+            'poaStatus' => 'Available', 'poaNo' => 'POA-2026-006', 'poaExpiry' => now()->addYears(2)->format('Y-m-d'), 'poaBranch' => 'All Branches',
+            'conflictCheck' => ['result' => 'none'],
+            ...$overrides,
+        ];
+    }
+
+    public function test_finish_creates_the_client_with_its_contract_and_power_of_attorney(): void
+    {
+        $client = $this->as('admin')->postJson($this->api('clients'), $this->company())
+            ->assertCreated()
+            ->assertJsonPath('data.clientNo', 'CL-0001')
+            ->assertJsonPath('data.name', 'Al Noor Contracting LLC')
+            ->assertJsonPath('data.hasContract', true)
+            ->assertJsonPath('data.hasPoa', true)
+            ->assertJsonPath('data.firmBank.bankName', 'Bank Muscat')
+            ->assertJsonPath('data.contracts.0.status', 'Active')
+            ->json('data');
+
+        // A company owes seven papers, none filed yet.
+        $this->assertSame(7, $client['documentState']['required']);
+        $this->assertSame('Incomplete', $client['documentState']['state']);
+    }
+
+    public function test_the_sheets_required_fields_are_asked_for(): void
+    {
+        $this->as('admin')->postJson($this->api('clients'), $this->company([
+            'nameAr' => '', 'languages' => [], 'vatNo' => null, 'poaNo' => null,
+        ]))->assertStatus(422)->assertJsonValidationErrors(['nameAr', 'languages', 'vatNo', 'poaNo']);
+
+        // No VAT registration, no power of attorney, no contract: none of their details are asked.
+        $this->as('admin')->postJson($this->api('clients'), $this->company([
+            'vatRegistered' => false, 'vatNo' => null, 'vatExpiry' => null,
+            'poaStatus' => 'Not Available', 'poaNo' => null, 'poaExpiry' => null, 'poaBranch' => null,
+            'contractType' => 'No Contract Currently', 'contract' => null,
+        ]))->assertCreated()->assertJsonPath('data.hasPoa', false)->assertJsonPath('data.hasContract', false);
+    }
+
+    public function test_only_management_adds_clients(): void
+    {
+        $this->as('aisha')->postJson($this->api('clients'), $this->company())->assertForbidden();
+    }
+
+    public function test_the_conflict_check_finds_a_client_on_record_even_cancelled(): void
+    {
+        $this->as('admin')->postJson($this->api('clients/conflict-check'), ['nameEn' => 'Al Noor Contracting', 'reference' => '1010847265'])
+            ->assertOk()->assertJsonPath('data.result', 'none');
+
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company())->json('data.id');
+
+        // Same CR number.
+        $this->as('admin')->postJson($this->api('clients/conflict-check'), ['reference' => '1010847265'])
+            ->assertJsonPath('data.result', 'previous')
+            ->assertJsonPath('data.client.clientNo', 'CL-0001');
+        // Same name, without "LLC".
+        $this->as('admin')->postJson($this->api('clients/conflict-check'), ['nameEn' => 'AL NOOR CONTRACTING'])
+            ->assertJsonPath('data.result', 'previous');
+
+        $this->as('admin')->deleteJson($this->api('clients/'.$id))->assertNoContent();
+        $this->as('admin')->postJson($this->api('clients/conflict-check'), ['nameAr' => 'شركة النور للمقاولات'])
+            ->assertJsonPath('data.result', 'previous')
+            ->assertJsonPath('data.client.status', 'Cancelled')
+            ->assertJsonPath('data.client.cancelledAt', now()->format('Y-m-d'));
+    }
+
+    public function test_papers_are_filed_and_count_towards_the_documents_status(): void
+    {
+        Storage::fake('local');
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company(['type' => 'Other Entity']))->json('data.id');
+
+        foreach (['Commercial Registration', 'Power of Attorney', 'Contract'] as $type) {
+            $this->as('admin')->post($this->api('clients/'.$id.'/documents'), ['type' => $type, 'file' => UploadedFile::fake()->create('paper.pdf', 50, 'application/pdf')], ['Accept' => 'application/json'])
+                ->assertCreated();
+        }
+        $this->as('admin')->getJson($this->api('clients/'.$id))
+            ->assertJsonPath('data.documentState.filed', 3)
+            ->assertJsonPath('data.documentState.missing', ['Bank Account Confirmation Letter'])
+            ->assertJsonPath('data.documentState.state', 'Incomplete');
+
+        $this->as('admin')->post($this->api('clients/'.$id.'/documents'), [
+            'type' => 'Bank Account Confirmation Letter', 'expiry' => now()->addDays(10)->format('Y-m-d'),
+            'file' => UploadedFile::fake()->create('bank.pdf', 50, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->as('admin')->getJson($this->api('clients/'.$id))->assertJsonPath('data.documentState.state', 'Expiring Soon');
+    }
+
+    public function test_a_client_can_be_made_inactive(): void
+    {
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company())->json('data.id');
+        $this->as('admin')->patchJson($this->api('clients/'.$id), ['status' => 'Inactive'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Inactive')
+            ->assertJsonPath('data.inactiveSince', now()->format('Y-m-d'));
+        $this->assertSame(1, Client::where('status', 'Inactive')->count());
+    }
+
+    public function test_a_commercial_registration_is_read_into_the_fields(): void
+    {
+        $this->app->instance(TextExtractor::class, new class extends TextExtractor
+        {
+            public function extract(UploadedFile $file): array
+            {
+                return ['text' => "Commercial Registration Certificate\nRegistration Details\nRegistration Number 1036920 رقم السجل\n( فرع عمان الرئيسي )فرع عمان- بنك ابوظبي الأول\nRegistration Name اسم السجل\nFIRST ABU DHABI BANK (Oman Branch)\nLegal Type Foreign Company Branch فرع شركة أجنبية الشكل القانوني\nE-mail - بريد إلكتروني Mobile - هاتف نقال\ncustomersupport.oman@bankfab.com 968 92136151 100 303\nFiscal Year End Registration Date 28/07/1976 تاريخ التسجيل\nRegister Status Active Expiry Date 14/07/2026 انتهاء الصلاحية\n", 'mrzText' => '', 'method' => 'pdf-text'];
+            }
+        });
+
+        $this->as('admin')->post($this->api('clients/papers/read'), ['file' => UploadedFile::fake()->create('cr.pdf', 60, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.typeKey', 'cr')
+            ->assertJsonPath('data.fields.referenceNo.value', '1036920')
+            ->assertJsonPath('data.fields.nameEn.value', 'FIRST ABU DHABI BANK (Oman Branch)')
+            ->assertJsonPath('data.fields.nameAr.value', 'بنك ابوظبي الأول - فرع عمان (فرع عمان الرئيسي)')
+            ->assertJsonPath('data.fields.type.value', 'Company')
+            ->assertJsonPath('data.fields.referenceExpiry.value', '2026-07-14')
+            ->assertJsonPath('data.fields.phones.value', ['+968 9213 6151']);
+    }
+
+    public function test_a_power_of_attorney_is_read_into_the_fields(): void
+    {
+        $this->app->instance(TextExtractor::class, new class extends TextExtractor
+        {
+            public function extract(UploadedFile $file): array
+            {
+                return ['text' => "التاريخ1446 / 7 / 14 :\nالموافق2025/01/14 :\nتاريخ إنتهاء الوكالة\n250301009718\n2030/1/12\nوكالة محاماة\n8336718 الرقم المدني الجنسية عمان علي بن قاسم بن محمد اللواتي الطرف الأول\nمدير مفوض بنك ابوظبي الأول -فرع شركة أجنبية سجل تجاري رقم1036920 / الصفة\nويسري العمل بهذه الوكالة داخل سلطنة عمان حتى تاريخ .2030/1/12\n", 'mrzText' => '', 'method' => 'pdf-text'];
+            }
+        });
+
+        $this->as('admin')->post($this->api('clients/papers/read'), ['file' => UploadedFile::fake()->create('poa.pdf', 60, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.typeKey', 'poa')
+            ->assertJsonPath('data.fields.poaNo.value', '250301009718')
+            ->assertJsonPath('data.fields.poaExpiry.value', '2030-01-12')
+            ->assertJsonPath('data.fields.poaBranch.value', 'All Branches')
+            ->assertJsonPath('data.fields.referenceNo.value', '1036920');
+    }
+}

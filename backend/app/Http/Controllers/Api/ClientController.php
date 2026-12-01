@@ -1,0 +1,364 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ClientContractResource;
+use App\Http\Resources\ClientDocumentResource;
+use App\Http\Resources\ClientResource;
+use App\Models\Client;
+use App\Models\ClientContract;
+use App\Models\ClientDocument;
+use App\Services\Documents\Standard\ClientPaperReader;
+use App\Services\Documents\Standard\OcrUnavailable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Clients (the client's Clients sheets, December 2026).
+ *
+ *   GET    /clients                  the list, with what its cards count
+ *   POST   /clients/conflict-check   step 1 of Add New Client
+ *   POST   /clients                  Finish: the client, its contract and POA
+ *   GET    /clients/{id}             one client, with papers and contracts
+ *   PATCH  /clients/{id}             any of its details
+ *   DELETE /clients/{id}             cancels the client (kept, findable)
+ *
+ * Papers and contracts have their own routes, so a paper is filed the moment
+ * it is uploaded on a saved client.
+ */
+class ClientController extends Controller
+{
+    public function index(): AnonymousResourceCollection
+    {
+        return ClientResource::collection(Client::with(['documents', 'contracts'])->orderByDesc('id')->get());
+    }
+
+    public function show(Client $client): ClientResource
+    {
+        return new ClientResource($client->load(['documents', 'contracts', 'firmBankAccount']));
+    }
+
+    public function nextNumber(): JsonResponse
+    {
+        return response()->json(['data' => ['clientNo' => Client::nextNumber()]]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        Gate::authorize('manage');
+        $data = $request->validate($this->rules($request, null));
+
+        $client = DB::transaction(function () use ($data, $request) {
+            $client = Client::create([
+                ...$this->columns($data),
+                'client_no' => Client::nextNumber(),
+                'registration_date' => $data['registrationDate'] ?? now()->format('Y-m-d'),
+                'status' => 'Active',
+                'steps_done' => Client::STEPS,
+                'created_by' => $request->user()->id,
+            ]);
+            if (($data['contractType'] ?? null) !== 'No Contract Currently' && filled($data['contract']['name'] ?? null)) {
+                $client->contracts()->create($this->contractColumns($data['contract']));
+            }
+
+            return $client;
+        });
+
+        return (new ClientResource($client->load(['documents', 'contracts', 'firmBankAccount'])))->response()->setStatusCode(201);
+    }
+
+    public function update(Request $request, Client $client): ClientResource
+    {
+        Gate::authorize('manage');
+        $data = $request->validate($this->rules($request, $client));
+        $columns = $this->columns($data);
+        if (array_key_exists('status', $data)) {
+            $columns['status'] = $data['status'];
+            $columns['inactive_since'] = $data['status'] === 'Inactive' ? ($client->inactive_since ?? now()->format('Y-m-d')) : null;
+        }
+        $client->update($columns);
+
+        return new ClientResource($client->load(['documents', 'contracts', 'firmBankAccount']));
+    }
+
+    public function destroy(Client $client): JsonResponse
+    {
+        Gate::authorize('manage');
+        $client->delete();
+
+        return response()->json(null, 204);
+    }
+
+    /**
+     * Step 1: is the firm free to act? A client already on record (or one
+     * that was, and was cancelled) by the same reference number or name.
+     * Adverse parties are matched once cases are kept in SADEED; until then
+     * the answer says so.
+     */
+    public function conflictCheck(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nameAr' => ['nullable', 'string', 'max:200', 'required_without_all:nameEn,reference'],
+            'nameEn' => ['nullable', 'string', 'max:200'],
+            'reference' => ['nullable', 'string', 'max:40'],
+            'exceptId' => ['nullable', 'integer'],
+        ]);
+
+        $reference = preg_replace('/\s+/', '', (string) ($data['reference'] ?? ''));
+        $names = array_filter([self::plainName($data['nameEn'] ?? ''), self::plainName($data['nameAr'] ?? '')]);
+
+        $match = Client::withTrashed()
+            ->when($data['exceptId'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))
+            ->get()
+            ->first(function (Client $client) use ($reference, $names) {
+                if ($reference !== '' && preg_replace('/\s+/', '', (string) $client->reference_no) === $reference) {
+                    return true;
+                }
+                $theirs = array_filter([self::plainName($client->name_en), self::plainName($client->name_ar)]);
+
+                return (bool) array_intersect($names, $theirs);
+            });
+
+        if ($match) {
+            return response()->json(['data' => [
+                'result' => 'previous',
+                'client' => [
+                    'id' => $match->id,
+                    'clientNo' => $match->client_no,
+                    'name' => $match->displayName(),
+                    'nameAr' => $match->name_ar,
+                    'registrationDate' => $match->registration_date?->format('Y-m-d'),
+                    'status' => $match->trashed() ? 'Cancelled' : $match->status,
+                    'cancelledAt' => $match->deleted_at?->format('Y-m-d'),
+                ],
+            ]]);
+        }
+
+        return response()->json(['data' => ['result' => 'none', 'checkedAt' => now()->toIso8601String()]]);
+    }
+
+    /**
+     * A client's paper read into Add New Client's fields, without AI: a
+     * commercial registration, a power of attorney, an identity card or a
+     * passport. Nothing is saved.
+     */
+    public function readPaper(Request $request, ClientPaperReader $reader): JsonResponse
+    {
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'typeKey' => ['nullable', 'string', 'max:40'],
+        ]);
+        try {
+            $read = $reader->read($request->file('file'), $data['typeKey'] ?? null);
+        } catch (OcrUnavailable) {
+            throw ValidationException::withMessages(['file' => 'Document reading is not set up on the server yet. Fill the fields in by hand for now.']);
+        }
+
+        return response()->json(['data' => $read]);
+    }
+
+    /* ------------------------------------------------------------ papers */
+
+    public function storeDocument(Request $request, Client $client): JsonResponse
+    {
+        Gate::authorize('manage');
+        $data = $request->validate([
+            'type' => ['required', Rule::in(Client::DOCUMENT_TYPES)],
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'documentNumber' => ['nullable', 'string', 'max:60'],
+            'expiry' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $file = $request->file('file');
+        $document = $client->documents()->create([
+            'type' => $data['type'],
+            'document_number' => $data['documentNumber'] ?? null,
+            'file_name' => $file->getClientOriginalName(),
+            'file_path' => $file->store('clients/'.$client->id.'/documents', 'local'),
+            'file_size' => $file->getSize(),
+            'mime_type' => $file->getMimeType(),
+            'expiry' => $data['expiry'] ?? null,
+            'uploaded_at' => now(),
+            'uploaded_by' => $request->user()->id,
+        ]);
+
+        return (new ClientDocumentResource($document))->response()->setStatusCode(201);
+    }
+
+    public function downloadDocument(Client $client, ClientDocument $document): StreamedResponse
+    {
+        abort_unless($document->client_id === $client->id && $document->file_path, 404);
+
+        return Storage::disk('local')->download($document->file_path, $document->file_name);
+    }
+
+    public function destroyDocument(Client $client, ClientDocument $document): JsonResponse
+    {
+        Gate::authorize('manage');
+        abort_unless($document->client_id === $client->id, 404);
+        Storage::disk('local')->delete($document->file_path);
+        $document->delete();
+
+        return response()->json(null, 204);
+    }
+
+    /* ------------------------------------------------------------ contracts */
+
+    public function storeContract(Request $request, Client $client): JsonResponse
+    {
+        Gate::authorize('manage');
+        $data = $request->validate($this->contractRules());
+        $contract = $client->contracts()->create($this->contractColumns($data));
+
+        return (new ClientContractResource($contract))->response()->setStatusCode(201);
+    }
+
+    public function updateContract(Request $request, Client $client, ClientContract $contract): ClientContractResource
+    {
+        Gate::authorize('manage');
+        abort_unless($contract->client_id === $client->id, 404);
+        $contract->update($this->contractColumns($request->validate($this->contractRules())));
+
+        return new ClientContractResource($contract);
+    }
+
+    public function destroyContract(Client $client, ClientContract $contract): JsonResponse
+    {
+        Gate::authorize('manage');
+        abort_unless($contract->client_id === $client->id, 404);
+        $contract->delete();
+
+        return response()->json(null, 204);
+    }
+
+    /* ------------------------------------------------------------ helpers */
+
+    /**
+     * The sheets' required fields (marked *): on Finish all of them; on an
+     * edit, only the ones sent.
+     */
+    private function rules(Request $request, ?Client $client): array
+    {
+        $creating = $client === null;
+        $type = $request->input('type', $client?->type);
+        $vat = $request->has('vatRegistered') ? $request->boolean('vatRegistered') : (bool) $client?->vat_registered;
+        $poa = $request->input('poaStatus', $client?->poa_status);
+        $req = fn (bool $when = true) => $creating && $when ? 'required' : 'sometimes';
+        $business = $type !== 'Individual';
+
+        return [
+            'type' => [$req(), Rule::in(Client::TYPES)],
+            'registrationDate' => ['nullable', 'date_format:Y-m-d'],
+            'nameAr' => [$req(), 'string', 'max:200'],
+            'nameEn' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'referenceNo' => [$req(), 'string', 'max:40'],
+            'referenceExpiry' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'languages' => [$req(), 'array', $creating ? 'min:1' : 'min:0'],
+            'languages.*' => [Rule::in(Client::LANGUAGES)],
+            'emails' => ['sometimes', 'array'],
+            'emails.*' => ['email', 'max:120'],
+            'phones' => ['sometimes', 'array'],
+            'phones.*' => ['string', 'max:30'],
+            'notifyEmail' => ['sometimes', 'boolean'],
+            'notifyWhatsapp' => ['sometimes', 'boolean'],
+            'vatRegistered' => [$req(), 'boolean'],
+            'vatNo' => [$req($vat), 'nullable', 'string', 'max:40'],
+            'vatExpiry' => [$req($vat), 'nullable', 'date_format:Y-m-d'],
+            'tin' => [$req($business), 'nullable', 'string', 'max:40'],
+            'tinExpiry' => [$req($business), 'nullable', 'date_format:Y-m-d'],
+            'firmBankAccountId' => [$req(), 'nullable', 'integer', 'exists:firm_bank_accounts,id'],
+            'bankName' => [$req(), 'nullable', 'string', 'max:80'],
+            'accountNo' => [$req(), 'nullable', 'string', 'max:40'],
+            'iban' => [$req(), 'nullable', 'string', 'max:40'],
+            'accountWithIban' => [$req(), 'nullable', 'string', 'max:60'],
+            'swift' => [$req(), 'nullable', 'string', 'max:20'],
+            'contractType' => [$req(), Rule::in(Client::CONTRACT_TYPES)],
+            'contract' => ['sometimes', 'nullable', 'array'],
+            ...collect($this->contractRules())->mapWithKeys(fn ($rule, $key) => ['contract.'.$key => $key === 'name'
+                ? [$creating && $request->input('contractType') !== 'No Contract Currently' ? 'required' : 'nullable', 'string', 'max:200']
+                : $rule])->all(),
+            'poaStatus' => [$req(), Rule::in(Client::POA_STATUSES)],
+            'poaNo' => [$req($poa === 'Available'), 'nullable', 'string', 'max:40'],
+            'poaExpiry' => [$req($poa === 'Available'), 'nullable', 'date_format:Y-m-d'],
+            'poaBranch' => [$req($poa === 'Available'), 'nullable', Rule::in(Client::BRANCHES)],
+            'conflictCheck' => ['sometimes', 'nullable', 'array'],
+            'status' => ['sometimes', Rule::in(['Active', 'Inactive'])],
+        ];
+    }
+
+    /** The request's fields as the table's columns (only those sent). */
+    private function columns(array $data): array
+    {
+        $map = [
+            'type' => 'type', 'registrationDate' => 'registration_date', 'nameAr' => 'name_ar', 'nameEn' => 'name_en',
+            'referenceNo' => 'reference_no', 'referenceExpiry' => 'reference_expiry', 'languages' => 'languages',
+            'emails' => 'emails', 'phones' => 'phones', 'notifyEmail' => 'notify_email', 'notifyWhatsapp' => 'notify_whatsapp',
+            'vatRegistered' => 'vat_registered', 'vatNo' => 'vat_no', 'vatExpiry' => 'vat_expiry', 'tin' => 'tin',
+            'tinExpiry' => 'tin_expiry', 'firmBankAccountId' => 'firm_bank_account_id', 'bankName' => 'bank_name',
+            'accountNo' => 'account_no', 'iban' => 'iban', 'accountWithIban' => 'account_with_iban', 'swift' => 'swift',
+            'contractType' => 'contract_type', 'poaStatus' => 'poa_status', 'poaNo' => 'poa_no', 'poaExpiry' => 'poa_expiry',
+            'poaBranch' => 'poa_branch', 'conflictCheck' => 'conflict_check',
+        ];
+        $out = [];
+        foreach ($map as $key => $column) {
+            if (array_key_exists($key, $data)) {
+                $out[$column] = $data[$key];
+            }
+        }
+        // No VAT registration, no VAT number to keep.
+        if (($out['vat_registered'] ?? null) === false) {
+            $out['vat_no'] = null;
+            $out['vat_expiry'] = null;
+        }
+        if (($out['poa_status'] ?? null) === 'Not Available') {
+            $out['poa_no'] = null;
+            $out['poa_expiry'] = null;
+            $out['poa_branch'] = null;
+        }
+
+        return $out;
+    }
+
+    private function contractRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:200'],
+            'contractNo' => ['nullable', 'string', 'max:40'],
+            'signingDate' => ['nullable', 'date_format:Y-m-d'],
+            'effectiveDate' => ['nullable', 'date_format:Y-m-d'],
+            'expiryDate' => ['nullable', 'date_format:Y-m-d'],
+            'renewalType' => ['nullable', 'string', 'max:80'],
+            'paymentTerms' => ['nullable', 'string', 'max:200'],
+        ];
+    }
+
+    private function contractColumns(array $data): array
+    {
+        return [
+            'name' => $data['name'],
+            'contract_no' => $data['contractNo'] ?? null,
+            'signing_date' => $data['signingDate'] ?? null,
+            'effective_date' => $data['effectiveDate'] ?? null,
+            'expiry_date' => $data['expiryDate'] ?? null,
+            'renewal_type' => $data['renewalType'] ?? null,
+            'payment_terms' => $data['paymentTerms'] ?? null,
+        ];
+    }
+
+    /** A name as it is compared: lower case, without "LLC", "SAOG", punctuation or extra spaces. */
+    private static function plainName(?string $name): string
+    {
+        $name = mb_strtolower(trim((string) $name));
+        $name = preg_replace('/\b(llc|l\.l\.c|saog|saoc|spc|co|company|est|trading)\b\.?|ش\.?م\.?م|ش\.?م\.?ع\.?[عم]/u', ' ', $name);
+        $name = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name);
+
+        return trim(preg_replace('/\s+/u', ' ', $name));
+    }
+}
