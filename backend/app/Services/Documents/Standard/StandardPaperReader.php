@@ -813,7 +813,10 @@ final class StandardPaperReader
             preg_match_all('/[\x{0621}-\x{064A}][\x{0621}-\x{064A}\x{064B}-\x{0652} ]+/u', $line, $runs);
             foreach ($runs[0] as $run) {
                 $name = $clean($run);
-                if (count(explode(' ', $name)) >= 2 && mb_strlen($name) >= 6 && ! preg_match($notName, $name)) {
+                // A name found by its look alone has at least two real words
+                // (OCR noise comes out as two- and three-letter scraps).
+                $words = array_filter(explode(' ', $name), fn ($word) => mb_strlen($word) >= 3);
+                if (count($words) >= 2 && mb_strlen($name) >= 8 && ! preg_match($notName, $name)) {
                     return ['value' => $name, 'confidence' => self::PATTERN];
                 }
             }
