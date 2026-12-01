@@ -200,6 +200,8 @@ const COLUMNS = {
   4: "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
   5: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
   6: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6",
+  // Clients' seven cards: one row on a wide screen, as its sheet draws them.
+  7: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7",
 };
 
 /** A row of Standard Cards, equal widths, wrapping as the screen narrows. */
@@ -208,8 +210,8 @@ export function StatCards({ count, className, children }) {
     <div
       className={cn(
         "grid gap-3",
-        COLUMNS[Math.min(count || 4, 6)] || COLUMNS[4],
-        count > 6 && "xl:grid-cols-4 2xl:grid-cols-8",
+        COLUMNS[Math.min(count || 4, 7)] || COLUMNS[4],
+        count > 7 && "xl:grid-cols-4 2xl:grid-cols-8",
         className
       )}
     >

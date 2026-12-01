@@ -28,7 +28,7 @@ import Tasks from "@/pages/profile/Tasks";
 
 // Clients Module
 import ClientsList from "@/pages/clients/ClientsList";
-import ClientDetails from "@/pages/clients/ClientDetails";
+import ClientPage from "@/pages/clients/ClientPage";
 
 // Company Settings
 import LawFirmProfile from "@/pages/firm/LawFirmProfile";
@@ -167,8 +167,8 @@ function App() {
 
               {/* Clients Module */}
               <Route path="clients" element={<ClientsList />} />
-              <Route path="clients/create" element={<ClientDetails />} />
-              <Route path="clients/:id" element={<ClientDetails />} />
+              <Route path="clients/create" element={<ClientsList />} />
+              <Route path="clients/:id" element={<ClientPage />} />
 
               {/* Corporate Module */}
               <Route path="corporate" element={<CorporateList />} />

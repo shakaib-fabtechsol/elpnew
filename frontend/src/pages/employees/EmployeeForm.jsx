@@ -104,6 +104,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import StepTracker from "@/components/shared/StepTracker";
 import { amountValue } from "@/lib/money";
 import { readDocumentControl } from "@/lib/settings/documentControl";
 import { Rial } from "@/components/shared/Rial";
@@ -880,106 +881,6 @@ function PeriodFields({ title, tag, start, end, values, onChange, required }) {
         <p className="mt-2 text-xs text-destructive">The end date must be after the start date.</p>
       )}
     </section>
-  );
-}
-
-/** How each step's state is drawn: the circle, the badge on it, the words. */
-const STEP_STATE = {
-  complete: { circle: "bg-emerald-100 text-emerald-700", word: "Complete", ink: "text-emerald-700", detail: "All required information is complete." },
-  attention: { circle: "bg-slate-100 text-slate-600", word: "Needs Attention", ink: "text-orange-600" },
-  progress: { circle: "bg-blue-600 text-white ring-8 ring-blue-100", word: "In Progress", ink: "text-blue-700", detail: "Complete this step to continue." },
-  na: { circle: "bg-amber-100 text-amber-800", word: "Not Applicable", ink: "text-amber-700" },
-  todo: { circle: "bg-slate-100 text-slate-500", word: "", ink: "text-muted-foreground" },
-};
-
-/**
- * Add Employee's steps - and a record's tabs - as a track of icons.
- *
- * Each step says where it stands: Complete (a green tick), Needs Attention
- * (a red mark, and what needs doing), In Progress (the one being filled in),
- * or Not Applicable (passed over, shown so the track stays the same shape -
- * it does not hold anybody up). Steps not reached yet show what they hold.
- * Only required, applicable information decides completion.
- */
-function StepTracker({
-  steps,
-  active,
-  // { [step]: "complete" | "attention" | "progress" | "na" | "todo" }
-  states = {},
-  // { [step]: "what needs doing" } for Needs Attention and Not Applicable
-  details = {},
-  canOpen = () => true,
-  onSelect,
-  label = "Add employee steps",
-  plain = false,
-}) {
-  return (
-    <nav
-      aria-label={label}
-      className="overflow-x-auto rounded-xl border border-container-border bg-card px-4 py-5"
-    >
-      <ol className="flex min-w-max">
-        {steps.map((one, index) => {
-          const state = plain ? (one.key === active ? "progress" : "todo") : states[one.key] || "todo";
-          const look = STEP_STATE[state];
-          const Icon = one.icon;
-          const isActive = one.key === active;
-          const reachable = canOpen(one.key);
-          const last = index === steps.length - 1;
-          const detail = details[one.key] || look.detail;
-          return (
-            <li key={one.key} className="relative flex min-w-40 flex-1 flex-col items-center">
-              {/* The line on to the next step, green once this one is done. */}
-              {!last && (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute top-7 h-1 rounded-full start-[calc(50%+34px)] end-[calc(-50%+34px)]",
-                    state === "complete" ? "bg-green-600" : "bg-slate-200"
-                  )}
-                />
-              )}
-              <button
-                type="button"
-                disabled={!reachable}
-                onClick={() => onSelect(one.key)}
-                aria-current={isActive ? "step" : undefined}
-                className="flex flex-col items-center gap-2 rounded-md px-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
-              >
-                <span className={cn("relative flex size-14 items-center justify-center rounded-full transition-colors", look.circle)}>
-                  {Icon && <Icon className="size-7" strokeWidth={1.6} aria-hidden="true" />}
-                  {state === "complete" && (
-                    <span className="absolute -end-1 -top-1 flex size-6 items-center justify-center rounded-full bg-green-600 text-white ring-2 ring-white">
-                      <Check className="size-4" strokeWidth={3} aria-hidden="true" />
-                    </span>
-                  )}
-                  {state === "attention" && (
-                    <span className="absolute -end-1 -top-1 flex size-6 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white ring-2 ring-white">
-                      !
-                    </span>
-                  )}
-                </span>
-                <span className={cn("max-w-44 text-sm font-semibold leading-tight", isActive ? "text-blue-700" : "text-primary")}>
-                  {one.label}
-                </span>
-                {look.word ? (
-                  <>
-                    <span className={cn("text-sm font-semibold leading-tight", look.ink)}>{look.word}</span>
-                    {detail && (
-                      <span className="max-w-44 text-xs leading-snug text-muted-foreground">{detail}</span>
-                    )}
-                  </>
-                ) : (
-                  one.note && (
-                    <span className="max-w-44 text-xs leading-snug text-muted-foreground">{one.note}</span>
-                  )
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
   );
 }
 
