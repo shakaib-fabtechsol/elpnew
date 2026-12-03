@@ -204,6 +204,9 @@
   --color-brand: var(--brand);
   --color-frame-alt: var(--frame-alt);
   --color-primary: var(--primary);
+  /* What is filled or edged in the primary colour; its text keeps --primary. */
+  --background-color-primary: var(--fill-navy);
+  --border-color-primary: var(--fill-navy);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -291,7 +294,7 @@
   --text-strong: #0f172a;   /* titles, values, table data */
   --text-label: #334155;    /* field labels, table headers */
   --text-muted-ink: #64748b; /* subtitles and helper text */
-  --accent-navy: #1e3a8a;   /* the rule beside a section title */
+  --accent-navy: #0b2447;   /* the rule beside a section title */
   --text-success: #15803d;
   --text-warning: #b45309;
 
@@ -342,10 +345,11 @@
   --card-foreground: oklch(0.20 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.20 0 0);
-  /* Primary: the brand colour itself - the buttons, headings and active nav
-     are drawn in the same navy as the mark above them, so nothing on screen
-     is a second, nearly-right version of it. */
+  /* Primary: the brand colour itself, for words and icons. */
   --primary: #35495a;
+  /* Everything filled - buttons, active steps and tabs, icon tiles - is the
+     one navy of + Create and of the head of every window. */
+  --fill-navy: #0b2447;
   --primary-foreground: oklch(0.99 0 0);
   /* Secondary: pale tint of the same navy */
   --secondary: #f1f5f9;
@@ -393,6 +397,7 @@
   --popover: oklch(0.20 0 0);
   --popover-foreground: oklch(0.95 0 0);
   --primary: oklch(0.74 0.045 249);
+  --fill-navy: oklch(0.74 0.045 249);
   --primary-foreground: oklch(0.16 0.02 262);
   --secondary: oklch(0.26 0.04 260);
   --secondary-foreground: oklch(0.93 0.015 258);
