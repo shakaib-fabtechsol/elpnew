@@ -47,7 +47,7 @@ export default function MyRequests({ employee, onBack, backLabel, manage = false
           <h1 className="text-2xl font-bold text-primary">Requests</h1>
           <p className="text-sm text-primary/75">Manage and track all your requests.</p>
         </div>
-        <Button type="button" className="ms-auto h-11 px-5 text-base" onClick={() => setAdding(true)}>
+        <Button type="button" variant="navy" className="ms-auto h-11 px-5 text-base" onClick={() => setAdding(true)}>
           <Plus aria-hidden="true" />
           Add Request
         </Button>

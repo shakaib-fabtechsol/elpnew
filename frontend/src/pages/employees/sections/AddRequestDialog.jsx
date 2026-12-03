@@ -651,7 +651,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   <Button type="button" variant="cancel" onClick={close}>
                     Cancel
                   </Button>
-                  <Button type="button" onClick={readRequest} disabled={(!text.trim() && !file) || Boolean(busy)}>
+                  <Button type="button" variant="navy" onClick={readRequest} disabled={(!text.trim() && !file) || Boolean(busy)}>
                     {busy === "reading" ? <Loader size={16} label="Reading" /> : null}
                     {busy === "reading" ? "Reading…" : "Continue"}
                     {busy !== "reading" && <ChevronRight className="rtl:rotate-180" aria-hidden="true" />}
@@ -681,7 +681,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   <Button type="button" variant="cancel" onClick={close} disabled={busy === "sending"}>
                     Cancel
                   </Button>
-                  <Button type="button" onClick={submit} disabled={!typeShown || Boolean(busy)}>
+                  <Button type="button" variant="navy" onClick={submit} disabled={!typeShown || Boolean(busy)}>
                     {busy === "sending" ? <Loader size={16} label="Sending" /> : <Send aria-hidden="true" />}
                     Submit Request
                   </Button>

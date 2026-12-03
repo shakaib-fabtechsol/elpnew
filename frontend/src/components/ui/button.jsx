@@ -11,6 +11,8 @@ const buttonVariants = cva(
       variant: {
         default:
           "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+        // Requests: the navy of + Create and of the Add Request window.
+        navy: "bg-[#0b2447] text-white shadow hover:bg-[#0b2447]/90",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
