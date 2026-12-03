@@ -352,7 +352,7 @@ function AccountantReview({ invoiceId, onDecide }) {
       </div>
 
       <div className="flex justify-end">
-        <Button
+        <Button variant="navy"
           size="sm"
           disabled={!ready}
           onClick={() => onDecide(chosen, note.trim())}
@@ -545,7 +545,7 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
             Paying {money(outstanding)}
           </span>
         )}
-        <Button size="sm" disabled={!ready} onClick={() => onDecide(chosen, note.trim(), { ...transfer, account })}>
+        <Button variant="navy" size="sm" disabled={!ready} onClick={() => onDecide(chosen, note.trim(), { ...transfer, account })}>
           <Check className="me-1.5 h-4 w-4" />
           Submit Decision
         </Button>

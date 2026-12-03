@@ -479,7 +479,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
           Cancel
         </Button>
         {invoiceDataComplete && (
-          <Button onClick={submit}>
+          <Button variant="navy" onClick={submit}>
             Submit Request &mdash; {money(total)}
           </Button>
         )}

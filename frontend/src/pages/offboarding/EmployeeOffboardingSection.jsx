@@ -82,7 +82,7 @@ export default function EmployeeOffboardingSection({ employee, self = false, onL
           </Button>
         )}
         {mayStart && (
-          <Button type="button" onClick={() => setStarting(true)}>
+          <Button variant="navy" type="button" onClick={() => setStarting(true)}>
             <UserMinus className="size-4" aria-hidden="true" />
             {self ? "Submit Resignation" : "Start Offboarding"}
           </Button>

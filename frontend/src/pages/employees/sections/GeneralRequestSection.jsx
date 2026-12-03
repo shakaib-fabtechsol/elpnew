@@ -548,7 +548,7 @@ export default function GeneralRequestSection({
               </Button>
 
               {stage === "request" && !open ? (
-                <Button type="button" className="min-w-48" onClick={submit}>
+                <Button variant="navy" type="button" className="min-w-48" onClick={submit}>
                   Submit Request
                 </Button>
               ) : (

@@ -1236,7 +1236,7 @@ export function AdvanceSalaryForm({
           {stage === "request" &&
             // A request already sent is read here, not sent again.
             !openRequest && (
-              <Button
+              <Button variant="navy"
                 type="button"
                 className="min-w-48"
                 onClick={submit}

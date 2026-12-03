@@ -907,7 +907,7 @@ export default function LoansSection({
                   </Button>
                 )
               ) : (
-                <Button type="button" className="min-w-48" onClick={save}>
+                <Button variant="navy" type="button" className="min-w-48" onClick={save}>
                   Submit Request
                 </Button>
               )}

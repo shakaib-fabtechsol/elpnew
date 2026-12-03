@@ -314,7 +314,7 @@ export default function LeaveForm({
                 Cancel
               </Button>
               {canReview && (
-                <Button
+                <Button variant="navy"
                   type="button"
                   className="min-w-48"
                   onClick={onDecide}
@@ -524,7 +524,7 @@ export default function LeaveForm({
           {/* Submitting is what checks the form: the button is never
               disabled, so an incomplete request is refused here and the
               fields say which ones are missing. */}
-          <Button
+          <Button variant="navy"
             type="button"
             className="min-w-48"
             onClick={() => {

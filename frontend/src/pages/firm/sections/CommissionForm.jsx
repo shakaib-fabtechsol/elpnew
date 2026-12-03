@@ -1151,7 +1151,7 @@ export default function CommissionForm({
               </Button>
             )
           ) : (
-            <Button type="button" className="min-w-48" onClick={saveAndContinue}>
+            <Button variant="navy" type="button" className="min-w-48" onClick={saveAndContinue}>
               Submit Request
             </Button>
           )}

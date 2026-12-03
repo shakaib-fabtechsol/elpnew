@@ -2697,7 +2697,7 @@ export default function EntitlementTab({
             <Button type="button" variant="outline" className="min-w-36" onClick={close}>
               Cancel
             </Button>
-            <Button type="button" className="min-w-48" onClick={submit}>
+            <Button variant="navy" type="button" className="min-w-48" onClick={submit}>
               Submit Request
             </Button>
           </div>

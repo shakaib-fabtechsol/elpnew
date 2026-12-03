@@ -797,7 +797,7 @@ export default function BonusSection({
               </Button>
             )
           ) : (
-            <Button type="button" className="min-w-48" onClick={submit} disabled={busy}>
+            <Button variant="navy" type="button" className="min-w-48" onClick={submit} disabled={busy}>
               Submit Request
             </Button>
           )}

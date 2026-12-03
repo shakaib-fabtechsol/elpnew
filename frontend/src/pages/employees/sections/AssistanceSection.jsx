@@ -946,7 +946,7 @@ export default function AssistanceSection({
                 </Button>
               )
             ) : (
-              <Button type="button" className="min-w-48" onClick={saveRecord} disabled={busy}>
+              <Button variant="navy" type="button" className="min-w-48" onClick={saveRecord} disabled={busy}>
                 Submit Request
               </Button>
             )}

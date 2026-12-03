@@ -490,7 +490,7 @@ export default function SmartRequest({ employee }) {
                 <Button type="button" variant="outline" onClick={() => setStage("describe")} disabled={Boolean(busy)}>
                   Back / Edit
                 </Button>
-                <Button type="button" onClick={submit} disabled={!canSubmit}>
+                <Button variant="navy" type="button" onClick={submit} disabled={!canSubmit}>
                   {busy === "sending" ? (
                     <Loader size={16} label="Sending" className="me-2" />
                   ) : (

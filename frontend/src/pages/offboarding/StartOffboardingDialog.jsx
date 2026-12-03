@@ -301,7 +301,7 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
           <Button type="button" variant="cancel" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" onClick={submit} disabled={saving}>
+          <Button variant="navy" type="button" onClick={submit} disabled={saving}>
             {resign ? "Submit Resignation" : "Start Offboarding"}
           </Button>
         </DialogFooter>

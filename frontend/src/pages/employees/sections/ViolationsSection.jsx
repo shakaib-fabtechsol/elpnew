@@ -415,7 +415,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
         {previous ? "Previous" : "Cancel"}
       </Button>
       {(canEdit || theirs[stage]) && (
-        <Button type="button" onClick={onSave} disabled={!enabled}>
+        <Button type="button" variant={label.includes("Submit") ? "navy" : "default"} onClick={onSave} disabled={!enabled}>
           {label}
         </Button>
       )}
