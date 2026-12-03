@@ -517,15 +517,12 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   }}
                 />
 
-                {/* Request Details: the kinds of this category as one row of
-                    choices, and a document to go with the request beside them. */}
-                <section aria-label="Request details" className="space-y-3">
-                  <h3 className="flex items-center gap-2.5 text-lg font-bold text-primary">
-                    <FileText className="size-5" strokeWidth={1.75} aria-hidden="true" />
-                    Request Details
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-x-1 gap-y-2 rounded-xl border border-container-border bg-slate-50/60 p-1.5">
-                    <div role="radiogroup" aria-label={groupMeta.label + " request type"} className="flex flex-wrap items-center gap-1">
+                {/* Request Details, all on one row: the kinds of this category
+                    on the far left with a document to go with the request, and
+                    the heading on the far right. */}
+                <section aria-label="Request details" className="flex flex-col-reverse gap-2 md:flex-row md:items-center">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                    <div role="radiogroup" aria-label={groupMeta.label + " request type"} className="flex flex-wrap items-center gap-0.5">
                       {[
                         ...typesIn(group),
                         // Non-financial: resignation and the cases that follow it.
@@ -541,7 +538,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                             disabled={Boolean(busy)}
                             onClick={() => (type.key === LEAVING ? setLeaving(true) : chooseType(type.key))}
                             className={cn(
-                              "inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                              "inline-flex items-center gap-2 rounded-full px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                               on ? "bg-blue-100/80 font-bold text-primary" : "font-medium text-primary/85 hover:bg-white"
                             )}
                           >
@@ -559,13 +556,12 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                         );
                       })}
                     </div>
-                    <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-container-border sm:block" />
                     <FileDrop
                       accept=".pdf,.jpg,.jpeg,.png"
                       disabled={Boolean(busy)}
                       onFiles={(files) => attachOnReview(files[0])}
                       label="Upload documents"
-                      className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-start text-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                     >
                       <Paperclip className="size-5 shrink-0" aria-hidden="true" />
                       <span className="leading-tight">
@@ -577,6 +573,10 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                     </FileDrop>
                     {file && <FileChip name={file.name} onRemove={() => setFile(null)} />}
                   </div>
+                  <h3 className="flex shrink-0 items-center gap-2 self-end text-lg md:self-auto font-bold text-primary">
+                    <FileText className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                    Request Details
+                  </h3>
                 </section>
 
                 {leaving && (
@@ -741,12 +741,12 @@ function StepBar() {
           >
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0b2447] text-sm font-bold text-white"
             >
               {step.state === "done" ? <Check className="size-5" /> : index + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-blue-700">{step.title}</span>
+              <span className="block text-sm font-bold text-[#0b2447]">{step.title}</span>
               <span className="block text-xs text-primary/70">{step.note}</span>
             </span>
             {step.state === "done" && <span className="sr-only">(done)</span>}
