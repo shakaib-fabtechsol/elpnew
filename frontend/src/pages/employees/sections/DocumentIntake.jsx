@@ -597,9 +597,12 @@ function ReviewWindow({ fileName, items, onConfirm, onClose }) {
   );
 }
 
-/** A value as a person reads it: a list as words, nothing as a dash. */
-const shown = (value) =>
-  Array.isArray(value) ? value.join(", ") || "-" : value === undefined || value === null || value === "" ? "-" : String(value);
+/** A value as a person reads it: a list as words, a date as DD/MM/YYYY, nothing as a dash. */
+const shown = (value) => {
+  if (Array.isArray(value)) return value.join(", ") || "-";
+  if (value === undefined || value === null || value === "") return "-";
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : String(value);
+};
 
 /**
  * On a saved record: what the papers just added did to it - every field
@@ -690,8 +693,7 @@ export function IntakeReview({ items, onConfirm }) {
                   className="rounded-md border px-3 py-1.5 text-start text-sm transition-colors hover:border-blue-600 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="block font-semibold text-primary">
-                    {/* A list (Languages) read as words, not "Arabic,English". */}
-                    {Array.isArray(candidate.value) ? candidate.value.join(", ") : String(candidate.value)}
+                    {shown(candidate.value)}
                   </span>
                   <span className="block text-xs text-primary/75">
                     {candidate.source} · {candidate.confidence}%
