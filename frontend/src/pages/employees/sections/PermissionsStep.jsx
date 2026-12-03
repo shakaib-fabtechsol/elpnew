@@ -58,6 +58,9 @@ const COLUMNS = ["view", "create", "edit", "delete", "approve"];
 /** "All departments and branches" on the Department / Branch select. */
 const EVERYWHERE = "all";
 
+/** Several departments or branches, set on the detailed page, as one choice. */
+const SEVERAL = " | ";
+
 /**
  * The draft a new employee starts with: Custom on the self-service base, so
  * nothing on the table is ticked until it is chosen.
@@ -84,8 +87,32 @@ export const emptyPermissionsDraft = {
  */
 function scopeOf(matters, reach) {
   if (matters === "assigned") return { scope: "own", departments: [] };
-  if (reach && reach !== EVERYWHERE) return { scope: "department", departments: [reach] };
+  if (reach && reach !== EVERYWHERE) return { scope: "department", departments: reach.split(SEVERAL) };
   return { scope: "all", departments: [] };
+}
+
+/**
+ * A saved record's settings as this step draws them. A profile reads as
+ * chosen while the grants are still exactly its own; anything else is Custom.
+ */
+export function draftOfSettings(page, employee) {
+  const { settings } = page;
+  const template = page.templates.find((one) => one.value === settings.template);
+  const same =
+    template && template.grants.length === settings.grants.length && template.grants.every((key) => settings.grants.includes(key));
+  // Access by department that names none reaches the employee's own.
+  const reached = settings.departments?.length ? settings.departments : [employee.department].filter(Boolean);
+  return {
+    template: settings.template,
+    custom: !(same && PROFILES.some((one) => one.key === settings.template)),
+    grants: settings.grants,
+    scope: settings.scope,
+    departments: settings.scope === "department" ? reached : [],
+    reach: settings.scope === "department" ? reached.join(SEVERAL) : EVERYWHERE,
+    // Not on this form: kept as they are.
+    approvalLimit: settings.approvalLimit,
+    paymentLimit: settings.paymentLimit,
+  };
 }
 
 /** Saves the step's draft against the employee just created. */
@@ -102,15 +129,16 @@ export async function savePermissionsDraft(employeeId, draft) {
 }
 
 /** One access profile, as a radio card. */
-function ProfileCard({ title, note, on, onClick }) {
+function ProfileCard({ title, note, on, onClick, disabled }) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={on}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "flex items-center justify-between gap-3 rounded-xl border p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex items-center justify-between gap-3 rounded-xl border p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         on ? "border-blue-500 bg-blue-50/60" : "border-container-border bg-card hover:bg-slate-50"
       )}
     >
@@ -128,12 +156,19 @@ function ProfileCard({ title, note, on, onClick }) {
   );
 }
 
-export default function PermissionsStep({ value, onChange, stepNumber = 5, stepCount = 6 }) {
-  const [page, setPage] = useState(null);
+/**
+ * While adding, the catalogue is read here. On a saved record it comes with
+ * the record's own settings (`saved`, see RecordPermissions).
+ */
+export default function PermissionsStep({ value, onChange, stepNumber = 5, stepCount = 6, saved = null, disabled = false }) {
+  const [loaded, setPage] = useState(null);
+  const page = saved || loaded;
   const [failed, setFailed] = useState("");
   const [attempt, setAttempt] = useState(0);
 
+  const onRecord = Boolean(saved);
   useEffect(() => {
+    if (onRecord) return undefined;
     let live = true;
     permissionsApi.catalog().then(
       (data) => live && setPage(data),
@@ -142,7 +177,7 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, onRecord]);
 
   const draft = { ...emptyPermissionsDraft, ...(value || {}) };
   const templates = page?.templates || [];
@@ -171,7 +206,7 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
     row.modules.filter((module) => (actionsOf[module] || []).includes(action)).map((module) => module + "." + action);
 
   const matters = draft.scope === "own" ? "assigned" : "all";
-  const reach = draft.reach || (draft.scope === "department" ? draft.departments[0] : EVERYWHERE) || EVERYWHERE;
+  const reach = draft.reach || (draft.scope === "department" ? draft.departments.join(SEVERAL) : EVERYWHERE) || EVERYWHERE;
 
   const choose = (template) =>
     onChange({ ...draft, template: template.value, custom: false, grants: template.grants, ...scopeOf(template.scope === "own" ? "assigned" : "all", reach) });
@@ -197,6 +232,7 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
     if (!any) return "No access";
     if (draft.scope === "own") return "Assigned " + row.noun;
     if (draft.scope === "department") {
+      if (draft.departments.length > 1) return `${draft.departments.join(", ")} ${row.noun}`;
       const where = draft.departments[0] || "";
       return (page?.branchOptions || []).includes(where) ? `${where} branch ${row.noun}` : `${where} ${row.noun}`;
     }
@@ -227,10 +263,11 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
                 note={profile.note}
                 on={!draft.custom && draft.template === profile.key}
                 onClick={() => template && choose(template)}
+                disabled={disabled}
               />
             );
           })}
-          <ProfileCard title="Custom" note="Set access one module at a time" on={Boolean(draft.custom)} onClick={custom} />
+          <ProfileCard title="Custom" note="Set access one module at a time" on={Boolean(draft.custom)} onClick={custom} disabled={disabled} />
         </div>
       </section>
 
@@ -244,7 +281,7 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
         </div>
         <div className="space-y-2">
           <Label htmlFor="perm-matters">Matter access</Label>
-          <Select value={matters} onValueChange={(next) => next && setScope(next, reach)}>
+          <Select value={matters} disabled={disabled} onValueChange={(next) => next && setScope(next, reach)}>
             <SelectTrigger id="perm-matters">
               <SelectValue />
             </SelectTrigger>
@@ -256,12 +293,13 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
         </div>
         <div className="space-y-2">
           <Label htmlFor="perm-reach">Department / Branch</Label>
-          <Select value={reach} onValueChange={(next) => next && setScope(matters, next)}>
+          <Select value={reach} disabled={disabled} onValueChange={(next) => next && setScope(matters, next)}>
             <SelectTrigger id="perm-reach">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={EVERYWHERE}>All departments and branches</SelectItem>
+              {reach.includes(SEVERAL) && <SelectItem value={reach}>{reach.split(SEVERAL).join(", ")}</SelectItem>}
               {(page?.departmentOptions || []).map((department) => (
                 <SelectItem key={department} value={department}>
                   {department}
@@ -316,7 +354,7 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
                           aria-label={row.label + ": " + action}
                           // Blue when ticked, as the client's sheet draws it.
                           className="border-slate-300 data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"
-                          disabled={!keys.length}
+                          disabled={disabled || !keys.length}
                           checked={keys.some((key) => grants.includes(key))}
                           onCheckedChange={() => toggle(row, action)}
                         />
@@ -341,9 +379,11 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
         </span>
       </p>
 
-      <p className="border-t border-container-border pt-4 text-xs text-muted-foreground">
-        Permissions can be reviewed and updated after the employee profile is created.
-      </p>
+      {!onRecord && (
+        <p className="border-t border-container-border pt-4 text-xs text-muted-foreground">
+          Permissions can be reviewed and updated after the employee profile is created.
+        </p>
+      )}
     </div>
   );
 }

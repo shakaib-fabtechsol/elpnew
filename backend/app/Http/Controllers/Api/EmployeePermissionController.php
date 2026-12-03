@@ -326,6 +326,7 @@ class EmployeePermissionController extends Controller
             'templates' => array_map(fn ($key, $label) => ['value' => $key, 'label' => $label, ...PermissionCatalog::template($key)], array_keys(PermissionCatalog::TEMPLATES), PermissionCatalog::TEMPLATES),
             'scopes' => array_map(fn ($key, $label) => ['value' => $key, 'label' => $label], array_keys(PermissionCatalog::SCOPES), PermissionCatalog::SCOPES),
             'departmentOptions' => PermissionCatalog::departments(),
+            'branchOptions' => PermissionCatalog::BRANCHES,
             'settings' => $settings,
             // A management account holds everything, whatever is ticked here.
             'fullAccess' => $employee->user?->role === Role::Admin,

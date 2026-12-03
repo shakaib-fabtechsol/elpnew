@@ -180,6 +180,7 @@ import {
 } from "./sections/AddEmployeeChrome";
 import { CvField, EDUCATION_LEVELS, LanguagesField } from "./sections/PersonalExtras";
 import PermissionsStep, { savePermissionsDraft } from "./sections/PermissionsStep";
+import RecordPermissions from "./sections/RecordPermissions";
 import AssignedAssets, { fileDraftAssets } from "./sections/AssignedAssets";
 import { useDocumentIntake } from "./useDocumentIntake";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
@@ -4310,7 +4311,11 @@ export default function EmployeeForm({ self }) {
                 )}
 
                 {/* Who may see and do what, decided while the person is added. */}
-                {shows("permissions") && isProfile && <SystemPermissionsSection key={record.id} employee={record} />}
+                {shows("permissions") && isProfile && (
+                  <SectionCard title="System Permissions" icon={Settings}>
+                    <RecordPermissions key={record.id} employee={record} />
+                  </SectionCard>
+                )}
                 {shows("permissions") && isAdding && (
                   <SectionCard title="System Permissions" icon={Settings} footer={actionsAfter("permissions")}>
                     <PermissionsStep
