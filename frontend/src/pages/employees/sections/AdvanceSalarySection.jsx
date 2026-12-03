@@ -6,7 +6,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -527,11 +526,6 @@ export function AdvanceSalaryForm({
             </>
           )}
         </div>
-        {/* The window's own close, at the size the design draws it. */}
-        <DialogClose className="absolute end-5 top-5 rounded-md p-1 text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <X className="size-7" aria-hidden="true" />
-          <span className="sr-only">Close</span>
-        </DialogClose>
       </div>
 
       {/* Once paid, the whole transaction on one page, shown where the form

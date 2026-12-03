@@ -264,6 +264,13 @@ export default function LeavesSection({ employee, canReview = true, focusId }) {
 
   const columns = [
     {
+      key: "requestedOn",
+      header: "Request Date",
+      width: "11%",
+      sort: "date",
+      render: (value) => <span className="whitespace-nowrap">{value ? formatDate(value) : "—"}</span>,
+    },
+    {
       // The number opens the request at the stage it is waiting at,
       // for whoever has to decide it.
       key: "leaveNo",
@@ -423,7 +430,7 @@ export default function LeavesSection({ employee, canReview = true, focusId }) {
 
       {/* Opened over the page, so the list it is filed into stays behind it. */}
       <Dialog open={adding || Boolean(open)} onOpenChange={(o) => !o && close()}>
-        <DialogContent hideClose className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
           <LeaveForm
             onHistory={() => setShowHistory(true)}
             employee={employee}

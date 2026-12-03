@@ -31,7 +31,7 @@ export const navSections = [
     icon: ListTree,
     items: [
       {
-        name: "Employees",
+        name: "Human Resources",
         path: "/employees",
         key: "employees",
         icon: Users,

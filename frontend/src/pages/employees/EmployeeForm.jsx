@@ -53,6 +53,7 @@ import {
   UserPlus,
   ArrowRight,
   UserCog,
+  LayoutDashboard,
   LayoutGrid,
   Pencil,
   ChartNoAxesColumnIncreasing,
@@ -156,6 +157,7 @@ import LeavesSection from "./sections/LeavesSection";
 import SmartRequest from "./sections/SmartRequest";
 import MyRequests from "./sections/MyRequests";
 import { can } from "@/lib/access";
+import PaperDownload from "@/components/shared/PaperDownload";
 import SystemPermissionsSection from "./sections/SystemPermissionsSection";
 import { createdRequest } from "@/lib/api/modules/unified";
 import GeneralRequestSection from "./sections/GeneralRequestSection";
@@ -245,7 +247,7 @@ const SECTIONS = [
     // with a box each.
     key: "information",
     label: "Employee Data",
-    title: "Employee",
+    title: "Employee Profile",
     icon: User,
     note: "Employee profile, job description and contact details",
   },
@@ -306,8 +308,8 @@ const SECTIONS = [
     // is judged, and what was done wrong - gathered under one heading, as
     // Requests gathers what the employee asks.
     key: "management",
-    label: "Employee Management",
-    icon: Users,
+    label: "Dashboard",
+    icon: LayoutDashboard,
     noSave: true,
     recordOnly: true,
   },
@@ -428,42 +430,12 @@ function OwnProfileHeader({ photo, name, empNo, status, jobTitle, department }) 
 }
 
 /**
- * How the sides of one employee's file are grouped in the sidebar.
- *
- * Standard 07 names two: the dossier - who the person is and the papers that
- * prove it - and the money the firm owes them. Everything else is gathered
- * below until the standard says where it belongs.
+ * The sides of one employee's file, as the sidebar lists them: the Dashboard
+ * first, then the record, what they ask for, the circulars and their access.
+ * Their papers are Employee Information's first tab, every request is under
+ * Requests, and End of Service is asked for in Smart Request.
  */
-const SECTION_GROUPS = [
-  // Sections of their own at the top of the rail, above the groups. Every
-  // group below stays as it was until its own redesign arrives.
-  { key: "profile", link: true },
-  { key: "requests", link: true },
-  { key: "circulars", link: true },
-  { key: "management", link: true },
-  { key: "permissions", link: true },
-  { key: "offboarding", link: true },
-  {
-    key: "dossier",
-    label: "Employee Dossier",
-    icon: User,
-    items: ["information", "documents"],
-  },
-  {
-    key: "financial",
-    label: "Financial Requests",
-    icon: Wallet,
-    items: ["benefits", "entitlements"],
-  },
-  {
-    key: "other",
-    label: "Other sections",
-    icon: ListTree,
-    // Daily activities, performance and violations open from Employee
-    // Management where a record has it; My Profile keeps them here.
-    items: ["generalRequest", "leaves", "daily", "performance", "violations"],
-  },
-];
+const SIDEBAR = ["management", "profile", "requests", "circulars", "permissions"];
 
 /** What Employee Management opens, each its mark, its name and what it holds. */
 const MANAGEMENT_ITEMS = [
@@ -664,7 +636,7 @@ const BACK_LABELS = {
   payroll: "Back",
 };
 
-/** Parts of a step the Add Employee sheets do not draw; a saved record's tabs still do. */
+/** Parts of a step the Add Employee sheets do not draw, nor a saved record's tabs. */
 const ADD_ONLY_SKIPS = ["identity", "socialProtection"];
 
 /** The step a part of the file is filled in on. */
@@ -682,13 +654,10 @@ const partApplies = (part, values) =>
 /**
  * Employee Information's tabs on a record: the same steps, under the same
  * names, that Add Employee walks through, so a record reads back in the order
- * it was built. Where adding opens on the papers, the record's papers are its
- * first tab.
+ * it was built: the setup answers and the papers first.
  */
-const PROFILE_TABS = ADD_STEPS.filter((one) => one.key !== "permissions").map((one) =>
-  one.key === "setup"
-    ? { ...one, key: "documents", label: "Documents", note: "Papers on file", parts: ["documents"] }
-    : one
+const PROFILE_TABS = ADD_STEPS.map((one) =>
+  one.key === "setup" ? { ...one, key: "documents", parts: ["documents"] } : one
 );
 
 /**
@@ -700,17 +669,6 @@ const flowFor = (values) => ADD_STEPS.filter((one) => !one.applies || one.applie
 
 /** Said under the tabs while the draft is being built, where no step says more. */
 const DRAFT_NOTE = "Draft employee · sections are saved one at a time";
-
-/**
- * Social Protection Fund contributions, as a share of basic pay.
- *
- * The employee's 7% is what payroll already holds back as the social
- * insurance contribution on every record; the employer's share is the Fund's
- * published rate. Both are the firm's to confirm - they are here, once, so
- * changing a rate changes it everywhere it is worked out.
- */
-const SPF_EMPLOYEE_RATE = 0.07;
-const SPF_EMPLOYER_RATE = 0.115;
 
 /**
  * The allowances on top of basic pay, as the API keeps them. Compensation
@@ -1125,7 +1083,7 @@ function ChoiceField({
  * thousandth and "19" and "19.000" should not both be on one payslip.
  * `locked` shows a figure the page works out rather than asks for.
  */
-function MoneyField({ id, label, value, onChange, required, locked, note }) {
+function MoneyField({ id, label, value, onChange, required, locked, note, total = false }) {
   return (
     <div className="form-field space-y-2">
       <Label htmlFor={id}>
@@ -1139,7 +1097,8 @@ function MoneyField({ id, label, value, onChange, required, locked, note }) {
             value={amountValue(value)}
             readOnly
             tabIndex={-1}
-            className="bg-locked pe-14"
+            // A total reads before the figures it adds up: larger, bold, green.
+            className={cn("bg-locked pe-14", total && "text-xl font-bold text-green-800 md:text-xl")}
           />
         ) : (
           <Input
@@ -1204,69 +1163,6 @@ function AccessNotice({ hold, graceDays }) {
     </div>
   );
 }
-
-/** A paper's number and the day it runs out, side by side on the grid. */
-function PaperFields({ label, numberName, expiryName, values, onChange, required = true, tag }) {
-  // Who the paper is asked of, said beside its name ("For Lawyers Only").
-  const tagMark = tag ? (
-    <span className="ms-2 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{tag}</span>
-  ) : null;
-  // A paper that must be on the record is marked so; one that may be left out
-  // - a passport, a visa, a work permit - carries no mark and is not demanded.
-  return (
-    <>
-      <div className="form-field space-y-2">
-        <Label htmlFor={numberName}>
-          {label} No.
-          <Required show={required} />
-          {tagMark}
-        </Label>
-        <Input
-          id={numberName}
-          name={numberName}
-          value={values[numberName]}
-          onChange={onChange}
-          placeholder="Enter number"
-          aria-invalid={ruleBroken(numberName, values[numberName]) || undefined}
-          required={required}
-        />
-        <RuleNote name={numberName} value={values[numberName]} />
-      </div>
-      <div className="form-field space-y-2">
-        <Label htmlFor={expiryName}>
-          {label} Expiry Date
-          <Required show={required} />
-          {tagMark}
-        </Label>
-        <DateField
-          id={expiryName}
-          name={expiryName}
-          value={values[expiryName]}
-          onChange={onChange}
-          required={required}
-        />
-      </div>
-    </>
-  );
-}
-
-/** A labelled field with its own icon sitting inside the box. */
-function IconField({ icon, id, label, ...props }) {
-  const Icon = icon;
-  return (
-    <div className="form-field space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="relative">
-        <Icon
-          aria-hidden="true"
-          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input id={id} className="ps-9" {...props} />
-      </div>
-    </div>
-  );
-}
-
 
 /** How much of a note the field will take, shown as a count while typing. */
 const NOTES_LIMIT = 500;
@@ -1518,9 +1414,6 @@ export default function EmployeeForm({ self }) {
   // there is no record yet for those pages to belong to.
   const isAdding = !isEditMode && !self;
   const [step, setStep] = useState(ADD_STEPS[0].key);
-  // Compensation's allowance breakdown: open or shut by hand, otherwise open
-  // only where an allowance has been filled in.
-  const [allowancesOpen, setAllowancesOpen] = useState(null);
   // Deductions ticked on or off by hand; otherwise ticked where there is one.
   const [deductionPicks, setDeductionPicks] = useState({});
   const [savedSteps, setSavedSteps] = useState([]);
@@ -1749,14 +1642,25 @@ export default function EmployeeForm({ self }) {
   // A required paper is in once it is uploaded here or - on a saved record -
   // already filed. The Civil ID is filed as a National ID or a Residence
   // Card; papers the API files as "Other" carry their kind in the notes.
-  const filedAs = (key) => {
+  const isPaperOf = (paper, key) => {
     const kind = intakeType(key);
     if (!kind) return false;
-    return documents.some((paper) =>
-      key === "civilId"
-        ? ["National ID", "Residence Card"].includes(paper.type)
-        : paper.type === kind.fileAs ||
-          (paper.type === "Other" && String(paper.notes || "").startsWith(kind.fileAs))
+    return key === "civilId"
+      ? ["National ID", "Residence Card"].includes(paper.type)
+      : paper.type === kind.fileAs ||
+          (paper.type === "Other" && String(paper.notes || "").startsWith(kind.fileAs));
+  };
+  const filedAs = (key) => documents.some((paper) => isPaperOf(paper, key));
+  // The copy already uploaded of a paper, for the download beside its number:
+  // the one just chosen here, else the latest on file.
+  const copyOf = (key) => {
+    const chosen = intake.docs.findLast((doc) => doc.typeKey === key && doc.fileUrl && !doc.filedId);
+    return (
+      chosen ||
+      [...documents]
+        .sort((a, b) => b.id - a.id)
+        .find((paper) => paper.downloadPath && isPaperOf(paper, key)) ||
+      null
     );
   };
   const cardsIn = requiredCards.filter(
@@ -2017,14 +1921,6 @@ export default function EmployeeForm({ self }) {
 
   const set = (name, value) => setFormData((prev) => ({ ...prev, [name]: value }));
   const onChange = (e) => set(e.target.name, e.target.value);
-  /** Add Employee's one Total Allowances figure, kept in `special` alone (see the field). */
-  const setTotalAllowances = (value) =>
-    setFormData((prev) => ({
-      ...prev,
-      ...Object.fromEntries(ALLOWANCE_FIELDS.map((field) => [field.key, ""])),
-      special: value,
-    }));
-
   /*
    * The short name: first and family name, worked out from the full name as
    * it is typed and shown in the field after it.
@@ -2106,6 +2002,18 @@ export default function EmployeeForm({ self }) {
     : { key: "profile", label: "Back to Employee Information" };
   // Adding and reading the record both go tab by tab; `tab` is the one open.
   const isTabbed = isAdding || isProfile;
+  // A record's tabs draw the fields registration does, under the same names
+  // and in the same order.
+  const asAdded = isTabbed;
+  // The account is in the employee's own name until somebody writes another:
+  // it follows the full English name as it is typed or read off a paper.
+  const [heldName, setHeldName] = useState("");
+  if (isTabbed && formData.employeeName !== heldName) {
+    setHeldName(formData.employeeName);
+    if (!formData.accountHolder || formData.accountHolder === heldName) {
+      set("accountHolder", formData.employeeName || "");
+    }
+  }
   const tab = isAdding ? step : profileTab;
   // While tabbed, the tab decides what is on screen rather than the sidebar.
   const isInfo = isTabbed ? tab !== "documents" : activeSection === "information";
@@ -2120,8 +2028,8 @@ export default function EmployeeForm({ self }) {
   // Adding asks exactly what the client's sheets show: the ID card, passport
   // and lawyer card sit in Personal Information's one box rather than an
   // Identity & Immigration box of their own, and Payroll & Banking has no
-  // Social Protection box. A saved record keeps both on its tabs.
-  const inThisFlow = (part) => !(isAdding && ADD_ONLY_SKIPS.includes(part));
+  // Social Protection box. A saved record's tabs ask for the same.
+  const inThisFlow = (part) => !(isTabbed && ADD_ONLY_SKIPS.includes(part));
   const shows = (part) =>
     (isAdding ? stepParts.includes(part) : isProfile ? profileParts.includes(part) : false) &&
     partApplies(part, formData) &&
@@ -2155,21 +2063,6 @@ export default function EmployeeForm({ self }) {
   // Employee Management, the one opened there.
   // What Employee Management opens keeps its own records: nothing to save here.
   const savesFor = SECTIONS.find((s) => s.key === shownSection) || (isManagement ? { noSave: true } : current);
-  // Where a record has Employee Management, what it opens is left out of
-  // the sidebar's other sections.
-  const hasManagement = sections.some((s) => s.key === "management");
-  // Which papers apply: while adding, from what was saved on the steps before;
-  // on a record, from the record. Older records say a lawyer by role.
-  const paperFacts = isProfile ? formData : saved;
-  // The setup answers decide first; the saved nationality and occupation
-  // where those were not given.
-  const paperOmani = paperFacts.nationality
-    ? String(paperFacts.nationality).trim().toLowerCase() === "omani"
-    : formData.nonOmani === "No";
-  const paperLawyer = formData.professionalClassification
-    ? formData.professionalClassification === "Lawyer"
-    : paperFacts.occupation === "Lawyer" || paperFacts.role === "Lawyer";
-
   /**
    * Whether the record can be changed on this page.
    *
@@ -2473,14 +2366,6 @@ export default function EmployeeForm({ self }) {
   // The month's pay, worked out from its parts rather than typed, so the
   // totals can never disagree with the lines they add up.
   const gross = sumOf(PAY_FIELDS, formData);
-  const allowances = sumOf(ALLOWANCE_FIELDS, formData);
-  // The breakdown opens by itself where an allowance is filled in - or is
-  // marked for review - unless somebody has opened or shut it by hand.
-  const breakdownOpen =
-    allowancesOpen ??
-    ALLOWANCE_FIELDS.some(
-      (field) => Number(formData[field.key]) > 0 || missingMarks.includes(field.key) || reviewMarks.includes(field.key)
-    );
   /** Whether a deduction is ticked: by hand, else where there is one. */
   const deductionOn = (key) => deductionPicks[key] ?? Number(formData[key]) > 0;
   // The four deductions as boxes to tick - three worked out from the
@@ -2489,7 +2374,7 @@ export default function EmployeeForm({ self }) {
     <div
       role="group"
       aria-label="Deductions"
-      className={cn("flex flex-wrap gap-x-10 gap-y-4", isAdding && "justify-around")}
+      className="flex flex-wrap gap-x-10 gap-y-4"
     >
       {DEDUCTION_FIELDS.map((field) => {
         const running = Boolean(field.note) && Number(formData[field.key]) > 0;
@@ -2516,24 +2401,7 @@ export default function EmployeeForm({ self }) {
       })}
     </div>
   );
-  const held = sumOf(DEDUCTION_FIELDS, formData);
-  const net = gross - held;
-  // What can actually be sent to the bank: nothing, if deductions outrun pay.
-  const payable = Math.max(net, 0);
-  const today = todayIso();
-  const effective = formData.salaryEffectiveDate;
-  // A salary starting later is scheduled; it is paid from the first payroll
-  // on or after the day it starts.
-  const scheduled = Boolean(effective) && effective > today;
-  const payrollMonth = new Date((scheduled ? effective : today) + "T00:00").toLocaleDateString(
-    "en-GB",
-    { month: "long", year: "numeric" }
-  );
   const currentStep = ADD_STEPS.find((s) => s.key === step) || ADD_STEPS[0];
-  // What goes to the Social Protection Fund each month, on the basic pay.
-  const spEmployee = Number(formData.salary || 0) * SPF_EMPLOYEE_RATE;
-  const spEmployer = Number(formData.salary || 0) * SPF_EMPLOYER_RATE;
-
   /* ------------------------------------------- editing Employee Information */
 
   /**
@@ -2797,26 +2665,13 @@ export default function EmployeeForm({ self }) {
           }
           active={activeSection}
           onSelect={(key) => (key === "dashboard" ? navigate("/dashboard") : selectSection(key))}
-          groups={self ? OWN_MENU : SECTION_GROUPS.map((group) => {
-            // A section of its own, shown only where the record has it.
-            if (group.link) {
-              const section = sections.find((s) => s.key === group.key);
-              return section && { key: section.key, link: true, label: section.label, icon: section.icon };
-            }
-            return {
-              key: group.key,
-              label: group.label,
-              icon: group.icon,
-              items: group.items
-                .map((key) => sections.find((section) => section.key === key))
-                .filter(Boolean)
-                .filter(
-                  (section) =>
-                    !(hasManagement && MANAGEMENT_ITEMS.some((item) => item.key === section.key))
-                )
-                .map((section) => ({ key: section.key, label: section.label })),
-            };
-          }).filter((group) => group && (group.link || group.items.length > 0))}
+          groups={
+            self
+              ? OWN_MENU
+              : SIDEBAR.map((key) => sections.find((section) => section.key === key))
+                  .filter(Boolean)
+                  .map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))
+          }
         />
         )}
 
@@ -2831,7 +2686,7 @@ export default function EmployeeForm({ self }) {
           {isProfile && (
             <div className="space-y-3">
               <nav aria-label="Breadcrumb" className="text-sm">
-                <span className="text-primary/60">Administration</span>
+                <span className="text-primary/60">Human Resources</span>
                 <span aria-hidden="true" className="px-2 text-primary/40">/</span>
                 <span className="text-primary/60">Employees</span>
                 <span aria-hidden="true" className="px-2 text-primary/40">/</span>
@@ -2908,7 +2763,7 @@ export default function EmployeeForm({ self }) {
                   <span className="text-primary/60">Employee</span>
                   <span aria-hidden="true" className="px-2 text-primary/40">/</span>
                   <span className="font-semibold text-primary" aria-current="page">
-                    Employee Management
+                    Dashboard
                   </span>
                 </nav>
                 <div className="flex items-center gap-4">
@@ -2923,11 +2778,11 @@ export default function EmployeeForm({ self }) {
                   </button>
                   <span aria-hidden="true" className="h-9 w-px bg-container-border" />
                   <LayoutGrid strokeWidth={1.5} aria-hidden="true" className="size-8 shrink-0 text-primary" />
-                  <h1 className="text-2xl font-bold text-primary">Employee Management</h1>
+                  <h1 className="text-2xl font-bold text-primary">Dashboard</h1>
                 </div>
               </div>
               <nav
-                aria-label="Employee management"
+                aria-label="Dashboard"
                 className="grid gap-4 border-b border-container-border pb-6 md:grid-cols-3 md:gap-0"
               >
                 {MANAGEMENT_ITEMS.map((item, index) => {
@@ -3072,17 +2927,13 @@ export default function EmployeeForm({ self }) {
 
                 {onStep("personal") && (
                 <SectionCard
-                  title={isAdding ? "Personal Information" : "Personal Details"}
-                  icon={isAdding ? User : isProfile ? UserCog : undefined}
+                  title={asAdded ? "Personal Information" : "Personal Details"}
+                  icon={asAdded ? User : undefined}
                   note={
-                    isAdding
-                      ? "Enter the employee's identity, contact, and academic details."
-                      : isProfile
-                        ? "View the employee's personal information."
-                        : undefined
+                    asAdded ? "Enter the employee's identity, contact, and academic details." : undefined
                   }
                   aside={
-                    isAdding ? (
+                    asAdded ? (
                       <p className="text-sm text-primary/75">
                         Fields marked with <span className="text-red-600">*</span> are required.
                       </p>
@@ -3098,7 +2949,7 @@ export default function EmployeeForm({ self }) {
                       its order - four to a row, one box, the ID card,
                       passport (non-Omani only) and lawyer card (lawyers only)
                       among them. Nothing the sheet does not show. */}
-                  {isAdding && (
+                  {asAdded && (
                     <div className="form-grid gap-y-6">
                       <div className="form-field space-y-2">
                         <Label htmlFor="arabicName">
@@ -3178,6 +3029,7 @@ export default function EmployeeForm({ self }) {
                         <Label htmlFor="civilId">
                           Civil ID Number
                           <Required show={asksFor} />
+                            <PaperDownload paper={copyOf("civilId")} label="Civil ID" />
                         </Label>
                         <Input
                           id="civilId"
@@ -3211,6 +3063,7 @@ export default function EmployeeForm({ self }) {
                             <Label htmlFor="passportNumber">
                               Passport Number
                               <OnlyTag>For Non-Omani Only</OnlyTag>
+                            <PaperDownload paper={copyOf("passport")} label="Passport" />
                             </Label>
                             <Input
                               id="passportNumber"
@@ -3248,6 +3101,7 @@ export default function EmployeeForm({ self }) {
                             <Label htmlFor="lawyerCardNo">
                               Lawyer Card Number
                               <OnlyTag>For Lawyers Only</OnlyTag>
+                            <PaperDownload paper={copyOf("lawyerCard")} label="Lawyer Card" />
                             </Label>
                             <Input
                               id="lawyerCardNo"
@@ -3343,8 +3197,8 @@ export default function EmployeeForm({ self }) {
                     </div>
                   )}
 
-                  {!isAdding && (
-                  <div className={cn("form-grid", isTabbed && "gap-y-6")}>
+                  {!asAdded && (
+                  <div className="form-grid">
                     <div className="form-field space-y-2">
                       <Label htmlFor="arabicName">
                         Full Name (Arabic)
@@ -3468,6 +3322,7 @@ export default function EmployeeForm({ self }) {
                       <Label htmlFor="civilId">
                         ID Number
                         <Required show={asksFor} />
+                            <PaperDownload paper={copyOf("civilId")} label="Civil ID" />
                       </Label>
                       <Input
                         id="civilId"
@@ -3979,27 +3834,14 @@ export default function EmployeeForm({ self }) {
                   <SectionCard
                     // The job and the contract are a step each, on a record
                     // as when it is added.
-                    title={
-                      isAdding
-                        ? "Employment & Contract Information"
-                        : tab === "contract"
-                          ? "Contract Details"
-                          : ADD_STEPS.find((s) => s.key === tab)?.label
-                    }
-                    icon={isAdding ? Briefcase : undefined}
-                    note={isAdding ? "Set the organizational assignment and contract-related details." : undefined}
+                    title="Employment & Contract Information"
+                    icon={Briefcase}
+                    note="Set the organizational assignment and contract-related details."
                     footer={isAdding ? stepActions : profileActions}
                   >
                     <div className="space-y-6">
                       {shows("employment") && (
                       <section>
-                        {/* Named only where it shares the box with the contract
-                            - on a record; the Add Employee sheet names neither. */}
-                        {shows("contract") && !isAdding && (
-                          <h3 className="mb-4 text-base font-bold text-primary">
-                            Organizational Information
-                          </h3>
-                        )}
                         {/* Where they work, the circle the job sits in and the
                             title held there - the order the work is decided
                             in. Left out once somebody has left: an inactive
@@ -4008,9 +3850,8 @@ export default function EmployeeForm({ self }) {
                           <div
                             className={cn(
                               "form-grid form-grid-3 gap-y-6 border-b pb-6",
-                              !isAdding && "mb-6",
                               // A thin rule between the three, as the sheet draws them.
-                              isAdding && "lg:[&>*:not(:last-child)]:border-e lg:[&>*:not(:last-child)]:border-container-border lg:[&>*:not(:last-child)]:pe-6"
+                              "lg:[&>*:not(:last-child)]:border-e lg:[&>*:not(:last-child)]:border-container-border lg:[&>*:not(:last-child)]:pe-6"
                             )}
                           >
                             <ChoiceField
@@ -4088,19 +3929,16 @@ export default function EmployeeForm({ self }) {
                             />
                           </div>
                         )}
-                        {/* Not on Add Employee: its sheet asks only for the
-                            branch, circle and title above. */}
-                        {!isAdding && (
-                        <div className="form-grid gap-y-6">
+                        {/* Whether they are still with the firm: asked of a
+                            record only - a new employee is Active. */}
+                        {isProfile && (
+                        <div className="form-grid mt-6 gap-y-6">
                           {/* Inactive asks for the last day, who decided it,
                               and - unless it was the employee's own decision -
                               the firm's decision, beside it. Each answer is
                               dropped when the one above it changes, so a
                               record cannot keep a reason for an ending that is
                               no longer there. */}
-                          {/* Not asked while adding: the client's sheet has no
-                              status - a new employee is Active. */}
-                          {!isAdding && (
                           <ChoiceField
                             id="status"
                             label="Employee Status"
@@ -4121,8 +3959,7 @@ export default function EmployeeForm({ self }) {
                             options={["Active", "Inactive"]}
                             required
                           />
-                          )}
-                          {formData.status === "Inactive" ? (
+                          {formData.status === "Inactive" && (
                             <>
                             <div className="form-field space-y-2">
                               <Label htmlFor="lastWorkingDate">
@@ -4167,71 +4004,6 @@ export default function EmployeeForm({ self }) {
                               />
                             )}
                             </>
-                          ) : (
-                            <>
-                              <ChoiceField
-                                id="position"
-                                label={<>Position<Required show={asksFor} /></>}
-                                icon={Briefcase}
-                                placeholder="Select position"
-                                value={formData.position}
-                                onChange={(value) => set("position", value)}
-                                options={EMPLOYEE_POSITIONS}
-                                required
-                              />
-                              {/* The grade: a consultant's seniority, or a
-                                  lawyer's practice level - so only the
-                                  Judicial circle has one. A lawyer's grade is
-                                  asked once: choosing one sets the practice
-                                  level, which is what makes the employee a
-                                  lawyer for everything that follows (the
-                                  lawyer's card among their papers, the level
-                                  on the employees list). The title is the Job
-                                  Title's to set, and is filled in only where
-                                  none was chosen. */}
-                              {(formData.department === JUDICIAL || formData.grade) && (
-                                <ChoiceField
-                                  id="grade"
-                                  label={<>Select Grade<Required show={asksFor && formData.department === JUDICIAL} /></>}
-                                  icon={Scale}
-                                  info="A consultant's grade, or a lawyer's practice level."
-                                  placeholder="Select grade"
-                                  value={formData.grade}
-                                  onChange={(value) => {
-                                    const lawyer = LAWYER_GRADES.includes(value);
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      grade: value,
-                                      practiceLevel: lawyer ? value : "",
-                                      occupation: prev.occupation || (lawyer ? "Lawyer" : ""),
-                                    }));
-                                  }}
-                                  options={GRADE_GROUPS}
-                                  required={formData.department === JUDICIAL}
-                                />
-                              )}
-                              {/* How the firm reaches them at work. */}
-                              <PhoneField
-                                id="workPhone"
-                                label="Work Phone Number"
-                                placeholder="Enter work phone number"
-                                dialCode={formData.workDialCode}
-                                onDialCode={(value) => set("workDialCode", value)}
-                                value={formData.workPhone}
-                                onChange={(e) => set("workPhone", e.target.value)}
-                              />
-                              <IconField
-                                icon={Mail}
-                                id="workEmail"
-                                name="workEmail"
-                                type="email"
-                                label={<>Work Email<Required show={asksFor} /></>}
-                                placeholder="name@firm.com"
-                                value={formData.workEmail}
-                                onChange={onChange}
-                                required={isAdding}
-                              />
-                            </>
                           )}
                         </div>
                         )}
@@ -4239,22 +4011,15 @@ export default function EmployeeForm({ self }) {
                       )}
 
                       {shows("contract") && (
-                      <section className={cn(shows("employment") && !isAdding && "border-t pt-6")}>
-                        {/* Named only where it shares the box with the job. */}
-                        {shows("employment") && !isAdding && (
-                          <h3 className="mb-4 text-base font-bold text-primary">
-                            Contract &amp; Timeline
-                          </h3>
-                        )}
+                      <section>
                         {/* The contract's kind, then - beside it - the periods
                             that apply: a temporary contract's term, and a
                             trainee's training. Each appears only for whom it
                             is for, and is then asked for. */}
                         <div
                           className={cn(
-                            "flex flex-wrap gap-4",
                             // One outlined box around the contract and its periods, as on the sheet.
-                            isAdding && "mt-6 rounded-xl border border-container-border p-3"
+                            "flex flex-wrap gap-4 mt-6 rounded-xl border border-container-border p-3"
                           )}
                         >
                           <div className="form-field flex min-w-60 items-start gap-4 rounded-lg bg-blue-50/60 p-4">
@@ -4331,56 +4096,6 @@ export default function EmployeeForm({ self }) {
                           )}
                         </div>
 
-                        {/* When they start and how they are engaged. Not on
-                            Add Employee: its sheet has none of these. The Date
-                            of Joining it still needs is set when the record is
-                            created (EmployeeRequest): the training start for a
-                            trainee, the contract start for a temporary
-                            contract, otherwise that day. */}
-                        {!isAdding && (
-                        <div className="form-grid mt-6 gap-y-6">
-                          <div className="form-field space-y-2">
-                            <Label htmlFor="dateOfJoining">Date of Joining<Required show={asksFor} /></Label>
-                            <DateField
-                              id="dateOfJoining"
-                              name="dateOfJoining"
-                              value={formData.dateOfJoining}
-                              onChange={onChange}
-                              required
-                            />
-                          </div>
-                          <ChoiceField
-                            id="employmentType"
-                            label="Employment Type"
-                            placeholder="Select"
-                            value={formData.employmentType}
-                            onChange={(value) => set("employmentType", value)}
-                            options={EMPLOYMENT_TYPES}
-                          />
-                          <ChoiceField
-                            id="probationPeriod"
-                            label={<>Probation Period<Required show={asksFor} /></>}
-                            placeholder="Select"
-                            value={formData.probationPeriod}
-                            onChange={(value) => set("probationPeriod", value)}
-                            options={PROBATION_PERIODS}
-                            optionLabel={(option) =>
-                              option === DEFAULT_PROBATION ? option + " (Default)" : option
-                            }
-                            required
-                          />
-                          <ChoiceField
-                            id="socialProtection"
-                            label={<>Registration in Social Protection<Required show={asksFor} /></>}
-                            placeholder="Select"
-                            value={formData.socialProtection}
-                            onChange={(value) => set("socialProtection", value)}
-                            options={["Yes", "No"]}
-                            required
-                          />
-                        </div>
-                        )}
-
                         {/* Leave and notice, side by side. Annual leave is
                             earned only past six months, so on a short
                             temporary contract or training period the field is
@@ -4388,9 +4103,8 @@ export default function EmployeeForm({ self }) {
                         <div
                           className={cn(
                             "form-grid form-grid-2 mt-6 gap-y-6",
-                            !isAdding && "border-t pt-6",
                             // Leave and notice in one outlined box, a rule between them, as on the sheet.
-                            isAdding && "rounded-xl border border-container-border p-4 lg:[&>*:first-child]:border-e lg:[&>*:first-child]:border-container-border lg:[&>*:first-child]:pe-6"
+                            "rounded-xl border border-container-border p-4 lg:[&>*:first-child]:border-e lg:[&>*:first-child]:border-container-border lg:[&>*:first-child]:pe-6"
                           )}
                         >
                           <div className="form-field space-y-2">
@@ -4417,12 +4131,10 @@ export default function EmployeeForm({ self }) {
                             )}
                             {/* Said where the field comes and goes, so its
                                 absence does not read as a fault. */}
-                            {(isAdding || isTrainee(formData) || formData.contractType === "Fixed-term") && (
-                              <p className="flex items-start gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs text-primary/80">
+                            <p className="flex items-start gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs text-primary/80">
                                 <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                                 {ANNUAL_LEAVE_NOTE}
                               </p>
-                            )}
                           </div>
                           <ChoiceField
                             id="noticePeriod"
@@ -4442,70 +4154,6 @@ export default function EmployeeForm({ self }) {
                   </>
                 )}
 
-                {/* The numbers and expiry dates of the papers that apply to
-                    this person, decided by what was saved on the steps before:
-                    the ID card for everybody, the lawyer's card for a lawyer,
-                    passport and visa for a foreigner. Numbers only - the
-                    papers themselves are filed on Documents. */}
-                {shows("identity") && (
-                  <SectionCard
-                    title="Identity & Immigration"
-                    footer={actionsAfter("identity")}
-                  >
-                    <div className="form-grid gap-y-6">
-                      <PaperFields
-                        label={paperOmani ? "Civil ID" : "Resident Card"}
-                        numberName="civilId"
-                        expiryName="idExpiry"
-                        values={formData}
-                        onChange={onChange}
-                      />
-                      {paperLawyer && (
-                        <PaperFields
-                          label="Lawyer Card"
-                          numberName="lawyerCardNo"
-                          expiryName="lawyerCardExpiry"
-                          values={formData}
-                          onChange={onChange}
-                          tag="For Lawyers Only"
-                        />
-                      )}
-                      {!paperOmani && (
-                        <>
-                          {/* Asked of a foreign employee but not demanded: the
-                              resident card above is what the record cannot be
-                              without. */}
-                          <PaperFields
-                            label="Passport"
-                            numberName="passportNumber"
-                            expiryName="passportExpiry"
-                            values={formData}
-                            onChange={onChange}
-                            required={false}
-                            tag="For Non-Omani Only"
-                          />
-                          <PaperFields
-                            label="Visa"
-                            numberName="visaNo"
-                            expiryName="visaExpiry"
-                            values={formData}
-                            onChange={onChange}
-                            required={false}
-                          />
-                          <PaperFields
-                            label="Work Permit"
-                            numberName="workPermitNo"
-                            expiryName="workPermitExpiry"
-                            values={formData}
-                            onChange={onChange}
-                            required={false}
-                          />
-                        </>
-                      )}
-                    </div>
-                  </SectionCard>
-                )}
-
                 {/* What the employee is paid, what comes off it, where it is
                     sent, and what the first payroll will come to. */}
                 {(shows("payroll") || shows("banking")) && (
@@ -4515,7 +4163,7 @@ export default function EmployeeForm({ self }) {
                     {/* Add Employee: the client's sheet - one grid of eight, in
                         its order: Effective Date, Basic Salary, the five
                         allowances, and Gross Salary worked out from them. */}
-                    {shows("payroll") && isAdding && (
+                    {shows("payroll") && (
                     <SectionCard title="Payroll Information" icon={Coins}>
                       <div className="form-grid gap-y-6">
                         <div className="form-field space-y-2">
@@ -4543,176 +4191,9 @@ export default function EmployeeForm({ self }) {
                           value={gross}
                           locked
                           note="Auto-calculated from salary components"
+                          total
                         />
                       </div>
-                    </SectionCard>
-                    )}
-
-                    {shows("payroll") && !isAdding && (
-                    <SectionCard
-                      title="Salary Information"
-                      icon={Coins}
-                    >
-                      <div className="grid gap-x-5 gap-y-6 md:grid-cols-3">
-                        <MoneyField
-                          id="salary"
-                          label="Basic Salary"
-                          value={formData.salary}
-                          onChange={onChange}
-                          required
-                        />
-                        {/* The total only: each allowance is typed under the
-                            breakdown, which opens on its own once one is
-                            filled in. */}
-                        {/* Add Employee asks for the allowances as one figure,
-                            as its sheet does. It is kept in ONE allowance
-                            field, `special`: the API has no "total allowances"
-                            column, and of the six it is the one not tied to a
-                            particular cost (housing, transport...), so a lump
-                            sum belongs there. Typing it replaces whatever the
-                            papers had split across the others, so the total
-                            is always exactly what was typed; until then the
-                            box shows what those add up to. */}
-                        {isAdding ? (
-                          <div className="form-field space-y-2">
-                            <Label htmlFor="totalAllowances">Total Allowances</Label>
-                            <div className="relative">
-                              <Input
-                                id="totalAllowances"
-                                type="number"
-                                inputMode="decimal"
-                                min="0"
-                                step="0.001"
-                                placeholder="0.000"
-                                value={
-                                  ALLOWANCE_FIELDS.some((field) => field.key !== "special" && Number(formData[field.key]) > 0)
-                                    ? amountValue(allowances)
-                                    : formData.special
-                                }
-                                onChange={(e) => setTotalAllowances(e.target.value)}
-                                onBlur={(e) =>
-                                  e.target.value !== "" && setTotalAllowances(Number(e.target.value).toFixed(3))
-                                }
-                                className="pe-14"
-                              />
-                              <Rial className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" />
-                            </div>
-                          </div>
-                        ) : (
-                        <div className="form-field space-y-2">
-                          <Label htmlFor="totalAllowances">Total Allowances</Label>
-                          <div className="relative">
-                            <Input
-                              id="totalAllowances"
-                              value={amountValue(allowances)}
-                              readOnly
-                              tabIndex={-1}
-                              className="bg-locked pe-14"
-                            />
-                            <Rial className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" />
-                          </div>
-                          <button
-                            type="button"
-                            aria-expanded={breakdownOpen}
-                            aria-controls="allowance-breakdown"
-                            onClick={() => setAllowancesOpen(!breakdownOpen)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
-                          >
-                            {breakdownOpen ? (
-                              <ChevronUp className="size-4" aria-hidden="true" />
-                            ) : (
-                              <ChevronDown className="size-4" aria-hidden="true" />
-                            )}
-                            Allowance breakdown
-                          </button>
-                        </div>
-                        )}
-                        {/* Worked out, never typed: basic salary plus every
-                            allowance. */}
-                        <div
-                          role="group"
-                          aria-labelledby="grossSalaryLabel"
-                          className="flex flex-col justify-center rounded-lg bg-blue-50 px-5 py-3"
-                        >
-                          <p id="grossSalaryLabel" className="flex items-center gap-2 text-sm font-semibold text-primary">
-                            Gross Salary (Auto)
-                            <span title={GROSS_NOTE} className="inline-flex text-primary/70">
-                              <Info className="size-4" aria-hidden="true" />
-                              <span className="sr-only">{GROSS_NOTE}</span>
-                            </span>
-                          </p>
-                          <p id="grossSalary" className="text-2xl font-bold text-primary">
-                            {amountValue(gross)}{" "}
-                            <Rial className="text-sm font-medium text-muted-foreground" />
-                          </p>
-                        </div>
-                      </div>
-                      {breakdownOpen && !isAdding && (
-                        <div
-                          id="allowance-breakdown"
-                          className="form-grid mt-6 gap-y-6 rounded-lg border border-container-border p-4"
-                        >
-                          {ALLOWANCE_FIELDS.map((field) => (
-                            <MoneyField
-                              key={field.key}
-                              id={field.key}
-                              label={field.label}
-                              value={formData[field.key]}
-                              onChange={onChange}
-                            />
-                          ))}
-                        </div>
-                      )}
-                      {/* From when this pay applies; a later day schedules it.
-                          Not on Add Employee, whose sheet has neither this nor
-                          the net figure: a new employee's pay takes effect
-                          the day they are added (salaryEffectiveDate defaults
-                          to today, and finishEmployee fills it if empty). */}
-                      {!isAdding && (
-                      <div className="form-grid mt-6 gap-y-6 border-t pt-6">
-                        <div className="form-field space-y-2" data-required="true">
-                          <Label htmlFor="salaryEffectiveDate">
-                            Salary Effective Date
-                            <Required show />
-                          </Label>
-                          <div className="flex items-center gap-2">
-                            <DateField
-                              id="salaryEffectiveDate"
-                              name="salaryEffectiveDate"
-                              value={formData.salaryEffectiveDate}
-                              onChange={onChange}
-                              required
-                              className="min-w-0 flex-1"
-                            />
-                            {scheduled && (
-                              <span className="shrink-0 rounded-md border border-primary px-2.5 py-1.5 text-xs font-semibold text-primary">
-                                Scheduled
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {/* What the first payroll this pay goes into comes
-                            to. An estimate: the month's own absences and
-                            changes settle the final figure. */}
-                        <MoneyField
-                          id="netSalary"
-                          label={"Net Salary · " + payrollMonth}
-                          value={net}
-                          locked
-                          note={
-                            "Gross less deductions; " +
-                            amountValue(payable) +
-                            " payable to the bank."
-                          }
-                        />
-                      </div>
-                      )}
-                      {scheduled && !isAdding && (
-                        <p className="mt-4 text-sm text-primary/75">
-                          Effective {formatDate(effective)}. Current salary remains in
-                          force until that date.
-                        </p>
-                      )}
                     </SectionCard>
                     )}
 
@@ -4723,7 +4204,7 @@ export default function EmployeeForm({ self }) {
                         running cannot be ticked off here. */}
                     {/* Not on Add Employee: the client's sheet has no
                         deductions there (loans and advances come later). */}
-                    {shows("payroll") && !isAdding && (
+                    {shows("payroll") && isProfile && (
                     <SectionCard
                       title={
                         <>
@@ -4733,14 +4214,10 @@ export default function EmployeeForm({ self }) {
                       }
                       icon={Wallet}
                       footer={actionsAfter("payroll")}
-                      // Add Employee's sheet sets the four boxes on the
-                      // heading's own row.
-                      aside={isAdding ? deductionBoxes : undefined}
-                      asideFill={isAdding}
                     >
-                      {!isAdding && deductionBoxes}
+                      {deductionBoxes}
                       {DEDUCTION_FIELDS.some((field) => deductionOn(field.key)) && (
-                        <div className={cn("form-grid gap-y-6", !isAdding && "mt-6 border-t pt-6")}>
+                        <div className={"form-grid mt-6 gap-y-6 border-t pt-6"}>
                           {DEDUCTION_FIELDS.filter((field) => deductionOn(field.key)).map((field) => (
                             <MoneyField
                               key={field.key}
@@ -4771,7 +4248,7 @@ export default function EmployeeForm({ self }) {
                     >
                       {/* The account a local transfer is made to; IBAN and
                           SWIFT are taken when there are, but not demanded. */}
-                      <div className={cn("grid gap-x-[19px] gap-y-6 sm:grid-cols-2", isAdding ? "xl:grid-cols-4" : "xl:grid-cols-5")}>
+                      <div className={"grid gap-x-[19px] gap-y-6 sm:grid-cols-2 xl:grid-cols-4"}>
                         <ChoiceField
                           id="bankName"
                           label={<>Bank Name<Required show={asksFor} /></>}
@@ -4783,7 +4260,7 @@ export default function EmployeeForm({ self }) {
                         />
                         <div className="form-field space-y-2">
                           <Label htmlFor="accountHolder">
-                            Account Name
+                            Account Holder Name
                             <Required show={asksFor} />
                           </Label>
                           <Input
@@ -4791,7 +4268,7 @@ export default function EmployeeForm({ self }) {
                             name="accountHolder"
                             value={formData.accountHolder}
                             onChange={onChange}
-                            placeholder="Enter account name"
+                            placeholder="Enter account holder name"
                             required
                           />
                         </div>
@@ -4826,87 +4303,15 @@ export default function EmployeeForm({ self }) {
                           />
                           <RuleNote name="iban" value={formData.iban} whole={shapeChecked} />
                         </div>
-                        {/* Not on Add Employee: the client's sheet stops at IBAN. */}
-                        {!isAdding && (
-                        <div className="form-field space-y-2">
-                          <Label htmlFor="swiftCode">
-                            SWIFT Code <span className="font-normal text-muted-foreground">(Optional)</span>
-                          </Label>
-                          <Input
-                            id="swiftCode"
-                            name="swiftCode"
-                            value={formData.swiftCode}
-                            onChange={onChange}
-                            placeholder="Enter SWIFT code"
-                            aria-invalid={ruleBroken("swiftCode", formData.swiftCode, shapeChecked) || undefined}
-                          />
-                          <RuleNote name="swiftCode" value={formData.swiftCode} whole={shapeChecked} />
-                        </div>
-                        )}
                       </div>
                     </SectionCard>
                     )}
                   </>
                 )}
 
-                {/* The Fund's number and date are asked for, on one row with
-                    what is paid into it - worked out from the basic pay above,
-                    and payroll is where those figures come from. */}
-                {shows("socialProtection") && (
-                  <SectionCard
-                    title={isAdding ? "Social Protection" : "Social Protection Registration"}
-                    icon={ShieldCheck}
-                    footer={actionsAfter("socialProtection")}
-                  >
-                    <div className="form-grid gap-y-6">
-                      <div className="form-field space-y-2">
-                        <Label htmlFor="spRegistrationNo">
-                          Registration No.
-                          <Required show={asksFor} />
-                        </Label>
-                        <Input
-                          id="spRegistrationNo"
-                          name="spRegistrationNo"
-                          value={formData.spRegistrationNo}
-                          onChange={onChange}
-                          placeholder="Enter registration number"
-                          aria-invalid={ruleBroken("spRegistrationNo", formData.spRegistrationNo) || undefined}
-                          required
-                        />
-                        <RuleNote name="spRegistrationNo" value={formData.spRegistrationNo} />
-                      </div>
-                      <div className="form-field space-y-2">
-                        <Label htmlFor="spRegistrationDate">
-                          Registration Date
-                          <Required show={asksFor} />
-                        </Label>
-                        <DateField
-                          id="spRegistrationDate"
-                          name="spRegistrationDate"
-                          value={formData.spRegistrationDate}
-                          onChange={onChange}
-                          required
-                        />
-                      </div>
-                      <MoneyField
-                        id="spEmployee"
-                        label="Employee Contribution"
-                        value={spEmployee}
-                        locked
-                      />
-                      <MoneyField
-                        id="spEmployer"
-                        label="Employer Contribution"
-                        value={spEmployer}
-                        locked
-                        note={"Total " + amountValue(spEmployee + spEmployer) + " a month, from payroll."}
-                      />
-                    </div>
-                  </SectionCard>
-                )}
-
                 {/* Who may see and do what, decided while the person is added. */}
-                {shows("permissions") && (
+                {shows("permissions") && isProfile && <SystemPermissionsSection key={record.id} employee={record} />}
+                {shows("permissions") && isAdding && (
                   <SectionCard title="System Permissions" icon={Settings} footer={actionsAfter("permissions")}>
                     <PermissionsStep
                       value={formData.permissionsDraft}
@@ -4950,8 +4355,9 @@ export default function EmployeeForm({ self }) {
                     // decided by the record's own answers: a Passport only for
                     // somebody who is not Omani, a Lawyer Card only for a lawyer.
                     title="Documents & Photo"
-                    note="Upload employee documents and photo. The required documents are determined by the employee's details."
+                    note="Upload employee documents and photo. The required documents are determined by your selections below."
                     types={intakeCards}
+                    setup={<SetupQuestions values={formData} nonOmani={nonOmani} onAnswer={answerSetup} />}
                     progress={<RequiredProgress done={cardsIn} total={requiredCards.length} />}
                     filed={documents.map((paper) => ({
                       id: "filed-" + paper.id,
@@ -4960,6 +4366,7 @@ export default function EmployeeForm({ self }) {
                       number: paper.number,
                       expiry: paper.expiry,
                       fileUrl: paper.fileUrl,
+                      downloadPath: paper.downloadPath,
                       onView: paper.downloadPath ? () => viewDocument(paper) : undefined,
                     }))}
                     footer={profileActions}

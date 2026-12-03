@@ -17,13 +17,13 @@ import { Bone } from "./TableStates";
 
 /** The colour families a card can wear: icon tile, foot strip, note text. */
 const TONES = {
-  blue: { tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600" },
-  green: { tile: "bg-emerald-50 text-emerald-600", strip: "bg-emerald-50/70", ink: "text-emerald-700", dot: "bg-emerald-600" },
-  purple: { tile: "bg-violet-50 text-violet-600", strip: "bg-violet-50/70", ink: "text-violet-700", dot: "bg-violet-600" },
-  orange: { tile: "bg-orange-50 text-orange-600", strip: "bg-orange-50/70", ink: "text-orange-700", dot: "bg-orange-500" },
-  amber: { tile: "bg-amber-50 text-amber-600", strip: "bg-amber-50/70", ink: "text-amber-700", dot: "bg-amber-500" },
-  red: { tile: "bg-red-50 text-red-600", strip: "bg-red-50/70", ink: "text-red-700", dot: "bg-red-600" },
-  slate: { tile: "bg-slate-100 text-slate-600", strip: "bg-slate-50", ink: "text-slate-700", dot: "bg-slate-400" },
+  blue: { tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600", chosen: "border-blue-600 bg-blue-50/40" },
+  green: { tile: "bg-emerald-50 text-emerald-600", strip: "bg-emerald-50/70", ink: "text-emerald-700", dot: "bg-emerald-600", chosen: "border-emerald-600 bg-emerald-50/40" },
+  purple: { tile: "bg-violet-50 text-violet-600", strip: "bg-violet-50/70", ink: "text-violet-700", dot: "bg-violet-600", chosen: "border-violet-600 bg-violet-50/40" },
+  orange: { tile: "bg-orange-50 text-orange-600", strip: "bg-orange-50/70", ink: "text-orange-700", dot: "bg-orange-500", chosen: "border-orange-600 bg-orange-50/40" },
+  amber: { tile: "bg-amber-50 text-amber-600", strip: "bg-amber-50/70", ink: "text-amber-700", dot: "bg-amber-500", chosen: "border-amber-600 bg-amber-50/40" },
+  red: { tile: "bg-red-50 text-red-600", strip: "bg-red-50/70", ink: "text-red-700", dot: "bg-red-600", chosen: "border-red-600 bg-red-50/40" },
+  slate: { tile: "bg-slate-100 text-slate-600", strip: "bg-slate-50", ink: "text-slate-700", dot: "bg-slate-400", chosen: "border-slate-500 bg-slate-50/40" },
 };
 
 const toneOf =(tone) => TONES[tone] || TONES.slate;
@@ -68,6 +68,8 @@ export function StatCard({
   onClick,
   active,
   status,
+  // A shorter card: only the icon, title, count and breakdown.
+  compact = false,
   className,
 }) {
   const colours = toneOf(tone);
@@ -81,7 +83,10 @@ export function StatCard({
       className={cn(
         "flex w-full min-w-0 flex-col gap-3 rounded-xl border border-container-border bg-card p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow",
         onClick && "hover:shadow-md",
-        active && "ring-2 ring-primary/40",
+        // Chosen: its own colour around it, and the faintest of it behind.
+        active && colours.chosen,
+        compact && "gap-1.5 px-3 py-2.5",
+        compact && !note && !tiles && "justify-center",
         className
       )}
     >
@@ -98,7 +103,8 @@ export function StatCard({
         {(Icon || mark) && (
           <span
             className={cn(
-              "row-span-2 flex size-12 shrink-0 items-center justify-center rounded-xl",
+              "row-span-2 flex shrink-0 items-center justify-center rounded-xl",
+              compact ? "size-10" : "size-12",
               colours.tile
             )}
           >
@@ -106,13 +112,13 @@ export function StatCard({
           </span>
         )}
         {/* The whole title, on two lines where the card is narrow - never cut off. */}
-        <span className="line-clamp-2 min-w-0 text-[15px] font-semibold leading-tight text-primary">
+        <span className={cn("line-clamp-2 min-w-0 font-semibold leading-tight text-primary", compact ? "text-[13px]" : "text-[15px]")}>
           {label}
         </span>
         {loading ? (
           <Bone className="mt-1 h-[30px] w-14" />
         ) : (
-          <span className="numeric-value mt-1 block truncate text-3xl font-bold leading-none text-primary">
+          <span className={cn("numeric-value block truncate font-bold leading-none text-primary", compact ? "mt-0.5 text-2xl" : "mt-1 text-3xl")}>
             {failed ? "\u2013" : typeof value === "number" ? value.toLocaleString("en-US") : value}
           </span>
         )}
@@ -159,7 +165,7 @@ export function StatCard({
                   "min-w-0 px-0.5 text-center",
                   tile.onClick &&
                     "rounded-md transition-colors hover:bg-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  tile.active && "bg-white ring-1 ring-primary/30"
+                  tile.active && cn("border", colours.chosen)
                 )}
               >
                 <span

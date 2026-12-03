@@ -10,7 +10,7 @@ export { SkeletonRows, ErrorRow } from "./TableStates";
  * The one table every list of records is drawn with.
  *
  * Drawn as the client's Employees sheet draws its table, the one look every
- * SADEED table has (as DataTable's "sheet"): centred bold headings, a thin
+ * SADEED table has (as DataTable's "sheet"): bold headings, a thin
  * rule between columns and under each row, plain white rows, content in the
  * middle of each cell. The frame is a single outer border with the container
  * radius, and no shadow.
@@ -67,17 +67,15 @@ export function Th({ width, className, children, sortable, direction, onSort }) 
         direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined
       }
       className={cn(
-        "border-e border-container-border px-4 py-3 align-middle text-[15px] font-bold text-primary last:border-e-0",
-        className,
-        // Every heading centred, as the sheet draws them, whichever way its
-        // column's figures read.
-        "text-center"
+        // Aligned with its column's cells (lib/tableAlign.js).
+        "border-e border-container-border px-4 py-3 text-start align-middle text-[15px] font-bold text-primary last:border-e-0",
+        className
       )}
     >
       {/* Sortable by the system's sorting standard (lib/sorting.js): pass
           the props useTableSort's sortProps(key) gives. */}
       {sortable && onSort ? (
-        <SortButton direction={direction} onSort={onSort} className="text-center">
+        <SortButton direction={direction} onSort={onSort}>
           {children}
         </SortButton>
       ) : (

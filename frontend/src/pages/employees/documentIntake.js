@@ -109,7 +109,7 @@ export const INTAKE_FIELDS = {
   housing: { label: "Housing Allowance", step: "payroll" },
   transport: { label: "Transport Allowance", step: "payroll" },
   bankName: { label: "Bank Name", step: "banking" },
-  accountHolder: { label: "Account Name", step: "banking" },
+  accountHolder: { label: "Account Holder Name", step: "banking" },
   accountNumber: { label: "Account Number", step: "banking" },
   iban: { label: "IBAN", step: "banking" },
   swiftCode: { label: "SWIFT Code", step: "banking" },

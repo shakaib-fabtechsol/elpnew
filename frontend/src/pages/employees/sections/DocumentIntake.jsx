@@ -27,6 +27,11 @@ import {
   ImagePlus as ImageUser,
 } from "lucide-react";
 import { Loader } from "@/components/shared/Loader";
+import { Input } from "@/components/ui/input";
+import PaperDownload from "@/components/shared/PaperDownload";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import DateField from "@/components/shared/DateField";
+import { GENDERS, NATIONALITIES } from "@/lib/constants";
 import FileDrop from "@/components/shared/FileDrop";
 import { INTAKE_ACCEPT, INTAKE_TYPES, intakeFileProblem } from "../documentIntake";
 
@@ -128,6 +133,8 @@ export default function DocumentIntake({
   // the papers on file.
   const rows = [...filed.map((paper) => ({ ...paper, filed: true })), ...docs.filter((doc) => !doc.filedId)];
   const [problem, setProblem] = useState("");
+  // The paper whose values are being reviewed, by its file's name.
+  const [reviewing, setReviewing] = useState(null);
   // Files dropped anywhere on the step that is not a card: kind found by reading.
   const [dragging, setDragging] = useState(false);
   // The row whose paper is being replaced, while its file is chosen.
@@ -327,12 +334,29 @@ export default function DocumentIntake({
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 text-primary">{doc.number || "-"}</td>
+                      <td className="px-4 py-2.5 text-primary">
+                        <span className="inline-flex items-center">
+                          {doc.number || "-"}
+                          <PaperDownload paper={doc} label={doc.fileName} />
+                        </span>
+                      </td>
                       <td className="px-4 py-2.5 text-primary">
                         {doc.expiry ? formatDate(doc.expiry) : "-"}
                       </td>
                       <td className="px-4 py-2.5">
-                        <DocumentStatus status={doc.filed ? "processed" : doc.status} />
+                        {!doc.filed && doc.status === "review" ? (
+                          // Opens what is to be reviewed: the field, why, and
+                          // the place to put it right.
+                          <button
+                            type="button"
+                            onClick={() => setReviewing(doc.fileName)}
+                            className="rounded-md hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <DocumentStatus status="review" />
+                          </button>
+                        ) : (
+                          <DocumentStatus status={doc.filed ? "processed" : doc.status} />
+                        )}
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex justify-end gap-1">
@@ -372,6 +396,13 @@ export default function DocumentIntake({
             </div>
           )}
         </section>
+
+        <ReviewWindow
+          fileName={reviewing}
+          items={reviewing ? intake.reviewOf(reviewing) : []}
+          onConfirm={intake.confirm}
+          onClose={() => setReviewing(null)}
+        />
 
         {/* Said plainly when the values did not come off the papers themselves,
             and when a paper could not be read or is somebody's already on file. */}
@@ -453,6 +484,116 @@ export default function DocumentIntake({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** The fields whose value is one of a list; the rest are typed. */
+const CHOICES = { gender: GENDERS, nationality: NATIONALITIES };
+const isDate = (key, value) => /date|expiry|birth|joining/i.test(key) || /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+
+/** Why a value waits on a person, in words. */
+const reasonFor = (entry) =>
+  entry.status === "Conflict"
+    ? "The documents disagree: " +
+      entry.candidates.map((one) => shown(one.value) + " (" + one.source + ")").join(", ") +
+      "."
+    : "The document was not read clearly enough to be sure" +
+      (entry.confidence != null ? " (" + entry.confidence + "% certain)" : "") +
+      ". Check it against the document.";
+
+/** One value to review: the field, the reason, and where to put it right. */
+function ReviewField({ item, onConfirm }) {
+  const { key, label, entry } = item;
+  const list = Array.isArray(entry.value);
+  const [value, setValue] = useState(list ? entry.value.join(", ") : String(entry.value ?? ""));
+  const candidates =
+    entry.status === "Conflict"
+      ? entry.candidates.filter((one, i, all) => all.findIndex((other) => String(other.value) === String(one.value)) === i)
+      : [];
+  const settle = () => {
+    const typed = value.trim();
+    if (!typed) return;
+    onConfirm(key, list ? typed.split(",").map((one) => one.trim()).filter(Boolean) : typed);
+  };
+  return (
+    <li className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+      <div>
+        <p className="font-bold text-primary">{label}</p>
+        <p className="text-sm text-amber-800">{reasonFor(entry)}</p>
+      </div>
+      {candidates.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {candidates.map((one) => (
+            <button
+              key={one.source + one.value}
+              type="button"
+              onClick={() => setValue(list ? one.value.join(", ") : String(one.value))}
+              className="rounded-md border border-container-border bg-card px-3 py-1.5 text-start text-sm hover:border-blue-600 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="block font-semibold text-primary">{shown(one.value)}</span>
+              <span className="block text-xs text-primary/75">{one.source}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-56 flex-1">
+          {CHOICES[key] ? (
+            <select
+              aria-label={label}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              className="h-9 w-full rounded-field border border-field-border bg-card px-3 text-sm text-primary"
+            >
+              {[...(CHOICES[key].includes(value) ? [] : [value]), ...CHOICES[key]].map((one) => (
+                <option key={one} value={one}>
+                  {one || "Select"}
+                </option>
+              ))}
+            </select>
+          ) : isDate(key, value) ? (
+            <DateField aria-label={label} value={value} onChange={(e) => setValue(e.target.value)} />
+          ) : (
+            <Input aria-label={label} value={value} onChange={(e) => setValue(e.target.value)} dir="auto" />
+          )}
+        </div>
+        <Button type="button" onClick={settle} disabled={!value.trim()}>
+          <Check className="size-4" aria-hidden="true" />
+          Confirm
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/** What a paper marked Review Required is waiting on, put right on the spot. */
+function ReviewWindow({ fileName, items, onConfirm, onClose }) {
+  return (
+    <Dialog open={Boolean(fileName)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Review Required</DialogTitle>
+          <DialogDescription>{fileName}</DialogDescription>
+        </DialogHeader>
+        {items.length ? (
+          <ul className="space-y-3">
+            {items.map((item) => (
+              <ReviewField key={item.key} item={item} onConfirm={onConfirm} />
+            ))}
+          </ul>
+        ) : (
+          <p className="flex items-center gap-2 text-sm font-semibold text-green-700">
+            <Check className="size-5" aria-hidden="true" />
+            Everything read from this document has been reviewed.
+          </p>
+        )}
+        <div className="flex justify-end border-t border-container-border pt-4">
+          <Button type="button" variant="cancel" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

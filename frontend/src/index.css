@@ -45,8 +45,8 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/IBMPlexSansArabic-400-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/fonts/SadeedSans-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+20C4, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "IBM Plex Sans Arabic";
@@ -77,8 +77,8 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("/fonts/IBMPlexSansArabic-500-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/fonts/SadeedSans-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+20C4, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "IBM Plex Sans Arabic";
@@ -109,8 +109,8 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("/fonts/IBMPlexSansArabic-600-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/fonts/SadeedSans-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+20C4, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "IBM Plex Sans Arabic";
@@ -141,8 +141,8 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/IBMPlexSansArabic-700-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/fonts/SadeedSans-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+20C4, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @theme inline {
@@ -873,8 +873,8 @@
 }
 /*
  * A table drawn by hand (not with DataTable or RecordTable) in the look every
- * SADEED table has, the client's Employees sheet: centred bold headings on
- * the heading tint, a thin rule between columns and under each row, plain
+ * SADEED table has, the client's Employees sheet: bold headings on the
+ * heading tint, a thin rule between columns and under each row, plain
  * white rows, content in the middle of each cell. The table opts in with the
  * class "sheet-table". Unlayered, so it outranks whatever padding, weight or
  * alignment each heading was written with; a cell keeps its own alignment, so
@@ -886,7 +886,7 @@
 }
 .sheet-table th {
   padding: 0.75rem 1rem;
-  text-align: center;
+  text-align: start;
   vertical-align: middle;
   font-size: 15px;
   font-weight: 700;
@@ -908,6 +908,84 @@
 }
 .sheet-table tbody tr:last-child {
   border-bottom: 0;
+}
+
+/*
+ * Which way each column reads - the SAP Fiori rule, the same in every table:
+ * words, names, references and statuses from the start; amounts, numbers,
+ * percentages, dates and times from the end; a lone icon in the middle; and
+ * every heading with its own column. lib/tableAlign.js reads what a column
+ * holds and marks its cells; this draws the mark. Unlayered, so it outranks
+ * whatever alignment a cell was written with.
+ */
+th[data-col="start"],
+td[data-col="start"] {
+  text-align: start;
+}
+th[data-col="end"],
+td[data-col="end"] {
+  text-align: end;
+}
+th[data-col="center"],
+td[data-col="center"] {
+  text-align: center;
+}
+:is(th, td)[data-col] > .flex:not(.flex-col) {
+  justify-content: flex-start;
+}
+:is(th, td)[data-col="end"] > .flex:not(.flex-col) {
+  justify-content: flex-end;
+}
+:is(th, td)[data-col="center"] > .flex:not(.flex-col) {
+  justify-content: center;
+}
+:is(th, td)[data-col="start"] > .flex-col {
+  align-items: flex-start;
+}
+:is(th, td)[data-col="end"] > .flex-col {
+  align-items: flex-end;
+}
+:is(th, td)[data-col="center"] > .flex-col {
+  align-items: center;
+}
+/* Inside an end column, its rows of icon and figure keep to that side too. */
+td[data-col="end"] .flex:not(.flex-col, [class*="size-"]) {
+  justify-content: flex-end;
+}
+td[data-col="end"] .text-center,
+td[data-col="end"] .text-start {
+  text-align: end;
+}
+:is(th, td)[data-col="end"] > button {
+  text-align: end;
+}
+/* The hidden sort mark goes before the words there, so the words end where the figures do. */
+th[data-col="end"] > button[class*="group/sort"] {
+  flex-direction: row-reverse;
+}
+
+/*
+ * The head of every window, as Add Request draws it (the client's standard
+ * modal): a navy bar with the title on it and the way out, which stays at the
+ * top while the window scrolls. Unlayered, so a title written in the page's
+ * ink still reads on navy.
+ */
+.dialog-header {
+  background-color: #0b2447;
+  color: #fff;
+}
+.dialog-header :is(h2, p, span, svg) {
+  color: inherit;
+}
+.dialog-header p {
+  opacity: 0.85;
+}
+.dialog-header h2 > span.bg-primary {
+  background-color: rgb(255 255 255 / 0.14);
+}
+/* A window with a head has its way out there, not in the corner as well. */
+.dialog-content:has(.dialog-header) > .dialog-corner-close {
+  display: none;
 }
 
 /*

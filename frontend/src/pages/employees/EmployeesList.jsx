@@ -39,7 +39,7 @@ import { SalaryView, LeaveView, DocumentsView } from "./EmployeeQuickViews";
 import { mayView } from "./viewAccess";
 import { amountValue } from "@/lib/money";
 import EmployeeForm from "./EmployeeForm";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { managementApi } from "@/lib/api/modules/management";
 import { initialViolations } from "./violationData";
 import { initialAdvances } from "./advanceSalaryData";
@@ -668,7 +668,7 @@ export default function EmployeesList({ adding = false }) {
       key: "salary",
       header: "Net Salary",
       width: "14%",
-      align: "center",
+      align: "end",
       sort: "money",
       skeleton: "lines",
       sortValue: (row) => (mayView.salary() ? netSalary(row) : null),
@@ -681,7 +681,7 @@ export default function EmployeesList({ adding = false }) {
             <div className="space-y-0.5">
               {/* Written with the Rial sign, as the sheet writes it. */}
               <p className="numeric-value text-base font-bold text-emerald-700">
-                {amountValue(netSalary(row))} <span dir="rtl">ر.ع</span>
+                {amountValue(netSalary(row))} OMR
               </p>
               <More onClick={() => setOpenView({ kind: "salary", id: row.id })} />
             </div>
@@ -694,7 +694,7 @@ export default function EmployeesList({ adding = false }) {
       key: "leave",
       header: "Leave",
       width: "13%",
-      align: "center",
+      align: "end",
       // By the remaining balance; an employee with no balance sorts last.
       sort: "balance",
       skeleton: "lines",
@@ -720,7 +720,7 @@ export default function EmployeesList({ adding = false }) {
       key: "documents",
       header: "Documents",
       width: "16%",
-      align: "center",
+      align: "start",
       // By how urgent the papers are: expired, missing, expiring, in order.
       sort: "status",
       sortOrder: ["Expired", "Incomplete", "Expiring Soon", "Complete"],
@@ -750,7 +750,7 @@ export default function EmployeesList({ adding = false }) {
               {count > 0 && " (" + count + ")"}
             </span>
             {mayView.documents() && (
-              <div className="flex justify-center">
+              <div>
                 <More onClick={() => setOpenView({ kind: "documents", id: row.id })}>View Documents</More>
               </div>
             )}
@@ -885,9 +885,11 @@ export default function EmployeesList({ adding = false }) {
           id="add-employee-dialog"
           aria-describedby={undefined}
           onInteractOutside={(event) => event.preventDefault()}
-          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-4 sm:p-6 [&>button:last-child]:hidden"
+          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
         >
-          <DialogTitle className="sr-only">Add Employee</DialogTitle>
+          <DialogHeader>
+            <DialogTitle>Add Employee</DialogTitle>
+          </DialogHeader>
           {adding && <EmployeeForm />}
         </DialogContent>
       </Dialog>

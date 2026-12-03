@@ -15,6 +15,7 @@ import {
   Folder,
   Gavel,
   IdCard,
+  ImagePlus,
   Info,
   Keyboard,
   Landmark,
@@ -38,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DateField from "@/components/shared/DateField";
+import PaperDownload from "@/components/shared/PaperDownload";
 import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
 import StepTracker from "@/components/shared/StepTracker";
@@ -154,7 +156,7 @@ const FIELD_LABELS = {
 const isBlank = (value) => value === "" || value === null || value === undefined || (Array.isArray(value) && value.length === 0);
 
 /** What each step still needs before it is done (the sheets' * fields). */
-function missingIn(step, values, conflict) {
+function missingIn(step, values, conflict, contracts = []) {
   const need = [];
   const want = (key, when = true) => when && isBlank(values[key]) && need.push(key);
   if (step === "conflict") {
@@ -179,7 +181,8 @@ function missingIn(step, values, conflict) {
   }
   if (step === "contracts") {
     want("contractType");
-    if (values.contractType && values.contractType !== "No Contract Currently" && isBlank(values.contract?.name)) need.push("contract.name");
+    // A client who already has a contract need not add another.
+    if (!contracts.length && values.contractType && values.contractType !== "No Contract Currently" && isBlank(values.contract?.name)) need.push("contract.name");
   }
   if (step === "poa") {
     want("poaStatus");
@@ -356,7 +359,7 @@ function Choose({ id, value, onChange, options, placeholder = "Please select", i
 
 /* ------------------------------------------------------------------ the form */
 
-export default function ClientForm({ clientId = null, initialStep = null, onClose, onSaved }) {
+export default function ClientForm({ clientId = null, initialStep = null, framed = false, onClose, onSaved }) {
   const editing = clientId != null;
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(editing);
@@ -402,7 +405,7 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
   }, [values]);
   const set = (key, value) => setValues((prev) => ({ ...prev, [key]: value }));
   const setContract = (key, value) => setValues((prev) => ({ ...prev, contract: { ...prev.contract, [key]: value } }));
-  const missing = useMemo(() => Object.fromEntries(STEPS.map((one) => [one.key, missingIn(one.key, values, conflict)])), [values, conflict]);
+  const missing = useMemo(() => Object.fromEntries(STEPS.map((one) => [one.key, missingIn(one.key, values, conflict, client?.contracts)])), [values, conflict, client]);
   const errorOf = (stepKey, key) => (tried.has(stepKey) && missing[stepKey].includes(key) ? "Required field" : "");
 
   const states = Object.fromEntries(
@@ -459,6 +462,14 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
       paper,
     })),
   ].filter((row) => !docSearch || (row.name + " " + row.type).toLowerCase().includes(docSearch.toLowerCase()));
+  /** The copy behind a row: one on file, or the file just chosen. */
+  const copyIn = (row) => (row.doc?.downloadPath ? row.doc : row.paper?.url ? { fileUrl: row.paper.url, fileName: row.name } : null);
+  /** The latest copy of a paper of these types, for the download beside its number. */
+  const copyOf = (...types) => {
+    const chosen = papers.findLast((paper) => types.includes(paper.card.type));
+    if (chosen) return { fileUrl: chosen.url, fileName: chosen.file.name };
+    return [...filed].sort((a, b) => b.id - a.id).find((doc) => types.includes(doc.type) && doc.downloadPath) || null;
+  };
   const requiredCards = cards.filter((card) => card.required);
   const hasCard = (card) =>
     filed.some((doc) => doc.type === card.type || (card.type === "Identity Card" && doc.type === "Passport")) || papers.some((paper) => paper.card.key === card.key);
@@ -494,7 +505,7 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
       }
       const id = "p" + Math.random().toString(36).slice(2);
       const readable = READABLE[card.key];
-      const entry = { id, file, card, at: new Date().toISOString(), status: readable ? "reading" : "ready", read: null };
+      const entry = { id, file, url: URL.createObjectURL(file), card, at: new Date().toISOString(), status: readable ? "reading" : "ready", read: null };
       if (editing) {
         try {
           await clientsApi.uploadDocument(clientId, { type: card.type, file });
@@ -681,18 +692,23 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
     <div className="space-y-5">
       {/* Head: the way back, what this is. */}
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md p-1.5 text-primary hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
-          <span className="sr-only">Back to clients</span>
-        </button>
-        <span aria-hidden="true" className="h-8 w-px bg-container-border" />
-        <UserPlus className="size-6 text-primary" strokeWidth={1.6} aria-hidden="true" />
+        {/* In a window, the window's own close is the way back. */}
+        {!framed && (
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-md p-1.5 text-primary hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
+              <span className="sr-only">Back to clients</span>
+            </button>
+            <span aria-hidden="true" className="h-8 w-px bg-container-border" />
+          </>
+        )}
+        {!framed && <UserPlus className="size-6 text-primary" strokeWidth={1.6} aria-hidden="true" />}
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-bold text-primary">{editing ? client?.name || "Client" : "Add New Client"}</h2>
+          {!framed && <h2 className="text-xl font-bold text-primary">{editing ? client?.name || "Client" : "Add New Client"}</h2>}
           <p className="text-sm text-primary/70">
             {editing ? client?.clientNo + " · " + client?.type + " · " + client?.status : "Create a new client profile."}
           </p>
@@ -885,12 +901,12 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {cards.map((card) => {
                 const count = filed.filter((doc) => doc.type === card.type).length + papers.filter((paper) => paper.card.key === card.key).length;
-                const Icon = card.key === "other" ? FilePlus2 : card.key === "bank" ? CreditCard : card.key === "poa" ? FilePen : card.key === "identity" ? IdCard : FileText;
+                const Icon = card.key === "photo" ? (values.type === "Individual" ? UserRound : ImagePlus) : card.key === "other" ? FilePlus2 : card.key === "bank" ? CreditCard : card.key === "poa" ? FilePen : card.key === "identity" ? IdCard : FileText;
                 return (
                   <FileDrop
                     key={card.key}
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    multiple
+                    accept={card.key === "photo" ? ".jpg,.jpeg,.png" : ".pdf,.jpg,.jpeg,.png"}
+                    multiple={card.key !== "photo"}
                     onFiles={(files) => take(files, card)}
                     label={"Upload " + card.label}
                     className="relative flex min-h-32 flex-col items-center justify-center gap-1.5 rounded-xl border border-container-border bg-card px-3 py-4 text-center transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -943,7 +959,7 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
                     {listed.length ? (
                       listed.map((row, i) => (
                         <tr key={row.id}>
-                          <td className="text-center">{i + 1}</td>
+                          <td>{i + 1}</td>
                           <td className="max-w-64 truncate font-medium text-primary">{row.name}</td>
                           <td>{row.type}</td>
                           <td className="whitespace-nowrap">{longDate(row.at)}</td>
@@ -958,7 +974,8 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
                               {row.status}
                             </span>
                           </td>
-                          <td className="text-center">
+                          <td className="whitespace-nowrap">
+                            <PaperDownload paper={copyIn(row)} label={row.name} view />
                             <button type="button" onClick={() => removeRow(row)} className="rounded p-1 text-red-700 hover:bg-red-50">
                               <Trash2 className="size-4" aria-hidden="true" />
                               <span className="sr-only">Remove {row.name}</span>
@@ -1024,8 +1041,9 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
                     <Input value={values.referenceNo} onChange={(e) => set("referenceNo", e.target.value)} placeholder="Enter reference number" className="numeric-value" aria-invalid={Boolean(errorOf("information", "referenceNo")) || undefined} />
                     <UploadButton
                       label="Upload the reference document"
-                      onFiles={(files) => take(files, (CLIENT_DOCUMENTS[values.type] || [])[0] || OTHER_DOCUMENT)}
+                      onFiles={(files) => take(files, cards.find((card) => ["cr", "identity"].includes(card.key)) || OTHER_DOCUMENT)}
                     />
+                    <PaperDownload paper={copyOf("Commercial Registration", "Identity Card", "Passport")} label="the reference document" />
                   </div>
                 </Field>
                 <Field label={<>Reference Expiry Date{fromPaper("referenceExpiry")}</>}>
@@ -1038,6 +1056,7 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
                       label="Upload the power of attorney"
                       onFiles={(files) => take(files, (CLIENT_DOCUMENTS[values.type] || []).find((card) => card.key === "poa"))}
                     />
+                    <PaperDownload paper={copyOf("Power of Attorney")} label="the power of attorney" />
                   </div>
                 </Field>
                 <Field label={<>POA Expiry Date{fromPaper("poaExpiry")}</>}>
@@ -1215,14 +1234,14 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
                       <tr key={contract.id}>
                         <td className="numeric-value">{contract.contractNo || "–"}</td>
                         <td className="font-medium text-primary">{contract.name}</td>
-                        <td className="text-center">{longDate(contract.effectiveDate) || "–"}</td>
-                        <td className="text-center">{longDate(contract.expiryDate) || "–"}</td>
-                        <td className="text-center">
+                        <td>{longDate(contract.effectiveDate) || "–"}</td>
+                        <td>{longDate(contract.expiryDate) || "–"}</td>
+                        <td>
                           <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", contract.status === "Expired" ? "bg-slate-100 text-primary/70" : "bg-emerald-50 text-emerald-700")}>
                             {contract.status}
                           </span>
                         </td>
-                        <td className="text-center">{contract.linkedMatters ?? 0}</td>
+                        <td>{contract.linkedMatters ?? 0}</td>
                         <td className="text-center">
                           {editing && contract.id !== "new" && (
                             <button
@@ -1273,7 +1292,10 @@ export default function ClientForm({ clientId = null, initialStep = null, onClos
               <Block title="Power of Attorney Details" icon={FileText}>
                 <div className="grid gap-4 md:grid-cols-3">
                   <Field label={<>POA No.{fromPaper("poaNo")}</>} required error={errorOf("poa", "poaNo")}>
-                    <Input value={values.poaNo} onChange={(e) => set("poaNo", e.target.value)} placeholder="Enter POA number" className="numeric-value" />
+                    <div className="flex gap-2">
+                      <Input value={values.poaNo} onChange={(e) => set("poaNo", e.target.value)} placeholder="Enter POA number" className="numeric-value" />
+                      <PaperDownload paper={copyOf("Power of Attorney")} label="the power of attorney" view />
+                    </div>
                   </Field>
                   <Field label={<>Expiry Date{fromPaper("poaExpiry")}</>} required error={errorOf("poa", "poaExpiry")}>
                     <DateField value={values.poaExpiry || ""} onChange={(e) => set("poaExpiry", e.target.value)} />

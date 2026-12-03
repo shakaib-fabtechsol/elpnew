@@ -19,7 +19,7 @@ import {
   UserX,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
@@ -27,6 +27,7 @@ import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { clientsApi } from "@/lib/api/modules/clients";
 import { cn } from "@/lib/utils";
+import ClientListWindow from "./ClientListWindow";
 import ClientForm from "./ClientForm";
 
 /**
@@ -51,14 +52,6 @@ const thisMonth = (iso) => {
   const day = new Date(iso + "T00:00:00");
   const now = new Date();
   return day.getFullYear() === now.getFullYear() && day.getMonth() === now.getMonth();
-};
-
-const lastMonth = (iso) => {
-  if (!iso) return false;
-  const day = new Date(iso + "T00:00:00");
-  const now = new Date();
-  const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  return day.getFullYear() === last.getFullYear() && day.getMonth() === last.getMonth();
 };
 
 const DOCUMENT_PROBLEMS = ["missing", "expiring", "expired"];
@@ -110,7 +103,7 @@ const FIELDS = [
   },
   {
     key: "legal",
-    label: "Legal Requirements",
+    label: "Missing Contracts & POAs",
     icon: Gavel,
     type: "checkbox",
     options: [
@@ -175,12 +168,44 @@ const DOC_TONE = {
   Incomplete: "text-red-700",
 };
 
+/** The two lists a client's row opens. Rows come with the Cases and Billing modules. */
+const LISTS = {
+  cases: {
+    title: "Cases",
+    itemLabel: "cases",
+    fileName: "client-cases.csv",
+    columns: [
+      { key: "fileNo", header: "File No.", align: "start" },
+      { key: "caseNo", header: "Case No.", align: "start" },
+      { key: "subject", header: "Subject", align: "start" },
+      { key: "court", header: "Court", align: "start" },
+      { key: "registeredOn", header: "Registration Date", align: "end" },
+      { key: "status", header: "Status", align: "start" },
+    ],
+  },
+  invoices: {
+    title: "Unpaid Invoices",
+    itemLabel: "unpaid invoices",
+    fileName: "client-unpaid-invoices.csv",
+    columns: [
+      { key: "invoiceNo", header: "Invoice No.", align: "start" },
+      { key: "description", header: "Description", align: "start" },
+      { key: "date", header: "Invoice Date", align: "end" },
+      { key: "dueDate", header: "Due Date", align: "end" },
+      { key: "amount", header: "Amount", align: "end" },
+      { key: "unpaid", header: "Unpaid", align: "end" },
+    ],
+  },
+};
+
 export default function ClientsList() {
   const navigate = useNavigate();
   const location = useLocation();
   const adding = location.pathname === "/clients/create";
   const [clients, setClients] = useState([]);
   const [status, setStatus] = useState("loading");
+  const [viewing, setViewing] = useState(null); // { client, step }
+  const [listing, setListing] = useState(null); // { client, kind: "cases" | "invoices" }
   const [filters, setFilters] = useState({ status: "Active" });
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
@@ -220,8 +245,6 @@ export default function ClientsList() {
       onClick: () => toggleTile({ status: statusValue }, "type", type),
       active: filters.status === statusValue && isOnly("type", type),
     }));
-  const newThisMonth = (list) => list.filter((client) => thisMonth(client.registrationDate)).length;
-  const growth = newThisMonth(active) - active.filter((client) => lastMonth(client.registrationDate)).length;
   const papers = clients.reduce((sum, client) => sum + client.documentState.filed, 0);
   const attention = active.filter((client) => LEGAL.some((need) => lacks(client, need)));
   const allOf = (key, values) => (filters[key] || []).length === values.length && values.every((value) => filters[key].includes(value));
@@ -233,7 +256,6 @@ export default function ClientsList() {
       tone: "blue",
       label: "Active Clients",
       value: active.length,
-      note: { text: (growth >= 0 ? "+" : "") + growth + " vs. last month", icon: "trend" },
       onClick: () => only({ status: "Active" }),
       active: filters.status === "Active" && Object.keys(filters).filter((key) => filters[key]?.length && key !== "status").length === 0,
       tiles: typeTiles(active, "Active"),
@@ -244,7 +266,6 @@ export default function ClientsList() {
       tone: type === "Company" ? "purple" : type === "Individual" ? "orange" : "green",
       label: TYPE_LABEL[type],
       value: ofType(active, type).length,
-      note: { text: "New This Month " + newThisMonth(ofType(active, type)) },
       onClick: () => only(filters.status === "Active" && isOnly("type", type) && !filters.period ? { status: "Active" } : { status: "Active", type: [type] }),
       active: filters.status === "Active" && isOnly("type", type) && !filters.period,
     })),
@@ -272,9 +293,8 @@ export default function ClientsList() {
       key: "legal",
       icon: Scale,
       tone: "purple",
-      label: "Legal Requirements",
+      label: "Missing Contracts & POAs",
       value: attention.length,
-      note: { text: "Clients Requiring Attention" },
       onClick: () => only(allOf("legal", LEGAL) ? { status: "Active" } : { status: "Active", legal: LEGAL }),
       active: allOf("legal", LEGAL),
       tiles: [
@@ -301,7 +321,8 @@ export default function ClientsList() {
   ];
 
   /* ---------------------------------------------------------- the table */
-  const open = (client, step) => navigate("/clients/" + client.id + (step ? "?step=" + step : ""));
+  // A client opens over the list, to be read and changed, on the step asked for.
+  const open = (client, step) => setViewing({ client, step: step || "information" });
   const none = <span className="text-muted-foreground">–</span>;
   const columns = [
     {
@@ -354,6 +375,7 @@ export default function ClientsList() {
     {
       key: "poaNo",
       header: "POA",
+      align: "start",
       width: "11%",
       sort: "text",
       render: (value, row) =>
@@ -375,8 +397,10 @@ export default function ClientsList() {
       width: "10%",
       sort: false,
       exportValue: () => "0 / 0",
-      render: () => (
-        <div className="flex items-center gap-3 text-center">
+      align: "start",
+      render: (value, row) => (
+        <div className="space-y-1">
+        <div className="flex items-center gap-3">
           <div>
             <p className="flex items-center gap-1 font-bold text-primary">
               <FolderOpen className="size-4" aria-hidden="true" />0
@@ -389,6 +413,8 @@ export default function ClientsList() {
             </p>
             <p className="text-xs text-emerald-700">Active</p>
           </div>
+        </div>
+        <LinkRow onClick={() => setListing({ client: row, kind: "cases" })}>View Cases</LinkRow>
         </div>
       ),
     },
@@ -424,15 +450,19 @@ export default function ClientsList() {
       exportValue: () => "0",
       // As the sheet: how many are unpaid, how much, and how long the oldest
       // has waited. Counted from Billing once it keeps its invoices here.
-      render: () => (
-        <div className="space-y-1 text-center">
-          <p className="flex items-center justify-center gap-1 text-base font-bold text-red-700">
+      align: "end",
+      render: (value, row) => (
+        <div className="space-y-1">
+          <p className="flex items-center justify-end gap-1 text-base font-bold text-red-700">
             <FileText className="size-4" aria-hidden="true" />0
           </p>
-          <p className="numeric-value text-sm font-bold text-red-700">OMR 0</p>
+          <p className="numeric-value text-sm font-bold text-red-700">0.000 OMR</p>
           <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-primary/80">
             Oldest Unpaid: –
           </span>
+          <p>
+            <LinkRow onClick={() => setListing({ client: row, kind: "invoices" })}>View Unpaid Invoices</LinkRow>
+          </p>
         </div>
       ),
     },
@@ -443,13 +473,13 @@ export default function ClientsList() {
       sort: false,
       hidden: true,
       exportValue: () => "0.000",
+      align: "end",
       render: (value, row) => (
-        <div className="space-y-1 text-center">
-          <p className="flex items-center justify-center gap-1.5 font-bold text-emerald-700">
+        <div className="space-y-1">
+          <p className="flex items-center justify-end gap-1.5 font-bold text-emerald-700">
             <Banknote className="size-5" aria-hidden="true" />
             <span className="numeric-value leading-tight">
-              OMR
-              <br />0
+              0.000 OMR
             </span>
           </p>
           <LinkRow onClick={() => open(row, "billing")}>View Payments</LinkRow>
@@ -542,7 +572,7 @@ export default function ClientsList() {
         <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
           <StatCards count={cards.length}>
             {cards.map(({ key, ...card }) => (
-              <StatCard key={key} {...card} status={status} />
+              <StatCard key={key} {...card} compact status={status} />
             ))}
           </StatCards>
           <DataTable
@@ -573,11 +603,14 @@ export default function ClientsList() {
         <DialogContent
           aria-describedby={undefined}
           onInteractOutside={(event) => event.preventDefault()}
-          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-4 sm:p-6 [&>button:last-child]:hidden"
+          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
         >
-          <DialogTitle className="sr-only">Add New Client</DialogTitle>
+          <DialogHeader>
+            <DialogTitle>Add New Client</DialogTitle>
+          </DialogHeader>
           {adding && (
             <ClientForm
+              framed
               onClose={() => navigate("/clients")}
               onSaved={() => {
                 load();
@@ -587,6 +620,33 @@ export default function ClientsList() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* One client, over the list: everything on record, open to be changed. */}
+      <Dialog open={Boolean(viewing)} onOpenChange={(next) => !next && setViewing(null)}>
+        <DialogContent
+          aria-describedby={undefined}
+          onInteractOutside={(event) => event.preventDefault()}
+          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
+        >
+          <DialogHeader>
+            <DialogTitle>{viewing?.client.name}</DialogTitle>
+          </DialogHeader>
+          {viewing && (
+            <ClientForm
+              key={viewing.client.id + viewing.step}
+              framed
+              clientId={viewing.client.id}
+              initialStep={viewing.step}
+              onClose={() => setViewing(null)}
+              onSaved={load}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {listing && (
+        <ClientListWindow open client={listing.client} onClose={() => setListing(null)} rows={listing.client[listing.kind] || []} {...LISTS[listing.kind]} />
+      )}
     </div>
   );
 }

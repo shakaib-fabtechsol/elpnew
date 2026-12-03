@@ -42,7 +42,6 @@ import { amountValue } from "@/lib/money";
 import {
   Dialog,
   DialogContent,
-  DialogClose,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -406,10 +405,6 @@ export default function BonusSection({
             </>
           )}
         </div>
-        <DialogClose className="absolute end-5 top-5 rounded-md p-1 text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <X className="size-7" aria-hidden="true" />
-          <span className="sr-only">Close</span>
-        </DialogClose>
       </div>
 
       {/* The three stages: the request, management's decision, and the
@@ -819,7 +814,7 @@ export default function BonusSection({
       <CardContent className="space-y-4 p-4 sm:p-6">
         {/* Opened over the page, so the list it is filed into stays behind. */}
         <Dialog open={Boolean(adding)} onOpenChange={(o) => !o && close()}>
-          <DialogContent hideClose className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
+          <DialogContent className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
             {form}
             <Dialog open={showHistory} onOpenChange={setShowHistory}>
               <DialogContent className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">

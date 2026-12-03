@@ -2,7 +2,26 @@ import { useState } from "react";
 import { Filter } from "lucide-react";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
+import { sortRows } from "@/lib/sorting";
 import { filterChips, withoutChip } from "@/lib/filterChips";
+
+/** The day a request was made, whatever its kind calls the column. */
+const REQUEST_DATE = ["Request Date", "Bonus Date", "Commission Date"];
+
+/** Request Date first, then the request, its amount and its status last. */
+function inOrder(columns) {
+  const date = columns.find((column) => REQUEST_DATE.includes(column.header));
+  if (!date) return columns;
+  const ends = (column) => (column.key === "actions" ? 3 : column.key === "status" ? 2 : column.sort === "money" ? 1 : 0);
+  const rest = columns.filter((column) => column !== date);
+  return [date, ...rest.map((column, at) => ({ column, at })).sort((a, b) => ends(a.column) - ends(b.column) || a.at - b.at).map((one) => one.column)];
+}
+
+/** The latest request first. */
+function newestFirst(rows, columns) {
+  const date = columns.find((column) => REQUEST_DATE.includes(column.header));
+  return date ? sortRows(rows, { ...date, sort: "date" }, "desc", "date") : rows;
+}
 
 /**
  * A list of requests in the system's one table: search, Filters, rows per
@@ -66,9 +85,9 @@ export default function RequestTable({
 
   return (
     <DataTable
-      columns={columns}
+      columns={inOrder(columns)}
       dataset={dataset}
-      data={shown}
+      data={newestFirst(shown, columns)}
       itemLabel={itemLabel}
       // Every list of requests searches the same way and says so the same
       // way: one smart search across the row, as the Requests page draws it.

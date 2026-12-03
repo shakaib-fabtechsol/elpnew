@@ -14,7 +14,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogClose,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -1590,10 +1589,6 @@ export default function EntitlementTab({
                 </>
               )}
             </div>
-            <DialogClose className="absolute end-5 top-5 rounded-md p-1 text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <X className="size-7" aria-hidden="true" />
-              <span className="sr-only">Close</span>
-            </DialogClose>
           </div>
 
           <AdvanceSteps active={stage} onChange={setStage} steps={sheetSteps} />
@@ -2799,7 +2794,6 @@ export default function EntitlementTab({
       {/* Opened over the page, so the list it is filed into stays behind. */}
       <Dialog open={Boolean(adding)} onOpenChange={(o) => !o && close()}>
         <DialogContent
-          hideClose={Boolean(sheet)}
           className="max-h-[90vh] w-[95vw] max-w-[1700px] overflow-y-auto"
         >
           {!sheet && (

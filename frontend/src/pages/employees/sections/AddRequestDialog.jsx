@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Banknote,
-  Bot,
   CalendarDays,
   Check,
   ChevronDown,
@@ -36,6 +35,9 @@ import { unifiedApi, valuesOf } from "@/lib/api/modules/unified";
 import { cn } from "@/lib/utils";
 import { startMonths } from "../loanData";
 import { InvoiceStrip } from "./InvoiceIntake";
+import EmployeeOffboardingSection from "@/pages/offboarding/EmployeeOffboardingSection";
+import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { money } from "@/lib/money";
 import { StatusPill } from "./RequestsHub";
 import { REQUEST_GROUPS, REQUEST_TYPES, groupOf, longDate, omr, typesIn } from "../requestsHub";
 
@@ -214,6 +216,9 @@ const EMPTY = {
   values: {},
 };
 
+/** The choice that opens End of Service rather than a request form. */
+const LEAVING = "leaving";
+
 export default function AddRequestDialog({ open, onOpenChange, employee, history = [], onCreated }) {
   const employeeId = employee?.id ?? null;
   const [mode, setMode] = useState(EMPTY.mode); // "smart" | "browse"
@@ -228,6 +233,8 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   const [formError, setFormError] = useState("");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(""); // "reading" | "retyping" | "sending"
+  // End of Service chosen: the employee's own cases, in place of a form.
+  const [leaving, setLeaving] = useState(false);
   const [created, setCreated] = useState(null);
   const [notice, setNotice] = useState(""); // "restored" | "saved"
   // "Draft saved" goes after two seconds; "restored" stays, with its Discard.
@@ -250,6 +257,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
   const reset = () => {
     restore(EMPTY);
+    setLeaving(false);
     setFile(null);
     setErrors({});
     setFormError("");
@@ -320,7 +328,9 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
   // A type picked by hand: the same form for that type, keeping what carries over.
   const chooseType = async (type) => {
-    if (!type || busy || type === draft?.type) return;
+    if (!type || busy) return;
+    setLeaving(false);
+    if (type === draft?.type) return;
     setBusy("retyping");
     try {
       const next = await unifiedApi.retype({
@@ -412,7 +422,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   };
 
   const reviewing = mode === "browse" || stage === "review";
-  const typeShown = draft?.type && groupOf(draft.type) === group ? draft.type : null;
+  const typeShown = !leaving && draft?.type && groupOf(draft.type) === group ? draft.type : null;
   const typeMeta = typeShown ? REQUEST_TYPES[typeShown] : null;
   const myHistory = typeShown ? history.filter((row) => row.type === typeShown) : [];
   const groupMeta = REQUEST_GROUPS.find((one) => one.key === group) || REQUEST_GROUPS[0];
@@ -499,7 +509,13 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   </Note>
                 )}
 
-                <GroupTabs value={group} onChange={setGroup} />
+                <GroupTabs
+                  value={group}
+                  onChange={(next) => {
+                    setGroup(next);
+                    setLeaving(false);
+                  }}
+                />
 
                 {/* Request Details: the kinds of this category as one row of
                     choices, and a document to go with the request beside them. */}
@@ -510,8 +526,12 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   </h3>
                   <div className="flex flex-wrap items-center gap-x-1 gap-y-2 rounded-xl border border-container-border bg-slate-50/60 p-1.5">
                     <div role="radiogroup" aria-label={groupMeta.label + " request type"} className="flex flex-wrap items-center gap-1">
-                      {typesIn(group).map((type) => {
-                        const on = typeShown === type.key;
+                      {[
+                        ...typesIn(group),
+                        // Non-financial: resignation and the cases that follow it.
+                        ...(group === "administrative" && employee ? [{ key: LEAVING, label: "End of Service" }] : []),
+                      ].map((type) => {
+                        const on = type.key === LEAVING ? leaving : typeShown === type.key;
                         return (
                           <button
                             key={type.key}
@@ -519,7 +539,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                             role="radio"
                             aria-checked={on}
                             disabled={Boolean(busy)}
-                            onClick={() => chooseType(type.key)}
+                            onClick={() => (type.key === LEAVING ? setLeaving(true) : chooseType(type.key))}
                             className={cn(
                               "inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                               on ? "bg-blue-100/80 font-bold text-primary" : "font-medium text-primary/85 hover:bg-white"
@@ -558,6 +578,15 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                     {file && <FileChip name={file.name} onRemove={() => setFile(null)} />}
                   </div>
                 </section>
+
+                {leaving && (
+                  <EmployeeOffboardingSection
+                    key={employee.id}
+                    employee={employee}
+                    self={CURRENT_USER.employeeId === employee.id}
+                    onLeave={close}
+                  />
+                )}
 
                 {/* An uploaded invoice, as the design shows it - and a duplicate at once. */}
                 {typeShown && draft?.invoice && busy !== "retyping" && <InvoiceStrip invoice={draft.invoice} risk={draft.risk} />}
@@ -1000,7 +1029,6 @@ const HISTORY_SHOWN = 4;
 /** The employee's earlier requests of this kind: the latest few, and View All for the rest. */
 function TypeHistory({ label, rows }) {
   const [all, setAll] = useState(false);
-  const detailLabel = rows[0]?.detailLabel || "Details";
   const shown = all ? rows : rows.slice(0, HISTORY_SHOWN);
   return (
     <section aria-label={label + " history"} className="rounded-xl border border-container-border bg-card">
@@ -1024,20 +1052,21 @@ function TypeHistory({ label, rows }) {
             <table className="sheet-table w-full text-sm">
               <thead>
                 <tr className="bg-table-head text-start text-xs font-semibold text-table-head-ink">
-                  <th className="px-3 py-2 text-start">#</th>
-                  <th className="px-3 py-2 text-start">Requested Date</th>
-                  <th className="px-3 py-2 text-end">Amount (OMR)</th>
-                  <th className="px-3 py-2 text-start">{detailLabel}</th>
+                  <th className="w-[20%] px-3 py-2">Request Date</th>
+                  <th className="px-3 py-2">Request</th>
+                  <th className="w-[20%] px-3 py-2">Amount</th>
                   <th className="px-3 py-2 text-start">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((row, index) => (
+                {shown.map((row) => (
                   <tr key={row.id} className="border-b border-container-border last:border-0">
-                    <td className="px-3 py-2 text-primary/80">{index + 1}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-record-link">{longDate(row.date) || "–"}</td>
-                    <td className="numeric-value px-3 py-2 text-end text-primary">{row.amount != null ? omr(row.amount) : "–"}</td>
-                    <td className="px-3 py-2 text-primary">{row.detail || "–"}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-primary">{longDate(row.date) || "—"}</td>
+                    <td className="px-3 py-2 text-primary">
+                      <p className="numeric-value font-medium">{row.number || "—"}</p>
+                      {row.detail && <p className="text-xs text-muted-foreground">{row.detail}</p>}
+                    </td>
+                    <td className="numeric-value whitespace-nowrap px-3 py-2 text-primary">{row.amount != null ? money(row.amount) : "—"}</td>
                     <td className="px-3 py-2">
                       <StatusPill status={row.status} />
                     </td>
@@ -1059,9 +1088,6 @@ function Recommendations({ items }) {
       <p className="mb-3 flex items-center gap-2 font-bold text-blue-800">
         <Sparkles className="size-5" aria-hidden="true" />
         AI Recommendations
-        <span aria-hidden="true" className="ms-auto flex size-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-blue-100">
-          <Bot className="size-5 text-[#0b2447]" strokeWidth={1.75} />
-        </span>
       </p>
       <ul className="space-y-3 text-sm text-primary">
         {items.map((item) => (

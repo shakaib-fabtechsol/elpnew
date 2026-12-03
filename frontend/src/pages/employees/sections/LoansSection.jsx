@@ -42,7 +42,6 @@ import { cn } from "@/lib/utils";
 import { Rial } from "@/components/shared/Rial";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -512,10 +511,6 @@ export default function LoansSection({
                 </>
               )}
             </div>
-            <DialogClose className="absolute end-5 top-5 rounded-md p-1 text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <X className="size-7" aria-hidden="true" />
-              <span className="sr-only">Close</span>
-            </DialogClose>
           </div>
 
           {/* The three stages of the request. The financial department's
@@ -928,7 +923,7 @@ export default function LoansSection({
     <div className="space-y-6">
       {/* Opened over the page, so the list it is filed into stays behind. */}
       <Dialog open={Boolean(adding)} onOpenChange={(o) => !o && closeAdd()}>
-        <DialogContent hideClose className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
           {form}
           <Dialog open={showHistory} onOpenChange={setShowHistory}>
             <DialogContent className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">

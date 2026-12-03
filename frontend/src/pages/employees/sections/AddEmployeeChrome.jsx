@@ -73,31 +73,30 @@ export function EmployeeSummaryCard({ values, nonOmani, employeeNo, photoUrl, on
   return (
     <section
       aria-label="Employee summary"
-      className="flex flex-wrap items-center gap-y-3 rounded-xl border border-container-border bg-card px-5 py-4"
+      className="flex items-center overflow-x-auto rounded-xl border border-container-border bg-card px-5 py-3"
     >
-      <div className="flex items-center gap-3 pe-6">
+      <div className="flex shrink-0 items-center gap-3 pe-4">
         {photoUrl ? (
-          <img src={photoUrl} alt="" className="size-14 shrink-0 rounded-full object-cover" />
+          <img src={photoUrl} alt="" className="size-10 shrink-0 rounded-full object-cover" />
         ) : (
-          <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-blue-50 text-lg font-bold text-primary">
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-primary">
             {initials(values.employeeName) || "?"}
           </span>
         )}
-        <div>
-          <p className="text-lg font-bold leading-tight text-blue-800">{name}</p>
-          <p className="numeric-value text-sm text-muted-foreground">{employeeNo}</p>
-        </div>
+        {/* Name and number on the one line with the rest. */}
+        <p className="whitespace-nowrap text-base font-bold text-blue-800">{name}</p>
+        <p className="numeric-value whitespace-nowrap text-sm text-muted-foreground">{employeeNo}</p>
       </div>
       {/* Subtle rules between the facts, and no icons: it is read across. */}
       {facts.map((fact, index) => (
         <span
           key={index}
-          className="border-s border-container-border px-5 text-sm font-semibold text-primary"
+          className="shrink-0 whitespace-nowrap border-s border-container-border px-4 text-sm font-semibold text-primary"
         >
           {fact || "–"}
         </span>
       ))}
-      <Button type="button" variant="outline" className="ms-auto" onClick={onEditSetup}>
+      <Button type="button" variant="outline" className="ms-auto shrink-0" onClick={onEditSetup}>
         <Pencil className="me-2 size-4" aria-hidden="true" />
         Edit Setup
       </Button>

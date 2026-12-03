@@ -314,7 +314,7 @@ export default function GeneralRequestSection({
     <div className="space-y-6">
       {/* Opened over the page, so the list it is filed into stays behind it. */}
       <Dialog open={adding} onOpenChange={(o) => !o && clear()}>
-        <DialogContent hideClose className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[92vw] max-w-7xl overflow-y-auto">
         <div className="space-y-6">
           <SheetHead
             icon={KIND_ICON[kind] || FilePenLine}

@@ -6,9 +6,9 @@ import {
   Clock3,
   Layers,
   LayoutGrid,
+  Paperclip,
   Pause,
   Tags,
-  UserRound,
 } from "lucide-react";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { filterChips, withoutChip } from "@/lib/filterChips";
+import { money } from "@/lib/money";
 import useDataset from "@/lib/api/useDataset";
 import { useAdvances } from "@/lib/advances/context";
 import { useBonuses } from "@/lib/bonuses/context";
@@ -37,6 +38,7 @@ import {
   detailsOf,
   longDate,
   omr,
+  standingOf,
   timelineOf,
 } from "../requestsHub";
 
@@ -135,16 +137,22 @@ const matches = (row, filters) =>
   (!filters.status?.length || filters.status.includes(row.status)) &&
   inPeriod(row.date, filters.period);
 
+/** What comes with a cell's main fact: smaller and lighter, under it. */
+function Secondary({ children }) {
+  return children ? <p className="text-xs text-muted-foreground">{children}</p> : null;
+}
+
 export default function RequestsHub({
   // One employee's requests; everybody's (that the user may see) without.
   employee,
-  // The firm's list names whose request each row is.
+  // The firm's list is searched by employee too.
   showEmployee = false,
   // What View Details opens. Without it, the read-only details window.
   onView,
   itemLabel = "requests",
 }) {
-  const { rows, dataset } = useRequestRows(employee);
+  const { rows: listed, dataset } = useRequestRows(employee);
+  const rows = listed.map((row) => ({ ...row, standing: standingOf(row) }));
   const [filters, setFilters] = useState({});
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
@@ -195,90 +203,149 @@ export default function RequestsHub({
         }
   );
 
-  // The client's sheet: type, category and summary in one first column, the
-  // type opening the request - so no sequence and no Details column.
+  // Five columns, in the client's order; the payment date, the attachments
+  // and the related file are there to be turned on from Columns. What each is
+  // read by is bold, what comes with it smaller and lighter underneath.
   const columns = [
+    {
+      key: "number",
+      header: "Request No.",
+      width: "16%",
+      align: "start",
+      sort: "text",
+      hideable: false,
+      exportValue: (row) => [row.number, longDate(row.date)].filter(Boolean).join(" · "),
+      render: (value, row) => (
+        <>
+          <p className="numeric-value whitespace-nowrap font-semibold text-primary">{value || "—"}</p>
+          <Secondary>{longDate(row.date)}</Secondary>
+        </>
+      ),
+    },
     {
       key: "typeLabel",
       header: "Request",
-      width: showEmployee ? "34%" : "44%",
+      width: "30%",
+      align: "start",
       sort: "text",
-      hideable: false,
-      exportValue: (row) =>
-        [row.typeLabel + (row.number ? " (" + row.number + ")" : ""), row.category, row.summary]
-          .filter(Boolean)
-          .join(" · "),
+      exportValue: (row) => [row.typeLabel, row.summary, row.category, row.employee].filter(Boolean).join(" · "),
       render: (value, row) => {
         const Icon = REQUEST_TYPES[row.type]?.icon || Layers;
         return (
           <div className="flex items-start gap-2.5">
             <Icon className="mt-0.5 size-[18px] shrink-0 text-primary/80" strokeWidth={1.6} aria-hidden="true" />
             <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => view(row)}
-                  className="text-start font-semibold text-primary hover:text-record-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {value}
-                  <span className="sr-only"> {row.number} - open the request</span>
-                </button>
-                {row.category && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-primary/70">
-                    {row.category}
-                  </span>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => view(row)}
+                className="text-start font-semibold text-primary hover:text-record-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {value}
+                <span className="sr-only"> {row.number} - open the request</span>
+              </button>
               {row.summary && <p className="line-clamp-2 text-xs text-primary/70">{row.summary}</p>}
+              <Secondary>{[row.category, row.employee].filter(Boolean).join(" · ")}</Secondary>
             </div>
           </div>
         );
       },
     },
-    showEmployee && {
-      key: "employee",
-      header: "Employee",
-      width: "16%",
-      sort: "text",
-      render: (value) => (
-        <span className="flex items-center gap-2 font-medium text-primary">
-          <UserRound className="size-4 shrink-0 text-primary/50" strokeWidth={1.75} aria-hidden="true" />
-          {value || "–"}
-        </span>
-      ),
-    },
-    {
-      key: "date",
-      header: "Request Date",
-      width: "11%",
-      sort: "date",
-      exportValue: (row) => longDate(row.date),
-      render: (value) => <span className="whitespace-nowrap">{longDate(value) || "–"}</span>,
-    },
-    {
-      key: "amount",
-      header: "Amount (OMR)",
-      width: "10%",
-      sort: "money",
-      exportValue: (row) => omr(row.amount),
-      cellClassName: "text-end",
-      render: (value) =>
-        value != null ? (
-          <span className="numeric-value font-bold text-emerald-700">{omr(value)}</span>
-        ) : (
-          <span className="text-muted-foreground">–</span>
-        ),
-    },
     {
       key: "status",
       header: "Status",
-      width: "11%",
+      width: "20%",
+      align: "start",
       sort: "status",
       sortOrder: ["On Hold", "Pending", "Approved", "Rejected"],
-      exportValue: (row) => row.statusLabel,
-      render: (value, row) => <StatusPill status={value} label={row.statusLabel} />,
+      exportValue: (row) =>
+        [row.statusLabel, row.standing.handler, longDate(row.standing.handledOn), row.standing.reason].filter(Boolean).join(" · "),
+      render: (value, row) => {
+        const { handler, handledOn, reason } = row.standing;
+        return (
+          <div className="min-w-0 space-y-1">
+            <StatusPill status={value} />
+            <Secondary>{[handler, longDate(handledOn)].filter(Boolean).join(" · ")}</Secondary>
+            {reason && <p className="line-clamp-2 text-xs text-red-700">{reason}</p>}
+          </div>
+        );
+      },
     },
-  ].filter(Boolean);
+    {
+      key: "amount",
+      header: "Amount",
+      width: "16%",
+      align: "end",
+      sort: "money",
+      exportValue: (row) => omr(row.standing.requested),
+      render: (_, row) => {
+        const { requested, approved } = row.standing;
+        if (requested == null) return <span className="text-muted-foreground">—</span>;
+        return (
+          <>
+            <p className="numeric-value whitespace-nowrap font-semibold text-primary">{money(requested)}</p>
+            {approved != null && (
+              <p className="numeric-value whitespace-nowrap text-xs text-emerald-700">Approved {money(approved)}</p>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      key: "decision",
+      header: "Decision",
+      width: "14%",
+      align: "start",
+      sort: "text",
+      sortValue: (row) => row.standing.decision,
+      exportValue: (row) => [row.standing.decision, longDate(row.standing.decidedOn)].filter(Boolean).join(" · "),
+      render: (_, row) => {
+        const { decision, decidedOn } = row.standing;
+        if (!decision) return <span className="text-muted-foreground">—</span>;
+        return (
+          <>
+            <p className={cn("font-semibold", decision === "Approved" ? "text-emerald-700" : "text-red-700")}>{decision}</p>
+            <Secondary>{longDate(decidedOn)}</Secondary>
+          </>
+        );
+      },
+    },
+    {
+      key: "paidOn",
+      header: "Payment Date",
+      hidden: true,
+      align: "end",
+      sort: "date",
+      sortValue: (row) => row.standing.paidOn,
+      exportValue: (row) => longDate(row.standing.paidOn),
+      render: (_, row) => <span className="whitespace-nowrap">{longDate(row.standing.paidOn) || "—"}</span>,
+    },
+    {
+      key: "attachments",
+      header: "Attachments",
+      hidden: true,
+      align: "start",
+      sort: false,
+      exportValue: (row) => row.standing.attachments.join(", "),
+      render: (_, row) =>
+        row.standing.attachments.length
+          ? row.standing.attachments.map((name) => (
+              <p key={name} className="max-w-48 truncate text-xs text-primary" title={name}>
+                {name}
+              </p>
+            ))
+          : "—",
+    },
+    {
+      key: "fileNo",
+      header: "Related File No.",
+      hidden: true,
+      align: "start",
+      sort: "text",
+      sortValue: (row) => row.standing.fileNo,
+      exportValue: (row) => row.standing.fileNo,
+      render: (_, row) => row.standing.fileNo || "—",
+    },
+  ];
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -291,6 +358,7 @@ export default function RequestsHub({
       <DataTable
         columns={columns}
         data={shown}
+        tableId="requests"
         dataset={dataset}
         itemLabel={itemLabel}
         keepOrder
@@ -324,6 +392,9 @@ export function RequestDetailsDialog({ request, onClose }) {
   const Icon = (request && REQUEST_TYPES[request.type]?.icon) || Layers;
   const facts = request ? detailsOf(request) : [];
   const events = request ? timelineOf(request) : [];
+  const standing = request ? standingOf(request) : null;
+  // The decisions taken on it, out of everything that has happened to it.
+  const approvals = events.filter((event) => /approv|reject|return|decid|declin/i.test(event.title));
 
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => !open && onClose()}>
@@ -341,13 +412,13 @@ export function RequestDetailsDialog({ request, onClose }) {
       >
         {request && (
           <>
-            <DialogHeader className="rounded-t-lg bg-primary px-6 py-4 text-start text-primary-foreground">
+            <DialogHeader>
               <DialogTitle className="flex items-center gap-2.5 text-lg font-bold">
                 <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                 {request.typeLabel}
                 {request.number && <span className="numeric-value font-semibold opacity-80">· {request.number}</span>}
               </DialogTitle>
-              <DialogDescription className="text-primary-foreground/80">
+              <DialogDescription>
                 {request.category} request{request.employee ? " · " + request.employee : ""}
               </DialogDescription>
             </DialogHeader>
@@ -356,10 +427,14 @@ export function RequestDetailsDialog({ request, onClose }) {
               <dl className="grid gap-x-6 gap-y-4 rounded-xl border border-container-border bg-slate-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Fact label="Request No.">{request.number || "–"}</Fact>
                 <Fact label="Request Date">{longDate(request.date) || "–"}</Fact>
-                <Fact label="Amount (OMR)">{request.amount != null ? omr(request.amount) : "–"}</Fact>
+                <Fact label="Submitted By">{request.employee || "—"}</Fact>
                 <Fact label="Status">
                   <StatusPill status={request.status} label={request.statusLabel} />
                 </Fact>
+                <Fact label="Requested Amount">{standing.requested != null ? money(standing.requested) : "—"}</Fact>
+                <Fact label="Approved Amount">{standing.approved != null ? money(standing.approved) : "—"}</Fact>
+                <Fact label="Decision">{[standing.decision, longDate(standing.decidedOn)].filter(Boolean).join(" · ") || "—"}</Fact>
+                <Fact label="Payment">{standing.paidOn ? "Paid · " + longDate(standing.paidOn) : "—"}</Fact>
               </dl>
 
               {request.summary && (
@@ -382,33 +457,61 @@ export function RequestDetailsDialog({ request, onClose }) {
                 </section>
               )}
 
-              {events.length > 0 && (
-                <section aria-label="Timeline">
-                  <h3 className="mb-3 text-sm font-bold text-primary">Timeline</h3>
-                  <ol className="space-y-0">
-                    {events.map((event, index) => (
-                      <li key={index} className="relative flex gap-3 pb-4 last:pb-0">
-                        {index < events.length - 1 && (
-                          <span aria-hidden="true" className="absolute start-[7px] top-4 h-full w-px bg-container-border" />
-                        )}
-                        <span aria-hidden="true" className="relative mt-1 size-[15px] shrink-0 rounded-full border-2 border-primary bg-card" />
-                        <div className="min-w-0 text-sm">
-                          <p className="font-semibold text-primary">{event.title}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {[longDate(event.at), event.by].filter(Boolean).join(" · ")}
-                          </p>
-                          {event.note && <p className="mt-1 text-primary/80">{event.note}</p>}
-                        </div>
+              {standing.reason && (
+                <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
+                  <span className="font-semibold">Remarks: </span>
+                  {standing.reason}
+                </p>
+              )}
+
+              {standing.attachments.length > 0 && (
+                <section aria-label="Attachments">
+                  <h3 className="mb-3 text-sm font-bold text-primary">Attachments</h3>
+                  <ul className="space-y-1.5 text-sm text-primary">
+                    {standing.attachments.map((name) => (
+                      <li key={name} className="flex items-center gap-2">
+                        <Paperclip className="size-4 shrink-0 text-primary/60" aria-hidden="true" />
+                        {name}
                       </li>
                     ))}
-                  </ol>
+                  </ul>
                 </section>
               )}
+
+              <History title="Approval History" events={approvals} />
+              <History title="Action History" events={events} />
             </div>
           </>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What has happened to the request, as a track of dated steps. */
+function History({ title, events }) {
+  if (!events.length) return null;
+  return (
+    <section aria-label={title}>
+      <h3 className="mb-3 text-sm font-bold text-primary">{title}</h3>
+      <ol className="space-y-0">
+        {events.map((event, index) => (
+          <li key={index} className="relative flex gap-3 pb-4 last:pb-0">
+            {index < events.length - 1 && (
+              <span aria-hidden="true" className="absolute start-[7px] top-4 h-full w-px bg-container-border" />
+            )}
+            <span aria-hidden="true" className="relative mt-1 size-[15px] shrink-0 rounded-full border-2 border-primary bg-card" />
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold text-primary">{event.title}</p>
+              <p className="text-xs text-muted-foreground">
+                {[longDate(event.at), event.by].filter(Boolean).join(" · ")}
+              </p>
+              {event.note && <p className="mt-1 text-primary/80">{event.note}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

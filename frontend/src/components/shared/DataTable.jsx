@@ -25,7 +25,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
   Columns3,
+  GripVertical,
   Plus,
   X,
 } from "lucide-react";
@@ -41,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toCsv, downloadCsv } from "@/lib/csv";
 import { smartSearch } from "@/lib/search/smartSearch";
+import { useTableColumns } from "@/lib/tableColumns";
 import { sortTypeOf, sortRows, nextSort } from "@/lib/sorting";
 import { SortButton } from "./SortMark";
 import EmptyState from "./EmptyState";
@@ -102,14 +105,18 @@ export default function DataTable({
   // The Columns menu, for choosing which columns show.
   showColumns = true,
   /**
-   * "sheet": the table as the client's Employees sheet draws it - centred
-   * bold headings, a thin rule between columns, plain white rows, content in
-   * the middle of each cell, and the Additional Columns strip as a box of its
-   * own under the table. A column says `align: "center"` to centre its cells.
+   * "sheet": the table as the client's Employees sheet draws it - bold
+   * headings, a thin rule between columns, plain white rows, and the
+   * Additional Columns strip as a box of its own under the table. Columns
+   * align by what they hold (lib/tableAlign.js); a column says `align:
+   * "start" | "end" | "center"` only where its values cannot be told by.
    */
   look = "sheet",
   itemLabel,
   exportFileName = "export.csv",
+  // What this table's column choices are kept under, where one file name is
+  // shared by two tables on a page.
+  tableId,
   onAdd,
   addLabel = "Add",
   // Further ways to add, as [{ label, onClick }], before the main one.
@@ -196,25 +203,23 @@ export default function DataTable({
   const [columnFilters, setColumnFilters] = useState({});
 
   /**
-   * Which columns are hidden. A column marked `hidden: true` starts hidden and
-   * can be turned on from Columns; a column marked `hideable: false` (the
-   * record's own name or number, usually the first) is always shown. Held
-   * here, so it survives a Retry and a page change like the rest of the view.
+   * Which columns show, and in what order - kept for each person, so a table
+   * comes back as they left it (lib/tableColumns.js). A column marked
+   * `hidden: true` starts hidden and can be turned on from Columns; a column
+   * marked `hideable: false` (the record's own name or number, usually the
+   * first) is always shown, and the actions column stays last.
    */
-  const [hiddenKeys, setHiddenKeys] = useState(
-    () => new Set(columns.filter((column) => column.hidden).map((column) => column.key))
-  );
-  const hideable = (column, index) =>
-    column.hideable !== false && index !== 0 && column.key !== "actions" && Boolean(column.header);
-  const shownColumns = columns.filter((column) => !hiddenKeys.has(column.key));
+  const { hiddenKeys, ordered, toggleColumn, moveColumn, resetColumns, customised } =
+    useTableColumns(columns, tableId || exportFileName);
+  const hideable = (column) =>
+    column.hideable !== false &&
+    column !== columns[0] &&
+    column.key !== "actions" &&
+    Boolean(column.header);
+  const movable = (column) => column.key !== "actions" && Boolean(column.header);
+  const [dragged, setDragged] = useState(null);
+  const shownColumns = ordered.filter((column) => !hiddenKeys.has(column.key));
   const optionalColumns = columns.filter((column) => column.optional);
-  const toggleColumn = (key) =>
-    setHiddenKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   // Column key and direction, or null while the table is in its natural order.
   const [sort, setSort] = useState(null);
 
@@ -430,21 +435,62 @@ export default function DataTable({
                     />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-60">
-                  <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+                <DropdownMenuContent align="start" className="max-h-[70vh] w-72 overflow-y-auto">
+                  <DropdownMenuLabel>Show and arrange columns</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {columns.map((column, index) =>
-                    hideable(column, index) ? (
+                  {ordered.filter(movable).map((column, at, list) => (
+                    <div
+                      key={column.key}
+                      draggable
+                      onDragStart={() => setDragged(column.key)}
+                      onDragEnd={() => setDragged(null)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={() => dragged && moveColumn(dragged, column.key)}
+                      className={cn("flex items-center rounded-md", dragged === column.key && "opacity-50")}
+                    >
+                      <GripVertical className="size-4 shrink-0 cursor-grab text-primary/40" aria-hidden="true" />
                       <DropdownMenuCheckboxItem
-                        key={column.key}
+                        className="min-w-0 flex-1"
                         checked={!hiddenKeys.has(column.key)}
+                        disabled={!hideable(column)}
                         // Stays open, so several can be changed at once.
                         onSelect={(event) => event.preventDefault()}
                         onCheckedChange={() => toggleColumn(column.key)}
                       >
                         {column.header}
                       </DropdownMenuCheckboxItem>
-                    ) : null
+                      {[-1, 1].map((step) => (
+                        <DropdownMenuItem
+                          key={step}
+                          className="shrink-0 px-1.5"
+                          disabled={!list[at + step]}
+                          aria-label={(step < 0 ? "Move up: " : "Move down: ") + column.header}
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            moveColumn(column.key, list[at + step].key);
+                          }}
+                        >
+                          {step < 0 ? (
+                            <ChevronUp className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="size-3.5" aria-hidden="true" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </div>
+                  ))}
+                  {customised && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          resetColumns();
+                        }}
+                      >
+                        Reset to default
+                      </DropdownMenuItem>
+                    </>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -503,7 +549,7 @@ export default function DataTable({
                     Export current view ({orderedData.length})
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onSelect={() => downloadCsv(toCsv(columns, data), exportFileName)}
+                    onSelect={() => downloadCsv(toCsv(ordered, data), exportFileName)}
                   >
                     Export all {itemLabel || "records"} ({data.length})
                   </DropdownMenuItem>
@@ -643,18 +689,15 @@ export default function DataTable({
                           // Top, not middle: where one heading wraps, the
                           // short ones beside it still start on its first line.
                           look === "sheet"
-                            ? "border-e border-container-border px-4 py-3 text-center align-middle text-[15px] font-bold text-primary last:border-e-0"
+                            ? "border-e border-container-border px-4 py-3 text-start align-middle text-[15px] font-bold text-primary last:border-e-0"
                             : "px-4 py-3 text-start align-top text-[13px] font-semibold text-table-head-ink",
-                          column.className,
-                          // The sheet centres every heading, whichever way
-                          // its column's figures read.
-                          look === "sheet" && "text-center"
+                          column.className
                         )}
+                        data-type={column.align}
                         style={{ width: column.width }}
                       >
                         {sortTypes[column.key] ? (
                           <SortButton
-                            className={look === "sheet" ? "text-center" : undefined}
                             onSort={() => toggleSort(column.key)}
                             direction={
                               sort?.key === column.key ? sort.direction : null
@@ -763,8 +806,7 @@ export default function DataTable({
                             className={cn(
                               look === "sheet"
                                 ? cn(
-                                    "border-e border-container-border px-4 py-3 align-middle text-sm last:border-e-0",
-                                    column.align === "center" ? "text-center" : "text-start"
+                                    "border-e border-container-border px-4 py-3 text-start align-middle text-sm last:border-e-0"
                                   )
                                 : "px-4 py-4 align-top text-start text-sm",
                               column.cellClassName

@@ -454,3 +454,47 @@ export function timelineOf(one) {
   if (paid) events.push({ at: paid, title: "Paid", by: r.paidBy || "Finance", note: r.reference || "" });
   return events;
 }
+
+/* ------------------------------------------------------------- the table */
+
+/** The papers a request was made with, and its payment's receipt, by name. */
+export function attachmentsOf(one) {
+  const r = one.record;
+  return [r.attachment, r.proof, r.document, r.receiptName].filter((name) => typeof name === "string" && name);
+}
+
+/**
+ * What the Requests table says of a request beyond its name: what was asked
+ * for and what was approved (an approval is not a payment, so the day it was
+ * paid is kept apart), the decision and its date, who dealt with it last and
+ * when, and why it was rejected or sent back.
+ */
+export function standingOf(one) {
+  const r = one.record;
+  const events = timelineOf(one);
+  const last = events[events.length - 1];
+  const decided = one.status === "Approved" || one.status === "Rejected";
+  const approved = one.status === "Approved";
+  const money = one.amount != null;
+  const requested = one.source === "assistance" ? num(r.requestedAmount) : one.source === "loan" ? one.amount : num(r.amount);
+  const granted = one.source === "assistance" || one.source === "loan" ? one.amount : num(r.approvedAmount ?? (approved ? r.amount : null));
+  const stopped = one.status === "Rejected" || one.status === "On Hold";
+  return {
+    requested: money ? requested : null,
+    approved: money && approved ? granted : null,
+    decision: decided ? one.status : "",
+    decidedOn: decided
+      ? r.decidedOn || r.decisionDate || r.decidedAt || (one.source === "leave" && r.reviewDate) || (events.findLast((event) => /approv|reject/i.test(event.title))?.at ?? "")
+      : "",
+    // Until somebody has acted on it, the employee's own submission is not
+    // a handler.
+    handler: events.length > 1 ? last.by : "",
+    handledOn: last?.at || "",
+    reason: stopped
+      ? r.rejectionReason || r.managementComment || r.managementNotes || r.comments || events.findLast((event) => event.note)?.note || ""
+      : "",
+    paidOn: r.paidOn || (one.source === "leave" ? "" : r.paymentDate) || r.disbursementDate || "",
+    attachments: attachmentsOf(one),
+    fileNo: r.caseFileNo || r.fileNo || "",
+  };
+}

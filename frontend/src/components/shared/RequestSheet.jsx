@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Check, ChevronRight, CloudUpload, Copy, History, X } from "lucide-react";
 import {
-  DialogClose,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -61,10 +60,6 @@ export function SheetHead({ icon, title, intro, employee, date, requestNo, payin
           </>
         )}
       </div>
-      <DialogClose className="absolute end-5 top-5 rounded-md p-1 text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <X className="size-7" aria-hidden="true" />
-        <span className="sr-only">Close</span>
-      </DialogClose>
     </div>
   );
 }

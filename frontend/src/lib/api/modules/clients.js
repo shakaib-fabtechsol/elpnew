@@ -11,15 +11,17 @@ export const POA_STATUSES = ["Available", "Not Available"];
 export const BRANCHES = ["All Branches", "Muscat", "Salalah"];
 export const LANGUAGES = ["Arabic", "English"];
 
-/** The upload cards of each type (sheet 5), the required ones first; the last is always "Add Other Document". */
+/** The upload cards of each type (sheet 5): its photo or logo, then the required papers; the last is always "Add Other Document". */
 export const CLIENT_DOCUMENTS = {
   Individual: [
+    { key: "photo", type: "Profile Photo", label: "Profile Photo", required: false },
     { key: "identity", type: "Identity Card", label: "Identity Card", note: "(Civil ID)", required: true },
     { key: "poa", type: "Power of Attorney", label: "Power of Attorney", note: "(POA)", required: true },
     { key: "contract", type: "Contract", label: "Contract", required: true },
     { key: "bank", type: "Bank Account Confirmation Letter", label: "Bank Account Confirmation Letter", required: true },
   ],
   Company: [
+    { key: "photo", type: "Company Logo", label: "Company Logo", required: false },
     { key: "cr", type: "Commercial Registration", label: "Commercial Registration", note: "(CR)", required: true },
     { key: "poa", type: "Power of Attorney", label: "Power of Attorney", note: "(POA)", required: true },
     { key: "chamber", type: "Chamber of Commerce Certificate", label: "Oman Chamber of Commerce & Industry Certificate", required: true },
@@ -29,6 +31,7 @@ export const CLIENT_DOCUMENTS = {
     { key: "bank", type: "Bank Account Confirmation Letter", label: "Bank Account Confirmation Letter", required: true },
   ],
   "Other Entity": [
+    { key: "photo", type: "Entity Logo", label: "Entity Logo", required: false },
     { key: "cr", type: "Commercial Registration", label: "Commercial Registration", note: "(CR)", required: true },
     { key: "poa", type: "Power of Attorney", label: "Power of Attorney", note: "(POA)", required: true },
     { key: "contract", type: "Contract", label: "Contract", required: true },

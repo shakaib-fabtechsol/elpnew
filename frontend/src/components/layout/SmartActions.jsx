@@ -1,12 +1,19 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, CircleCheck, CloudUpload, FileText, Info, Plus, Scale, Sparkles, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, ChevronDown, CircleCheck, ClipboardPlus, CloudUpload, FileText, Info, Plus, Scale, Sparkles, UserPlus, UserRound, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
 import { classifyPapers, handOver } from "@/lib/smartAdd";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { employeeRecords } from "@/pages/employees/employeeData";
 import AddRequestDialog from "@/pages/employees/sections/AddRequestDialog";
@@ -16,8 +23,8 @@ import { reloadDataset } from "@/lib/api/session";
 import { can } from "@/lib/access";
 
 /**
- * Smart Add and Smart Request, in the top bar of every page (the client's
- * Book1 sheet, December 2026): SADEED's two ways of adding anything.
+ * Smart Add and Smart Request, under + Create in the top bar of every page:
+ * SADEED's two ways of adding anything.
  *
  *   Smart Add       "What would you like to add?" - an employee, a business
  *                   partner, a client or a case. Employee and Client then
@@ -148,32 +155,28 @@ function SmartAddDialog({ open, onOpenChange }) {
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent hideClose className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0">
-        <div className="flex items-start gap-4 border-b border-container-border px-6 py-5">
-          {picked && (
-            <button
-              type="button"
-              onClick={reset}
-              aria-label="Back to the choices"
-              className="mt-3 rounded-md p-1.5 text-primary hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
-            </button>
-          )}
-          <span aria-hidden="true" className={cn("flex size-14 items-center justify-center rounded-xl", picked ? picked.tone : "bg-purple-50 text-purple-700")}>
-            {picked ? <PickedIcon className="size-7" /> : <Plus className="size-7" />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <DialogTitle className="text-2xl font-bold text-primary">{picked ? picked.title : "Smart Add"}</DialogTitle>
-            <DialogDescription className="text-primary/75">
-              {picked ? "Upload the documents. SADEED reads them and fills in the form." : "Add a new record to SADEED quickly and easily."}
-            </DialogDescription>
+      <DialogContent className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            {picked && (
+              <button
+                type="button"
+                onClick={reset}
+                aria-label="Back to the choices"
+                className="rounded-md p-1.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
+              </button>
+            )}
+            {picked ? <PickedIcon className="size-6" aria-hidden="true" /> : <Plus className="size-6" aria-hidden="true" />}
+            <div className="min-w-0">
+              <DialogTitle className="text-xl font-bold">{picked ? picked.title : "Smart Add"}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {picked ? "Upload the documents. SADEED reads them and fills in the form." : "Add a new record to SADEED quickly and easily."}
+              </DialogDescription>
+            </div>
           </div>
-          <DialogClose className="rounded-md p-1.5 text-primary hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <X className="size-5" aria-hidden="true" />
-            <span className="sr-only">Close</span>
-          </DialogClose>
-        </div>
+        </DialogHeader>
 
         {!picked && (
           <div className="space-y-6 px-6 py-6">
@@ -281,9 +284,12 @@ function SmartAddDialog({ open, onOpenChange }) {
               </p>
             )}
 
-            <div className="flex justify-end gap-3 border-t border-container-border pt-4">
-              <Button type="button" variant="cancel" onClick={reset}>
+            <div className="flex gap-3 border-t border-container-border pt-4">
+              <Button type="button" variant="outline" onClick={reset}>
                 Back
+              </Button>
+              <Button type="button" variant="cancel" className="ms-auto" onClick={() => close(false)}>
+                Cancel
               </Button>
               <Button type="button" onClick={proceed} disabled={busy || !items.length}>
                 Continue
@@ -312,34 +318,57 @@ function SmartRequestDialog({ open, onOpenChange }) {
   );
 }
 
+/**
+ * + Create: the one button the two are opened from, on every page. Smart
+ * Request is offered only to somebody with an employee record to ask from.
+ */
 export default function SmartActions() {
   const [adding, setAdding] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  // The menu closes before the window opens, and must not take the focus
+  // back from it.
+  const opening = useRef(false);
+  const pick = (open) => () => {
+    opening.current = true;
+    open(true);
+  };
   return (
-    <div className="hidden items-center gap-2 md:flex">
-      <button
-        type="button"
-        onClick={() => setAdding(true)}
-        title="Smart Add"
-        aria-label="Smart Add"
-        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-[#0b2447] px-3.5 text-sm font-semibold text-white hover:bg-[#0b2447]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Plus className="size-4" aria-hidden="true" />
-        {/* The words where the bar has room; the + alone where it has not. */}
-        <span className="hidden 2xl:inline">Smart Add</span>
-      </button>
-      {CURRENT_USER.employeeId && (
-        <button
-          type="button"
-          onClick={() => setRequesting(true)}
-          title="Smart Request"
-          aria-label="Smart Request"
-          className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-[#0b2447] bg-card px-3.5 text-sm font-semibold text-[#0b2447] hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <div className="flex items-center">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Create"
+            className="group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-[#0b2447] px-3.5 text-sm font-semibold text-white hover:bg-[#0b2447]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Create</span>
+            <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="w-56 p-1.5"
+          onCloseAutoFocus={(event) => {
+            if (opening.current) event.preventDefault();
+            opening.current = false;
+          }}
         >
-          <Plus className="size-4" aria-hidden="true" />
-          <span className="hidden 2xl:inline">Smart Request</span>
-        </button>
-      )}
+          <DropdownMenuItem onSelect={pick(setAdding)} className="gap-3 px-3 py-2.5 text-[15px] font-semibold text-primary">
+            <UserPlus className="size-5" aria-hidden="true" />
+            Smart Add
+          </DropdownMenuItem>
+          {CURRENT_USER.employeeId && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={pick(setRequesting)} className="gap-3 px-3 py-2.5 text-[15px] font-semibold text-primary">
+                <ClipboardPlus className="size-5" aria-hidden="true" />
+                Smart Request
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <SmartAddDialog open={adding} onOpenChange={setAdding} />
       {requesting && <SmartRequestDialog open={requesting} onOpenChange={setRequesting} />}
     </div>

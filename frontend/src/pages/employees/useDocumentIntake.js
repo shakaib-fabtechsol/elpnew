@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CONFIDENCE_FLOOR, extractDemo, intakeType, isEmptyValue, mapExtraction, needsReview, requiredFields } from "./documentIntake";
+import { CONFIDENCE_FLOOR, INTAKE_FIELDS, extractDemo, intakeType, isEmptyValue, mapExtraction, needsReview, requiredFields } from "./documentIntake";
 import { employeesApi } from "@/lib/api/modules/employees";
 
 // How long the demo takes to read a paper, so the step shows it working.
@@ -179,6 +179,15 @@ export function useDocumentIntake(formData, setFormData, saved = null) {
         : [meta[key].source]
     )
   );
+  /** What one paper's Review Required waits on: each field and its reading. */
+  const reviewOf = (fileName) =>
+    reviewKeys
+      .filter((key) =>
+        meta[key].status === "Conflict"
+          ? meta[key].candidates.some((candidate) => candidate.source === fileName)
+          : meta[key].source === fileName
+      )
+      .map((key) => ({ key, label: INTAKE_FIELDS[key]?.label || key, entry: meta[key] }));
   const shownDocs = docs.map((doc) =>
     doc.status === "processing" || doc.status === "failed"
       ? doc
@@ -198,6 +207,7 @@ export function useDocumentIntake(formData, setFormData, saved = null) {
     busy,
     settled,
     reviewKeys,
+    reviewOf,
     missingKeys,
     summary,
     upload,

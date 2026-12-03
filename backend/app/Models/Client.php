@@ -41,7 +41,7 @@ class Client extends Model
     ];
 
     /** Every paper a client can have filed. */
-    public const DOCUMENT_TYPES = ['Identity Card', 'Passport', 'Commercial Registration', 'Power of Attorney', 'Chamber of Commerce Certificate', 'Tax Certificate', 'VAT Certificate', 'Contract', 'Bank Account Confirmation Letter', 'Other'];
+    public const DOCUMENT_TYPES = ['Profile Photo', 'Company Logo', 'Entity Logo', 'Identity Card', 'Passport', 'Commercial Registration', 'Power of Attorney', 'Chamber of Commerce Certificate', 'Tax Certificate', 'VAT Certificate', 'Contract', 'Bank Account Confirmation Letter', 'Other'];
 
     /** A paper this close to its expiry is "expiring soon". */
     public const EXPIRING_DAYS = 30;

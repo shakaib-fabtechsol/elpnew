@@ -14,8 +14,13 @@ import { OffboardingStatus } from "./offboardingParts";
  * the way to start one - "Start Offboarding" for management, "Submit
  * Resignation" for the employee on their own profile.
  */
-export default function EmployeeOffboardingSection({ employee, self = false }) {
-  const navigate = useNavigate();
+export default function EmployeeOffboardingSection({ employee, self = false, onLeave }) {
+  const go = useNavigate();
+  // Shown inside a window, the window closes as a case is opened from it.
+  const navigate = (to) => {
+    onLeave?.();
+    go(to);
+  };
   const [cases, setCases] = useState([]);
   const [state, setState] = useState("loading");
   const [starting, setStarting] = useState(false);
