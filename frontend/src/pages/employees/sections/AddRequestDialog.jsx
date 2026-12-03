@@ -703,7 +703,7 @@ function ModeTabs({ mode, onSmart, onBrowse }) {
   const tab = (on) =>
     cn(
       "flex flex-1 items-center justify-center gap-2.5 rounded-lg px-4 py-2.5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      on ? "bg-primary text-primary-foreground shadow-sm" : "text-primary hover:bg-white"
+      on ? "bg-[#0b2447] text-white shadow-sm" : "text-primary hover:bg-white"
     );
   return (
     <div role="tablist" aria-label="How to add the request" className="mx-auto flex max-w-3xl gap-1 rounded-xl border border-container-border bg-blue-50/60 p-1">
