@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\FirmBankAccount;
 use App\Services\Documents\Standard\TextExtractor;
+use Database\Seeders\ClientInvoiceSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -149,7 +150,7 @@ class ClientTest extends ApiTestCase
             ->assertJsonPath('data.status', 'Expired');
     }
 
-    public function test_cases_and_invoices_are_empty_until_their_modules_keep_them(): void
+    public function test_cases_are_empty_until_their_module_keeps_them(): void
     {
         $id = $this->as('admin')->postJson($this->api('clients'), $this->company())
             ->assertJsonPath('data.invoiceTotals.unpaidCount', 0)
@@ -157,6 +158,24 @@ class ClientTest extends ApiTestCase
             ->json('data.id');
         $this->as('admin')->getJson($this->api('clients/'.$id.'/cases'))->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.executionOrders', 0);
         $this->as('admin')->getJson($this->api('clients/'.$id.'/invoices'))->assertOk()->assertJsonPath('data', []);
+    }
+
+    public function test_invoices_are_paid_or_unpaid_with_a_part_paid_one_unpaid_for_its_balance(): void
+    {
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company())->json('data.id');
+        $this->seed(ClientInvoiceSeeder::class);
+
+        $rows = $this->as('admin')->getJson($this->api('clients/'.$id.'/invoices'))->assertOk()->json('data');
+        $this->assertCount(8, $rows);
+        $partPaid = collect($rows)->firstWhere('amount', '2500.000');
+        $this->assertSame('650.000', $partPaid['unpaid']);
+        $this->assertNotEmpty($partPaid['fileNo']);
+
+        $this->as('admin')->getJson($this->api('clients/'.$id))
+            ->assertJsonPath('data.invoiceTotals.paidCount', 3)
+            ->assertJsonPath('data.invoiceTotals.paidAmount', 2850)
+            ->assertJsonPath('data.invoiceTotals.unpaidCount', 5)
+            ->assertJsonPath('data.invoiceTotals.unpaidAmount', 4200);
     }
 
     public function test_a_client_can_be_made_inactive(): void

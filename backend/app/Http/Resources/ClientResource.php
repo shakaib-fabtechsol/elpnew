@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Client;
+use App\Models\ClientInvoice;
 use Illuminate\Http\Request;
 
 /** @mixin Client */
@@ -17,10 +18,10 @@ class ClientResource extends ApiResource
             'hasContract' => $this->hasContract(),
             'hasPoa' => $this->hasPoa(),
             'cancelledAt' => $this->deleted_at?->format('Y-m-d'),
-            // Counted from the Cases and Billing modules once they keep their
-            // records in SADEED; none until then.
+            // Counted from the Cases module once it keeps its records in
+            // SADEED; none until then.
             'caseTotals' => ['total' => 0, 'active' => 0],
-            'invoiceTotals' => ['paidCount' => 0, 'paidAmount' => 0, 'unpaidCount' => 0, 'unpaidAmount' => 0],
+            'invoiceTotals' => $this->invoiceTotals(),
         ];
         if ($this->relationLoaded('contracts')) {
             $extra['contracts'] = ClientContractResource::collection($this->contracts->sortByDesc('effective_date')->values())->toArray($request);
@@ -40,5 +41,20 @@ class ClientResource extends ApiResource
         }
 
         return $extra;
+    }
+
+    /** Paid and unpaid, as the Invoices column shows them: a part-paid invoice counts as unpaid, for its balance. */
+    private function invoiceTotals(): array
+    {
+        $invoices = $this->relationLoaded('invoices') ? $this->invoices : $this->invoices()->get();
+        $unpaid = $invoices->filter(fn (ClientInvoice $invoice) => $invoice->unpaid() > 0);
+        $paid = $invoices->reject(fn (ClientInvoice $invoice) => $invoice->unpaid() > 0);
+
+        return [
+            'paidCount' => $paid->count(),
+            'paidAmount' => round($paid->sum(fn (ClientInvoice $invoice) => (float) $invoice->amount), 3),
+            'unpaidCount' => $unpaid->count(),
+            'unpaidAmount' => round($unpaid->sum(fn (ClientInvoice $invoice) => $invoice->unpaid()), 3),
+        ];
     }
 }

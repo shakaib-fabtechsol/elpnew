@@ -78,6 +78,11 @@ class Client extends Model
         return $this->hasMany(ClientContract::class);
     }
 
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(ClientInvoice::class);
+    }
+
     public function firmBankAccount(): BelongsTo
     {
         return $this->belongsTo(FirmBankAccount::class);

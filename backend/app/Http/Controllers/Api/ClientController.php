@@ -41,12 +41,12 @@ class ClientController extends Controller
 {
     public function index(): AnonymousResourceCollection
     {
-        return ClientResource::collection(Client::with(['documents', 'contracts.document'])->orderByDesc('id')->get());
+        return ClientResource::collection(Client::with(['documents', 'contracts.document', 'invoices'])->orderByDesc('id')->get());
     }
 
     public function show(Client $client): ClientResource
     {
-        return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount']));
+        return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount', 'invoices']));
     }
 
     public function nextNumber(): JsonResponse
@@ -79,7 +79,7 @@ class ClientController extends Controller
             return $client;
         });
 
-        return (new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount'])))->response()->setStatusCode(201);
+        return (new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount', 'invoices'])))->response()->setStatusCode(201);
     }
 
     public function update(Request $request, Client $client): ClientResource
@@ -93,7 +93,7 @@ class ClientController extends Controller
         }
         $client->update($columns);
 
-        return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount']));
+        return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount', 'invoices']));
     }
 
     public function destroy(Client $client): JsonResponse
@@ -285,19 +285,17 @@ class ClientController extends Controller
     }
 
     /**
-     * The client's invoices, for the Client Invoices window. Billing does not
-     * keep invoices in SADEED yet, so the list is empty until it does. Each
-     * row, once there are some:
-     *
-     *   id, invoiceNo, description,
-     *   fileNo, opponent, stage, reason   (the case it was raised on)
-     *   invoiceDate, dueDate (Y-m-d),
-     *   amount, unpaid (OMR, 3 decimals)  - a part-paid invoice is unpaid,
-     *                                       for its outstanding balance
+     * The client's invoices, for the Client Invoices window, newest first.
+     * Each row: id, invoiceNo, description, fileNo, opponent, stage, reason
+     * (the case it was raised on), invoiceDate, dueDate (Y-m-d), amount and
+     * unpaid (OMR, 3 decimals) - a part-paid invoice is unpaid, for its
+     * outstanding balance.
      */
     public function invoices(Client $client): JsonResponse
     {
-        return response()->json(['data' => [], 'meta' => ['clientNo' => $client->client_no]]);
+        $rows = $client->invoices()->orderByDesc('invoice_date')->orderByDesc('id')->get()->map->toRow();
+
+        return response()->json(['data' => $rows, 'meta' => ['clientNo' => $client->client_no]]);
     }
 
     /* ------------------------------------------------------------ helpers */
