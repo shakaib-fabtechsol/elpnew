@@ -424,7 +424,7 @@ export function LeaveView({ employee, open, onOpenChange }) {
 
   return (
     <QuickView open={open} onOpenChange={onOpenChange} icon={CalendarDays} title="Leave Details" employee={employee} width={1240}>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1.2fr_0.9fr_0.9fr]">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1.4fr_0.8fr_0.8fr]">
         <LeaveCard icon={CalendarRange} tone="blue" title={`Annual Leave (${THIS_YEAR})`}>
           <div className="flex divide-x divide-blue-200/70 rtl:divide-x-reverse">
             <DaysFigure label="Entitlement" value={annual?.allowance ?? "–"} status={status} big />
@@ -433,19 +433,28 @@ export function LeaveView({ employee, open, onOpenChange }) {
           </div>
         </LeaveCard>
 
-        <LeaveCard icon={HeartPlus} tone="green" title="Sick Leave" className="gap-2">
-          <div className="flex divide-x divide-emerald-200/70 rtl:divide-x-reverse">
-            <DaysFigure label="Used" value={sickUsed} status={status} />
-            <DaysFigure label="Full-pay allowance" value={SICK_FULL_PAY_DAYS} labelClass="text-xs" />
-            <div className="flex flex-1 flex-col items-center px-2 text-center">
-              <span className="text-xs leading-tight text-primary/80">Reduced pay from day</span>
-              <span className="numeric-value text-2xl font-bold text-primary">{SICK_FULL_PAY_DAYS + 1}</span>
-            </div>
+        <LeaveCard icon={HeartPlus} tone="green" title="Sick Leave">
+          {/* Three figures on one line: each label sits in a box two lines
+              high, so the numbers below them line up whatever the wrapping. */}
+          <div className="grid grid-cols-3 divide-x divide-emerald-200/70 rtl:divide-x-reverse">
+            {[
+              { label: "Used", value: sickUsed, days: true, live: true },
+              { label: "Full-pay\nallowance", value: SICK_FULL_PAY_DAYS, days: true },
+              { label: "Reduced pay\nfrom day", value: SICK_FULL_PAY_DAYS + 1 },
+            ].map((item) => (
+              <div key={item.label} className="flex flex-col items-center px-2 text-center">
+                <span className="flex h-8 items-end justify-center whitespace-pre-line text-xs leading-4 text-primary/80">{item.label}</span>
+                <Figure status={item.live ? status : undefined} className="text-2xl text-primary">
+                  {item.value}
+                </Figure>
+                <span className={cn("text-xs text-primary/70", !item.days && "invisible")}>days</span>
+              </div>
+            ))}
           </div>
-          <div className="grid grid-cols-4 divide-x divide-emerald-200/70 rounded-lg border border-emerald-200/70 bg-emerald-50 py-1.5 rtl:divide-x-reverse">
+          <div className="mt-auto grid grid-cols-4 divide-x divide-emerald-200/70 rounded-lg border border-emerald-200/70 bg-emerald-50/80 py-2 rtl:divide-x-reverse">
             {SICK_BANDS.map(([days, pay]) => (
               <div key={days} className="px-1 text-center">
-                <p className="whitespace-nowrap text-xs text-primary/80">{days}</p>
+                <p className="whitespace-nowrap text-[11px] leading-4 text-primary/80">{days}</p>
                 <p className="numeric-value text-base font-bold text-emerald-700">{pay}</p>
               </div>
             ))}
