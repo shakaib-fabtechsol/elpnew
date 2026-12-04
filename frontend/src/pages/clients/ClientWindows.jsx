@@ -760,15 +760,13 @@ export function InvoicesWindow({ client, onClose }) {
   const [filters, setFilters] = useState({});
   const totals = invoiceTotals(invoices.rows);
   const rows = (tab === "unpaid" ? totals.unpaid : totals.paid).map((row) => ({ ...row, age: ageOf(row) }));
-  // Only the ageing bands that hold an invoice.
-  const ages = tab === "unpaid" ? AGES.filter((age) => rows.some((row) => row.age === age.key)) : [];
+  // Only the ageing bands that hold an invoice, on either tab.
+  const ages = AGES.filter((age) => rows.some((row) => row.age === age.key));
   const columns = invoiceColumns(tab === "unpaid");
   const heading = "Client Invoices – " + client.name;
   const fields = [
     { key: "stage", label: "Stage", icon: Layers, type: "checkbox", options: STAGES.map((value) => ({ value, label: value })) },
-    ...(tab === "unpaid"
-      ? [{ key: "age", label: "Ageing", icon: Clock, type: "checkbox", options: AGES.map((age) => ({ value: age.key, label: age.label })) }]
-      : []),
+    { key: "age", label: "Ageing", icon: Clock, type: "checkbox", options: AGES.map((age) => ({ value: age.key, label: age.label })) },
   ];
   const switchTab = (next) => {
     setTab(next);
@@ -796,7 +794,7 @@ export function InvoicesWindow({ client, onClose }) {
                 tone={age.tone}
                 label={age.label}
                 value={inBand.length}
-                note={{ text: money(inBand.reduce((sum, row) => sum + Number(row.unpaid || 0), 0)) }}
+                note={{ text: money(inBand.reduce((sum, row) => sum + Number((tab === "unpaid" ? row.unpaid : row.amount) || 0), 0)) }}
                 onClick={() => setFilters(on ? {} : { age: [age.key] })}
                 active={on}
               />
