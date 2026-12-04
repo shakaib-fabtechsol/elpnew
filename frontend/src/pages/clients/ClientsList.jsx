@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  AlertTriangle,
   Banknote,
-  BarChart3,
   Building2,
   CalendarDays,
-  ChevronRight,
   CircleCheck,
+  Clock,
   FileText,
   FolderOpen,
   Gavel,
+  IdCard,
+  Images,
   Network,
   Scale,
   User,
@@ -23,22 +23,25 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
+import ViewLink from "@/components/shared/ViewLink";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
+import { amountValue } from "@/lib/money";
 import { clientsApi } from "@/lib/api/modules/clients";
 import { cn } from "@/lib/utils";
-import ClientListWindow from "./ClientListWindow";
 import ClientForm from "./ClientForm";
+import { CasesWindow, ContractsWindow, InvoicesWindow, LegalDocumentsWindow, OtherDocumentsWindow } from "./ClientWindows";
 
 /**
- * Clients - the client's Clients sheets 1 and 2: seven cards over the list,
- * each card filtering by its whole category and each tile by its part
- * (SADEED's rule), and the list with the columns sheet 2 draws - the ones
- * marked "hidden by default" are offered under Columns.
+ * Clients - the client's Clients sheets 1 and 2 and his December 2026
+ * designs: four cards over the list (Active Clients, Documents, Missing
+ * Contracts & POAs, Inactive Clients), each card filtering by its whole
+ * category and each tile by its part (SADEED's rule), and the list. Its
+ * links open their windows over the list (ClientWindows.jsx): Client
+ * Contracts, Legal Documents, Other Documents, Cases and Client Invoices.
  *
- * Cases, received cases, invoices and payments are counted from the Cases
- * and Billing modules; until those keep their records in SADEED the columns
- * show none.
+ * Cases, invoices and payments are counted from the Cases and Billing
+ * modules; until those keep their records in SADEED the columns show none.
  */
 
 const TYPE_ICON = { Individual: UserRound, Company: Building2, "Other Entity": Network };
@@ -146,56 +149,24 @@ function ClientMark({ client }) {
   );
 }
 
+/** The system's "View ..." link, with the mark the design draws before some of them. */
 function LinkRow({ children, onClick, icon }) {
   const Icon = icon;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {Icon && <Icon className="size-3.5 text-primary/70" aria-hidden="true" />}
+    <ViewLink onClick={onClick} className="whitespace-nowrap">
+      {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
       {children}
-      <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
-    </button>
+    </ViewLink>
   );
 }
 
-const DOC_TONE = {
-  Complete: "text-emerald-700",
-  "Expiring Soon": "text-orange-600",
-  Expired: "text-red-700",
-  Incomplete: "text-red-700",
-};
-
-/** The two lists a client's row opens. Rows come with the Cases and Billing modules. */
-const LISTS = {
-  cases: {
-    title: "Cases",
-    itemLabel: "cases",
-    fileName: "client-cases.csv",
-    columns: [
-      { key: "fileNo", header: "File No.", align: "start" },
-      { key: "caseNo", header: "Case No.", align: "start" },
-      { key: "subject", header: "Subject", align: "start" },
-      { key: "court", header: "Court", align: "start" },
-      { key: "registeredOn", header: "Registration Date", align: "end" },
-      { key: "status", header: "Status", align: "start" },
-    ],
-  },
-  invoices: {
-    title: "Unpaid Invoices",
-    itemLabel: "unpaid invoices",
-    fileName: "client-unpaid-invoices.csv",
-    columns: [
-      { key: "invoiceNo", header: "Invoice No.", align: "start" },
-      { key: "description", header: "Description", align: "start" },
-      { key: "date", header: "Invoice Date", align: "end" },
-      { key: "dueDate", header: "Due Date", align: "end" },
-      { key: "amount", header: "Amount", align: "end" },
-      { key: "unpaid", header: "Unpaid", align: "end" },
-    ],
-  },
+/** The window each link in a client's row opens, over the list. */
+const WINDOWS = {
+  contracts: ContractsWindow,
+  legal: LegalDocumentsWindow,
+  other: OtherDocumentsWindow,
+  cases: CasesWindow,
+  invoices: InvoicesWindow,
 };
 
 export default function ClientsList() {
@@ -205,7 +176,8 @@ export default function ClientsList() {
   const [clients, setClients] = useState([]);
   const [status, setStatus] = useState("loading");
   const [viewing, setViewing] = useState(null); // { client, step }
-  const [listing, setListing] = useState(null); // { client, kind: "cases" | "invoices" }
+  // A window over the list: { client, kind: "contracts" | "legal" | "other" | "cases" | "invoices" }.
+  const [listing, setListing] = useState(null);
   const [filters, setFilters] = useState({ status: "Active" });
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
@@ -260,15 +232,6 @@ export default function ClientsList() {
       active: filters.status === "Active" && Object.keys(filters).filter((key) => filters[key]?.length && key !== "status").length === 0,
       tiles: typeTiles(active, "Active"),
     },
-    ...["Company", "Other Entity", "Individual"].map((type) => ({
-      key: type,
-      icon: TYPE_ICON[type],
-      tone: type === "Company" ? "purple" : type === "Individual" ? "orange" : "green",
-      label: TYPE_LABEL[type],
-      value: ofType(active, type).length,
-      onClick: () => only(filters.status === "Active" && isOnly("type", type) && !filters.period ? { status: "Active" } : { status: "Active", type: [type] }),
-      active: filters.status === "Active" && isOnly("type", type) && !filters.period,
-    })),
     {
       key: "documents",
       icon: FileText,
@@ -323,7 +286,6 @@ export default function ClientsList() {
   /* ---------------------------------------------------------- the table */
   // A client opens over the list, to be read and changed, on the step asked for.
   const open = (client, step) => setViewing({ client, step: step || "information" });
-  const none = <span className="text-muted-foreground">–</span>;
   const columns = [
     {
       key: "name",
@@ -343,10 +305,6 @@ export default function ClientsList() {
             >
               {value}
             </button>
-            <p className="numeric-value text-xs text-primary/80">
-              {row.type === "Individual" ? "Civil ID: " : "CR: "}
-              {row.referenceNo || "–"}
-            </p>
             <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-primary/80">
               {row.type}
             </span>
@@ -366,102 +324,102 @@ export default function ClientsList() {
             <CalendarDays className="size-4 text-primary/60" aria-hidden="true" />
             {longDate(value) || "–"}
           </p>
-          <LinkRow icon={FileText} onClick={() => open(row, "contracts")}>
+          <LinkRow icon={FileText} onClick={() => setListing({ client: row, kind: "contracts" })}>
             View Contracts ({row.contracts?.length || 0})
           </LinkRow>
         </div>
       ),
     },
     {
-      key: "poaNo",
-      header: "POA",
+      // The client's legal documents (the design's Developer Instructions):
+      // the CR number of a company or entity, the Civil ID of an individual.
+      key: "referenceNo",
+      header: "Legal Documents",
       align: "start",
-      width: "11%",
+      width: "13%",
       sort: "text",
-      render: (value, row) =>
-        value ? (
+      exportValue: (row) => (row.type === "Individual" ? "Civil ID: " : "CR: ") + (row.referenceNo || "-"),
+      render: (value, row) => {
+        const Icon = row.type === "Individual" ? IdCard : Scale;
+        return (
           <div className="space-y-1">
-            <p className="flex items-center gap-1.5 whitespace-nowrap">
-              <Scale className="size-4 text-primary/60" aria-hidden="true" />
-              {value}
+            <p className="numeric-value flex items-center gap-1.5 whitespace-nowrap font-semibold text-primary">
+              <Icon className="size-4 text-primary/60" aria-hidden="true" />
+              {row.type === "Individual" ? "Civil ID: " : "CR: "}
+              {value || "–"}
             </p>
-            <LinkRow onClick={() => open(row, "poa")}>View POA</LinkRow>
+            <LinkRow onClick={() => setListing({ client: row, kind: "legal" })}>View Legal Documents</LinkRow>
           </div>
-        ) : (
-          none
-        ),
+        );
+      },
     },
     {
-      key: "cases",
+      key: "otherDocuments",
+      header: "Other Documents",
+      width: "11%",
+      sort: false,
+      exportValue: () => "",
+      render: (value, row) => (
+        <LinkRow icon={Images} onClick={() => setListing({ client: row, kind: "other" })}>
+          View Documents
+        </LinkRow>
+      ),
+    },
+    {
+      key: "caseTotals",
       header: "Cases",
       width: "10%",
       sort: false,
-      exportValue: () => "0 / 0",
+      exportValue: (row) => (row.caseTotals?.total || 0) + " / " + (row.caseTotals?.active || 0),
       align: "start",
-      render: (value, row) => (
+      render: (totals, row) => (
         <div className="space-y-1">
-        <div className="flex items-center gap-3">
-          <div>
-            <p className="flex items-center gap-1 font-bold text-primary">
-              <FolderOpen className="size-4" aria-hidden="true" />0
-            </p>
-            <p className="text-xs text-primary/70">Total</p>
+          <div className="flex items-center gap-3">
+            <div>
+              <p className="flex items-center gap-1 font-bold text-primary">
+                <FolderOpen className="size-4" aria-hidden="true" />
+                {totals?.total || 0}
+              </p>
+              <p className="text-xs text-primary/70">Total</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-1 font-bold text-emerald-700">
+                <FolderOpen className="size-4" aria-hidden="true" />
+                {totals?.active || 0}
+              </p>
+              <p className="text-xs text-emerald-700">Active</p>
+            </div>
           </div>
-          <div>
-            <p className="flex items-center gap-1 font-bold text-emerald-700">
-              <FolderOpen className="size-4" aria-hidden="true" />0
-            </p>
-            <p className="text-xs text-emerald-700">Active</p>
-          </div>
-        </div>
-        <LinkRow onClick={() => setListing({ client: row, kind: "cases" })}>View Cases</LinkRow>
+          <LinkRow onClick={() => setListing({ client: row, kind: "cases" })}>View Cases</LinkRow>
         </div>
       ),
     },
     {
-      key: "receivedCases",
-      header: "Received Cases",
+      // One column for both (the design's Unified Invoices Column): how many
+      // are paid and for how much, how many unpaid and for how much. Counted
+      // from Billing once it keeps its invoices here.
+      key: "invoiceTotals",
+      header: "Invoices",
       width: "14%",
       sort: false,
-      hidden: true,
-      exportValue: () => "0",
-      render: () => (
-        <div className="space-y-1">
-          <p className="flex items-center gap-1 text-xs font-semibold text-primary">
-            <BarChart3 className="size-3.5" aria-hidden="true" />
-            Received Cases
+      exportValue: (row) =>
+        "Paid (" + (row.invoiceTotals?.paidCount || 0) + "): " + amountValue(row.invoiceTotals?.paidAmount) +
+        " / Unpaid (" + (row.invoiceTotals?.unpaidCount || 0) + "): " + amountValue(row.invoiceTotals?.unpaidAmount),
+      align: "start",
+      render: (totals, row) => (
+        <div className="space-y-1 text-sm">
+          <p className="flex items-center gap-1.5 whitespace-nowrap text-emerald-700">
+            <FileText className="size-4 shrink-0" aria-hidden="true" />
+            <span>Paid ({totals?.paidCount || 0}):</span>
+            <span className="numeric-value ms-auto font-bold">{amountValue(totals?.paidAmount)}</span>
           </p>
-          <div className="grid grid-cols-4 gap-1 text-center text-xs">
-            {["3M", "6M", "9M", "1Y"].map((period) => (
-              <div key={period}>
-                <p className="text-primary/70">{period}</p>
-                <p className="font-bold text-primary">0</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "invoices",
-      header: "Invoices (Unpaid)",
-      width: "11%",
-      sort: false,
-      exportValue: () => "0",
-      // As the sheet: how many are unpaid, how much, and how long the oldest
-      // has waited. Counted from Billing once it keeps its invoices here.
-      align: "end",
-      render: (value, row) => (
-        <div className="space-y-1">
-          <p className="flex items-center justify-end gap-1 text-base font-bold text-red-700">
-            <FileText className="size-4" aria-hidden="true" />0
+          <p className="flex items-center gap-1.5 whitespace-nowrap text-red-700">
+            <Clock className="size-4 shrink-0" aria-hidden="true" />
+            <span>Unpaid ({totals?.unpaidCount || 0}):</span>
+            <span className="numeric-value ms-auto font-bold">{amountValue(totals?.unpaidAmount)}</span>
           </p>
-          <p className="numeric-value text-sm font-bold text-red-700">0.000 OMR</p>
-          <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-primary/80">
-            Oldest Unpaid: –
-          </span>
-          <p>
-            <LinkRow onClick={() => setListing({ client: row, kind: "invoices" })}>View Unpaid Invoices</LinkRow>
+          <p className="text-end">
+            <LinkRow onClick={() => setListing({ client: row, kind: "invoices" })}>View Invoices</LinkRow>
           </p>
         </div>
       ),
@@ -518,23 +476,6 @@ export default function ClientsList() {
             </dd>
           </div>
         </dl>
-      ),
-    },
-    {
-      key: "documentState",
-      header: "Documents",
-      width: "12%",
-      sort: false,
-      hidden: true,
-      exportValue: (row) => row.documentState.state + " (" + row.documentState.filed + "/" + row.documentState.required + ")",
-      render: (state, row) => (
-        <div className="space-y-1">
-          <p className={cn("flex items-center gap-1 whitespace-nowrap text-sm font-semibold", DOC_TONE[state.state])}>
-            {state.state === "Complete" ? <CircleCheck className="size-4" aria-hidden="true" /> : <AlertTriangle className="size-4" aria-hidden="true" />}
-            {state.state} ({state.filed}/{state.required})
-          </p>
-          <LinkRow onClick={() => open(row, "documents")}>View Documents</LinkRow>
-        </div>
       ),
     },
     {
@@ -644,9 +585,10 @@ export default function ClientsList() {
         </DialogContent>
       </Dialog>
 
-      {listing && (
-        <ClientListWindow open client={listing.client} onClose={() => setListing(null)} rows={listing.client[listing.kind] || []} {...LISTS[listing.kind]} />
-      )}
+      {listing && WINDOWS[listing.kind] && (() => {
+        const Window = WINDOWS[listing.kind];
+        return <Window key={listing.client.id + listing.kind} client={listing.client} onClose={() => setListing(null)} />;
+      })()}
     </div>
   );
 }

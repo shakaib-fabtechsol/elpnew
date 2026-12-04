@@ -198,7 +198,7 @@ class EmployeePermissionController extends Controller
 
         $password = Str::password(14, symbols: false);
         DB::transaction(function () use ($employee, $data, $password, $request) {
-            User::create(['name' => $employee->name, 'email' => $data['email'], 'password' => $password, 'role' => $data['role'], 'employee_id' => $employee->id]);
+            User::create(['name' => $employee->name, 'email' => $data['email'], 'password' => $password, 'must_change_password' => true, 'role' => $data['role'], 'employee_id' => $employee->id]);
             PermissionEvent::create([
                 'employee_id' => $employee->id, 'user_id' => $request->user()->id, 'action' => 'account',
                 'summary' => 'Login account created ('.$data['email'].', '.Role::from($data['role'])->label().').',
@@ -236,7 +236,7 @@ class EmployeePermissionController extends Controller
 
         $password = Str::password(14, symbols: false);
         DB::transaction(function () use ($user, $password, $employee, $request) {
-            $user->update(['password' => $password]);
+            $user->update(['password' => $password, 'must_change_password' => true]);
             $user->tokens()->delete();
             PermissionEvent::create(['employee_id' => $employee->id, 'user_id' => $request->user()->id, 'action' => 'account', 'summary' => 'Password reset; every device signed out.']);
         });

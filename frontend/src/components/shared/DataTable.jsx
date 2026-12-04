@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import AiSearch from "./AiSearch";
+import { closeSquareClass } from "@/components/ui/dialog";
 import { SkeletonCell, LoadError } from "./TableStates";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -67,11 +68,13 @@ function ToolbarRule() {
 }
 
 /**
- * The fixed app header - 72px and its 1px rule - that a frozen toolbar holds
- * under. The column headings hold under the toolbar, whose height is measured
- * rather than counted, because it wraps and grows a row of filter chips.
+ * The fixed app header that a frozen toolbar holds under: its height is set
+ * by the layout (--app-header), as it is taller where a module's row of tabs
+ * shows under it. The column headings hold under the toolbar, whose height is
+ * measured rather than counted, because it wraps and grows a row of filter
+ * chips.
  */
-const APP_HEADER = 73;
+const APP_HEADER = "var(--app-header, 73px)";
 
 export default function DataTable({
   columns,
@@ -637,17 +640,15 @@ export default function DataTable({
               )}
             </div>
             {onAddPanelClose && (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
+                className={closeSquareClass("light")}
                 onClick={onAddPanelClose}
                 title="Close"
               >
-                <X className="h-4 w-4" />
+                <X className="size-[18px]" aria-hidden="true" />
                 <span className="sr-only">Close</span>
-              </Button>
+              </button>
             )}
           </div>
           {addPanel}
@@ -679,7 +680,7 @@ export default function DataTable({
                   <TableRow
                     className="sticky top-0 z-10 bg-table-head shadow-[0_1px_0_0_var(--container-border)] hover:bg-table-head"
                     style={
-                      freezeHeader ? { top: APP_HEADER + toolbarHeight } : undefined
+                      freezeHeader ? { top: "calc(" + APP_HEADER + " + " + toolbarHeight + "px)" } : undefined
                     }
                   >
                     {shownColumns.map((column) => (

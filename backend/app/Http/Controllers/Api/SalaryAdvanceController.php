@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Requests\Employees\SalaryAdvanceRequest;
 use App\Models\Employee;
 use App\Models\SalaryAdvance;
+use App\Models\SalaryPayment;
 use App\Services\Eligibility;
 use App\Services\Requests\RequestCatalog;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +47,14 @@ class SalaryAdvanceController extends MoneyRequestController
         $month = array_search($data['deduct_month'], SalaryAdvance::MONTHS, true);
         if ((int) now()->format('Y') * 12 + (int) now()->format('n') - 1 > $data['deduct_year'] * 12 + $month) {
             throw ValidationException::withMessages(['deductMonth' => 'The deduction month cannot be in the past.']);
+        }
+
+        // ...nor a month whose salary has already gone out, which can no
+        // longer hold it back...
+        $paid = SalaryPayment::where('employee_id', $employee->id)->where('year', $data['deduct_year'])
+            ->where('month', $month + 1)->where('status', SalaryPayment::TRANSFERRED)->exists();
+        if ($paid) {
+            throw ValidationException::withMessages(['deductMonth' => 'The salary for '.$data['deduct_month'].' '.$data['deduct_year'].' has already been paid. Choose a later month.']);
         }
 
         // ...and cannot be more than that pay leaves.

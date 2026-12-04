@@ -8,6 +8,7 @@ use App\Support\Numbering;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One month's salary: a request under REQ-004 until it is transferred, when it
@@ -48,6 +49,41 @@ class SalaryPayment extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /** The salary advances this month's pay holds back - each exactly once. */
+    public function advances(): HasMany
+    {
+        return $this->hasMany(SalaryAdvance::class);
+    }
+
+    /**
+     * Takes in the advances due from this month: every granted advance whose
+     * deduction month this is and that no other salary has taken. They are
+     * linked to this salary and their total becomes its advance deduction, so
+     * an advance granted after the salary was prepared is still caught before
+     * the transfer, and one already deducted is never deducted again.
+     */
+    public function takeAdvances(): void
+    {
+        if ($this->status !== self::PENDING) {
+            return;
+        }
+
+        SalaryAdvance::dueIn($this->employee_id, $this->year, $this->month)
+            ->whereNull('salary_payment_id')
+            ->update(['salary_payment_id' => $this->id]);
+
+        $this->advance_deducted = round($this->advances()->get()->sum(fn (SalaryAdvance $a) => $a->grantedAmount()), 3);
+        $this->save();
+    }
+
+    /** A rejected salary gives its advances back, for the month's next salary. */
+    public function releaseAdvances(): void
+    {
+        $this->advances()->update(['salary_payment_id' => null]);
+        $this->advance_deducted = 0;
+        $this->save();
     }
 
     public function gross(): float

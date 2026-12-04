@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ViewLink from "@/components/shared/ViewLink";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -992,13 +993,9 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                     label="Submit Request"
                     action={
                       canReview && (
-                        <button
-                          type="button"
-                          onClick={() => setRequestHistoryFor(invoice)}
-                          className="rounded text-xs font-medium text-primary focus:outline-none focus:ring-2 focus:ring-ring"
-                        >
+                        <ViewLink onClick={() => setRequestHistoryFor(invoice)}>
                           View Request History
-                        </button>
+                        </ViewLink>
                       )
                     }
                   >
@@ -1017,13 +1014,9 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                     label="Business partner details"
                     action={
                       canReview && (
-                        <button
-                          type="button"
-                          onClick={() => setHistoryFor(invoice)}
-                          className="rounded text-xs font-medium text-primary focus:outline-none focus:ring-2 focus:ring-ring"
-                        >
+                        <ViewLink onClick={() => setHistoryFor(invoice)}>
                           View Supplier History
-                        </button>
+                        </ViewLink>
                       )
                     }
                   >

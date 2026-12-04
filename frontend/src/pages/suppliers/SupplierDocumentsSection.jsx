@@ -15,6 +15,7 @@ import FormHeading from "@/components/shared/FormHeading";
 import DataTable from "@/components/shared/DataTable";
 import { FileCheck, FileText, Trash2, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { closeSquareClass } from "@/components/ui/dialog";
 import { expiryState, EXPIRY_LABEL } from "@/lib/expiry";
 import {
   SUPPLIER_DOCUMENT_TYPES,
@@ -366,17 +367,15 @@ export default function SupplierDocumentsSection({ supplier }) {
               <p className="font-semibold text-primary">
                 Document {opened.serial} &mdash; {opened.type}
               </p>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
+                className={closeSquareClass("light")}
                 title="Close details"
                 onClick={() => setOpenId(null)}
               >
-                <X className="h-4 w-4" />
+                <X className="size-[18px]" aria-hidden="true" />
                 <span className="sr-only">Close details</span>
-              </Button>
+              </button>
             </div>
 
             <div className="form-grid">

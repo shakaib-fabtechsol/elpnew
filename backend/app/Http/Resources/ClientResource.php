@@ -17,6 +17,10 @@ class ClientResource extends ApiResource
             'hasContract' => $this->hasContract(),
             'hasPoa' => $this->hasPoa(),
             'cancelledAt' => $this->deleted_at?->format('Y-m-d'),
+            // Counted from the Cases and Billing modules once they keep their
+            // records in SADEED; none until then.
+            'caseTotals' => ['total' => 0, 'active' => 0],
+            'invoiceTotals' => ['paidCount' => 0, 'paidAmount' => 0, 'unpaidCount' => 0, 'unpaidAmount' => 0],
         ];
         if ($this->relationLoaded('contracts')) {
             $extra['contracts'] = ClientContractResource::collection($this->contracts->sortByDesc('effective_date')->values())->toArray($request);

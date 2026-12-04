@@ -5,6 +5,7 @@ import ExcelIcon from "@/components/shared/ExcelIcon";
 import { Button } from "@/components/ui/button";
 import FormHeading from "@/components/shared/FormHeading";
 import AiSearch from "@/components/shared/AiSearch";
+import ViewLink from "@/components/shared/ViewLink";
 import { Card,
   CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -573,13 +574,9 @@ export default function CircularsSection({ canEdit }) {
                   <span className="block font-semibold text-primary">
                     {acknowledgementCount(circular)} Acknowledged
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setDetailsFor(circular)}
-                    className="rounded text-xs text-primary focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
+                  <ViewLink onClick={() => setDetailsFor(circular)}>
                     View Details
-                  </button>
+                  </ViewLink>
                 </td>
                 <td className="p-3">
                   {/* A circular still in force says nothing: only one

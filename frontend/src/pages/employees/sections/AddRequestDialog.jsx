@@ -26,7 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCloseSquare, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DateField from "@/components/shared/DateField";
 import FileDrop from "@/components/shared/FileDrop";
@@ -219,7 +219,10 @@ const EMPTY = {
 /** The choice that opens End of Service rather than a request form. */
 const LEAVING = "leaving";
 
-export default function AddRequestDialog({ open, onOpenChange, employee, history = [], onCreated }) {
+// `embedded`: the window's contents only, without a window or a navy bar of
+// their own - for + Create, which draws both and shows this under its Smart
+// Request tab.
+export default function AddRequestDialog({ open, onOpenChange, employee, history = [], onCreated, embedded = false }) {
   const employeeId = employee?.id ?? null;
   const [mode, setMode] = useState(EMPTY.mode); // "smart" | "browse"
   const [stage, setStage] = useState(EMPTY.stage); // smart: "describe" | "review"
@@ -267,6 +270,10 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
     setNotice("");
   };
 
+  // The words of a draft picked up at opening: Continue with them unchanged
+  // returns to that draft's details rather than reading the request again.
+  const restoredText = useRef(null);
+
   // Opening the window picks up the draft kept for this employee, if any.
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -274,7 +281,11 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
     if (open) {
       const kept = readDraft(employeeId);
       if (kept) {
-        restore(kept);
+        // A kept draft is picked up at Step 1, as every request starts
+        // (the client's rule): what was written is back in the box, and
+        // Continue goes on to the details the draft was saved with.
+        restore({ ...kept, mode: "smart", stage: "describe" });
+        restoredText.current = kept.draft?.type ? kept.text || "" : null;
         setNotice("restored");
       }
     }
@@ -313,6 +324,11 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
   // Smart Request, step 1 -> 2: read what was written (and attached).
   const readRequest = async () => {
+    if (restoredText.current !== null && text === restoredText.current && !file && draft?.type) {
+      restoredText.current = null;
+      setStage("review");
+      return;
+    }
     if ((!text.trim() && !file) || busy) return;
     setBusy("reading");
     try {
@@ -427,38 +443,8 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   const myHistory = typeShown ? history.filter((row) => row.type === typeShown) : [];
   const groupMeta = REQUEST_GROUPS.find((one) => one.key === group) || REQUEST_GROUPS[0];
 
-  return (
+  const contents = (
     <>
-      <Dialog open={open && !created} onOpenChange={(next) => !next && close()}>
-        <DialogContent
-          hideClose
-          className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0"
-          // A click outside must not throw away a request half written.
-          onInteractOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => {
-            opener.current = opener.current || document.activeElement;
-            event.preventDefault();
-            event.currentTarget.focus({ preventScroll: true });
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            opener.current?.focus?.({ preventScroll: true });
-            opener.current = null;
-          }}
-        >
-          {/* The navy bar: what this is, and the way out. */}
-          <div className="sticky top-0 z-10 flex items-center gap-3 bg-[#0b2447] px-6 py-4 text-white sm:rounded-t-lg">
-            <Plus className="size-5" aria-hidden="true" />
-            <DialogTitle className="text-xl font-bold">Add Request</DialogTitle>
-            <DialogDescription className="sr-only">
-              Describe your request or choose its type, review the details, and submit it.
-            </DialogDescription>
-            <DialogClose className="ms-auto rounded-md p-1 text-primary-foreground/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-              <X className="size-5" aria-hidden="true" />
-              <span className="sr-only">Close</span>
-            </DialogClose>
-          </div>
-
           <div className="space-y-5 px-6 py-5">
             {/* Smart Request | Browse Request Types - except on the smart
                 review, where the steps say where the request stands. */}
@@ -689,6 +675,48 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
               </>
             )}
           </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <>
+        {contents}
+        <SubmittedDialog created={created} onClose={close} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Dialog open={open && !created} onOpenChange={(next) => !next && close()}>
+        <DialogContent
+          hideClose
+          className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0"
+          // A click outside must not throw away a request half written.
+          onInteractOutside={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            opener.current = opener.current || document.activeElement;
+            event.preventDefault();
+            event.currentTarget.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            opener.current?.focus?.({ preventScroll: true });
+            opener.current = null;
+          }}
+        >
+          {/* The navy bar: what this is, and the way out. */}
+          <div className="sticky top-0 z-10 flex items-center gap-3 bg-[#0b2447] px-6 py-4 text-white sm:rounded-t-lg">
+            <Plus className="size-5" aria-hidden="true" />
+            <DialogTitle className="text-xl font-bold">Add Request</DialogTitle>
+            <DialogDescription className="sr-only">
+              Describe your request or choose its type, review the details, and submit it.
+            </DialogDescription>
+            <DialogCloseSquare className="ms-auto" />
+          </div>
+
+          {contents}
         </DialogContent>
       </Dialog>
 

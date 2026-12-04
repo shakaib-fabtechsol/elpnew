@@ -1,11 +1,23 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import { placeOf } from "@/lib/navigation";
 import Header from "./Header";
 
+/**
+ * How tall the fixed header is: its 72px row and 1px rule, and under it -
+ * on a page inside one of the modules - the module's 48px row of tabs and its
+ * own rule. Handed down as --app-header, so whatever holds under the header
+ * (a table's frozen toolbar, a record's side menu) stops where it ends.
+ */
+const HEADER_ROW = 73;
+const TABS_ROW = 49;
+
 export default function MainLayout() {
+  const { pathname } = useLocation();
+  const height = HEADER_ROW + (placeOf(pathname) ? TABS_ROW : 0);
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={{ "--app-header": height + "px" }}>
       <Header />
-      <main className="mx-auto px-4 py-6 mt-16">
+      <main className="mx-auto px-4 pb-6 pt-[calc(var(--app-header)+16px)]">
         <Outlet />
       </main>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Menu } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronsRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -61,21 +61,28 @@ function useWide() {
   return wide;
 }
 
-/** A focus ring that still shows against the navy of the narrowed rail. */
-const NAVY_FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b2447]";
+/**
+ * The rail's colours, the client's final specification (Sidebar Background):
+ * one light blue-grey in both states, the chosen section a light blue, the
+ * icons the firm's navy, and a hairline border.
+ */
+const RAIL_BG = "bg-[#F1F5F9]";
+const RAIL_BORDER = "border-[#E2E8F0]";
+const RAIL_SELECTED = "bg-[#DCEAF7]";
+const RAIL_ICON = "text-[#102746]";
+const RAIL_FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1F5F9]";
 
 /**
- * One entry of the narrowed rail: the icon, and the section's name centred
- * under it - small, but whole, wrapping to a second line rather than cut.
+ * One entry of the narrowed rail: the icon alone, its section's name as the
+ * tooltip (and read out to screen readers).
  */
 const railItem = (current) =>
   cn(
-    "relative flex w-full flex-col items-center gap-1.5 rounded-md px-1.5 py-2.5 text-center text-[11px] font-medium leading-tight transition-colors",
-    NAVY_FOCUS,
-    current
-      ? "bg-[#19376d] font-semibold text-white before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full before:bg-white"
-      : "text-white/80 hover:bg-white/10 hover:text-white"
+    "relative flex size-11 items-center justify-center rounded-lg transition-colors",
+    RAIL_ICON,
+    RAIL_FOCUS,
+    current ? RAIL_SELECTED : "hover:bg-[#E2E8F0]"
   );
 
 /** One link under a group: the name, and a count where the model gives one. */
@@ -121,6 +128,9 @@ export default function RecordSidebar({
   // Drawn in place of the title and subtitle on the open rail, where a page
   // wants more than a name at its head (My Profile: photo, number, title).
   header,
+  // The record's photo (an employee) or logo (a client): at the top of the
+  // rail in both states, and nowhere else on the record's pages.
+  photo,
   groups = [],
   active,
   onSelect,
@@ -198,11 +208,11 @@ export default function RecordSidebar({
         aria-current={current ? "page" : undefined}
         className={cn(
           "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-sm text-primary transition-colors",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          current ? "bg-menu-selected font-bold" : "font-semibold hover:bg-menu-hover"
+          RAIL_FOCUS,
+          current ? cn(RAIL_SELECTED, "font-bold") : "font-semibold hover:bg-[#E2E8F0]"
         )}
       >
-        {Icon && <Icon strokeWidth={1.5} className="size-[18px] shrink-0" />}
+        {Icon && <Icon strokeWidth={1.5} className={cn("size-[18px] shrink-0", RAIL_ICON)} />}
         <span className="flex-1 truncate">{group.label}</span>
       </button>
     );
@@ -284,42 +294,35 @@ export default function RecordSidebar({
         "hidden w-full shrink-0 self-start rounded-container border md:block",
         // Full height rather than only as tall as its links: a rail that stops
         // short reads as a box that failed to load.
-        "lg:sticky lg:top-[88px] lg:h-[calc(100vh-104px)] lg:overflow-y-auto",
-        // Employees 4 #1: narrowed, the rail turns navy at once and keeps
-        // every section's name under its icon - wide enough that two short
-        // lines of label sit there whole rather than cut off.
-        narrowed
-          ? "border-[#0b2447] bg-[#0b2447] text-white lg:w-[108px]"
-          : "border-container-border bg-card lg:w-[312px]",
+        "lg:sticky lg:top-[calc(var(--app-header)+16px)] lg:h-[calc(100vh-var(--app-header)-32px)] lg:overflow-y-auto",
+        // The same background narrowed and open (the client's final
+        // specification); narrowed, only the icons.
+        RAIL_BG,
+        RAIL_BORDER,
+        narrowed ? "lg:w-[76px]" : "lg:w-[312px]",
         className
       )}
     >
       {narrowed ? (
-        <div className="flex flex-col items-center gap-2 p-2">
+        <div className="flex flex-col items-center gap-3 p-2 pt-3">
           <button
             type="button"
             onClick={toggleCollapsed}
             aria-expanded={false}
             title="Expand navigation"
-            className={cn(
-              "flex size-8 items-center justify-center rounded-md border border-white/30 text-white transition-colors hover:bg-white/10",
-              NAVY_FOCUS
-            )}
+            className={cn("flex size-11 items-center justify-center rounded-lg bg-[#E2E8F0]/70 transition-colors hover:bg-[#E2E8F0]", RAIL_ICON, RAIL_FOCUS)}
           >
-            <ChevronRight className="size-4 rtl:rotate-180" />
+            <ChevronsRight className="size-5 rtl:rotate-180" />
             <span className="sr-only">Expand navigation</span>
           </button>
+          {photo && (
+            <span title={title} className="flex size-12 items-center justify-center overflow-hidden rounded-full">
+              {photo}
+            </span>
+          )}
           {backTo && (
-            <Link
-              to={backTo}
-              title={backLabel}
-              className={cn(
-                "flex w-full flex-col items-center gap-1 rounded-md px-1 py-1.5 text-center text-[11px] leading-tight text-white/70 transition-colors hover:bg-white/10 hover:text-white",
-                NAVY_FOCUS
-              )}
-            >
-              <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-              <span className="break-words">Back</span>
+            <Link to={backTo} title={backLabel} aria-label={backLabel} className={railItem(false)}>
+              <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
             </Link>
           )}
         </div>
@@ -335,6 +338,13 @@ export default function RecordSidebar({
           </Link>
         )}
 
+        {/* The photo, large and centred over the name (the client's
+            Standard Profile Design), where the page gives one. */}
+        {photo && !header && (
+          <div className="mb-3 flex justify-center">
+            <span className="flex size-24 items-center justify-center overflow-hidden rounded-full">{photo}</span>
+          </div>
+        )}
         <div className="flex items-start justify-between gap-2">
           {header ? (
             <div className="min-w-0 flex-1">{header}</div>
@@ -363,7 +373,8 @@ export default function RecordSidebar({
       <div
         className={cn(
           "space-y-1 border-t p-2",
-          narrowed ? "border-white/15 px-1.5" : "border-container-border"
+          RAIL_BORDER,
+          narrowed && "flex flex-col items-center px-1.5"
         )}
       >
         {groups.map((group) => {
@@ -378,10 +389,11 @@ export default function RecordSidebar({
                   type="button"
                   onClick={() => select(group.key)}
                   aria-current={active === group.key ? "page" : undefined}
+                  title={group.label}
                   className={railItem(active === group.key)}
                 >
                   {Icon && <Icon strokeWidth={1.5} className="size-5 shrink-0" aria-hidden="true" />}
-                  <span className="w-full break-words">{group.label}</span>
+                  <span className="sr-only">{group.label}</span>
                 </button>
               );
             }
@@ -399,9 +411,9 @@ export default function RecordSidebar({
               // it into the page rather than being held inside the panel.
               <PopoverPrimitive.Root key={group.key} modal={false}>
                 <PopoverPrimitive.Trigger asChild>
-                  <button type="button" className={railItem(holds)}>
+                  <button type="button" title={group.label} className={railItem(holds)}>
                     {Icon && <Icon strokeWidth={1.5} className="size-5 shrink-0" aria-hidden="true" />}
-                    <span className="w-full break-words">{group.label}</span>
+                    <span className="sr-only">{group.label}</span>
                   </button>
                 </PopoverPrimitive.Trigger>
                 <PopoverPrimitive.Portal>

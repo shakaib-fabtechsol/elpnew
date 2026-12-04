@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { PageLoader } from "@/components/shared/Loader";
 import { Button } from "@/components/ui/button";
 import SignIn from "@/pages/settings/SignIn";
+import ForcedPasswordChange from "@/pages/settings/ForcedPasswordChange";
 import ApiNotice from "@/components/shared/ApiNotice";
 import { hasToken, loadAll, loadProfile } from "./session";
 import "./modules";
@@ -56,7 +57,11 @@ export default function SessionGate({ children }) {
     if (state !== "loading") return undefined;
     let cancelled = false;
     loadProfile()
-      .then(() => loadAll())
+      .then((profile) => {
+        // A password an administrator set: their own first, nothing else.
+        if (profile?.mustChangePassword) throw Object.assign(new Error("change"), { mustChange: true });
+        return loadAll();
+      })
       .then(() => {
         if (cancelled) return;
         everReady.current = true;
@@ -65,6 +70,10 @@ export default function SessionGate({ children }) {
       })
       .catch((e) => {
         if (cancelled) return;
+        if (e?.mustChange) {
+          setState("mustChange");
+          return;
+        }
         if (e?.status === 401) {
           // A saved sign-in that has lapsed, found on arriving at a page:
           // the page is still where they were going.
@@ -103,6 +112,15 @@ export default function SessionGate({ children }) {
     return (
       <div className="min-h-screen bg-background px-4 py-10">
         <SignIn onSignedIn={() => setState("loading")} />
+        <ApiNotice />
+      </div>
+    );
+  }
+
+  if (state === "mustChange") {
+    return (
+      <div className="min-h-screen bg-background px-4 py-10">
+        <ForcedPasswordChange onChanged={() => setState("loading")} />
         <ApiNotice />
       </div>
     );

@@ -1,19 +1,12 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, ChevronDown, CircleCheck, ClipboardPlus, CloudUpload, FileText, Info, Plus, Scale, Sparkles, UserPlus, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, CircleCheck, ClipboardPlus, CloudUpload, FileText, Info, MousePointerClick, Plus, Scale, Sparkles, UserPlus, UserRound, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
 import { classifyPapers, handOver } from "@/lib/smartAdd";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { employeeRecords } from "@/pages/employees/employeeData";
 import AddRequestDialog from "@/pages/employees/sections/AddRequestDialog";
@@ -23,8 +16,8 @@ import { reloadDataset } from "@/lib/api/session";
 import { can } from "@/lib/access";
 
 /**
- * Smart Add and Smart Request, under + Create in the top bar of every page:
- * SADEED's two ways of adding anything.
+ * Smart Add and Smart Request, the two tabs of the + Create window opened
+ * from the top bar of every page: SADEED's two ways of adding anything.
  *
  *   Smart Add       "What would you like to add?" - an employee, a business
  *                   partner, a client or a case. Employee and Client then
@@ -84,8 +77,9 @@ const RECORD_NAME = { employee: "a new Employee", client: "a new Client", partne
 /**
  * Smart Add: the cards first; a card that reads papers (Employee, Client)
  * then asks for the documents, and Continue opens its form with them.
+ * `onClose` closes the + Create window it is shown in.
  */
-function SmartAddDialog({ open, onOpenChange }) {
+function SmartAddPanel({ onClose }) {
   const navigate = useNavigate();
   const [picked, setPicked] = useState(null); // the chosen card
   const [items, setItems] = useState([]); // [{ file, kind, label, pointsTo }]
@@ -100,9 +94,9 @@ function SmartAddDialog({ open, onOpenChange }) {
     setBusy(false);
     setProblem("");
   };
-  const close = (next) => {
-    if (!next) reset();
-    onOpenChange(next);
+  const close = () => {
+    reset();
+    onClose();
   };
 
   const choose = (choice) => {
@@ -110,7 +104,7 @@ function SmartAddDialog({ open, onOpenChange }) {
       setPicked(choice);
       return;
     }
-    close(false);
+    close();
     navigate(choice.to);
   };
 
@@ -146,7 +140,7 @@ function SmartAddDialog({ open, onOpenChange }) {
       items.map((one) => ({ file: one.file, kind: one.kind || null }))
     );
     const to = picked.to;
-    close(false);
+    close();
     navigate(to);
   };
 
@@ -154,163 +148,159 @@ function SmartAddDialog({ open, onOpenChange }) {
   const PickedIcon = picked?.icon;
 
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            {picked && (
-              <button
-                type="button"
-                onClick={reset}
-                aria-label="Back to the choices"
-                className="rounded-md p-1.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
-              </button>
-            )}
-            {picked ? <PickedIcon className="size-6" aria-hidden="true" /> : <Plus className="size-6" aria-hidden="true" />}
-            <div className="min-w-0">
-              <DialogTitle className="text-xl font-bold">{picked ? picked.title : "Smart Add"}</DialogTitle>
-              <DialogDescription className="mt-1">
-                {picked ? "Upload the documents. SADEED reads them and fills in the form." : "Add a new record to SADEED quickly and easily."}
-              </DialogDescription>
-            </div>
+    <>
+      {/* A card picked: what is being added, and the way back to the cards. */}
+      {picked && (
+        <div className="flex items-center gap-3 px-6 pt-6 text-primary">
+          <button
+            type="button"
+            onClick={reset}
+            aria-label="Back to the choices"
+            className="rounded-md p-1.5 hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
+          </button>
+          <PickedIcon className="size-6" aria-hidden="true" />
+          <div className="min-w-0">
+            <h3 className="text-xl font-bold">{picked.title}</h3>
+            <p className="mt-1 text-sm text-primary/75">Upload the documents. SADEED reads them and fills in the form.</p>
           </div>
-        </DialogHeader>
+        </div>
+      )}
 
-        {!picked && (
-          <div className="space-y-6 px-6 py-6">
-            <div className="text-center">
-              <h3 className="text-xl font-bold text-primary">What would you like to add?</h3>
-              <p className="text-primary/75">Choose the type of record you want to add to the system.</p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {CHOICES.filter((one) => one.allowed()).map((one) => {
-                const Icon = one.icon;
-                return (
-                  <button
-                    key={one.key}
-                    type="button"
-                    onClick={() => choose(one)}
-                    className="group flex flex-col items-start gap-3 rounded-xl border border-container-border bg-card p-5 text-start shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className={"flex size-14 items-center justify-center rounded-xl " + one.tone}>
-                      <Icon className="size-7" strokeWidth={1.6} aria-hidden="true" />
-                    </span>
-                    <span className="text-lg font-bold text-primary">{one.title}</span>
-                    <span className="flex-1 text-sm text-primary/75">{one.note}</span>
-                    <span aria-hidden="true" className="ms-auto flex size-8 items-center justify-center rounded-full border border-container-border text-primary group-hover:border-blue-400">
-                      <ArrowRight className="size-4 rtl:rotate-180" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-purple-50/60 px-5 py-4 text-sm">
-              <span className="flex items-center gap-2 font-bold text-purple-800">
-                <Sparkles className="size-5" aria-hidden="true" />
-                AI-Powered Registration
+      {!picked && (
+        <div className="space-y-6 px-6 py-6">
+          <div className="text-center">
+            <h3 className="text-xl font-bold text-primary">What would you like to add?</h3>
+            <p className="text-primary/75">Choose the type of record you want to add to the system.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {CHOICES.filter((one) => one.allowed()).map((one) => {
+              const Icon = one.icon;
+              return (
+                <button
+                  key={one.key}
+                  type="button"
+                  onClick={() => choose(one)}
+                  className="group flex flex-col items-start gap-3 rounded-xl border border-container-border bg-card p-5 text-start shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className={"flex size-14 items-center justify-center rounded-xl " + one.tone}>
+                    <Icon className="size-7" strokeWidth={1.6} aria-hidden="true" />
+                  </span>
+                  <span className="text-lg font-bold text-primary">{one.title}</span>
+                  <span className="flex-1 text-sm text-primary/75">{one.note}</span>
+                  <span aria-hidden="true" className="ms-auto flex size-8 items-center justify-center rounded-full border border-container-border text-primary group-hover:border-blue-400">
+                    <ArrowRight className="size-4 rtl:rotate-180" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-purple-50/60 px-5 py-4 text-sm">
+            <span className="flex items-center gap-2 font-bold text-purple-800">
+              <Sparkles className="size-5" aria-hidden="true" />
+              AI-Powered Registration
+            </span>
+            <span aria-hidden="true" className="hidden h-5 w-px bg-purple-200 sm:block" />
+            {["Extracts data from documents", "Checks for existing records", "Pre-fills the required fields"].map((line) => (
+              <span key={line} className="flex items-center gap-1.5 text-primary/85">
+                <CircleCheck className="size-4 text-purple-700" aria-hidden="true" />
+                {line}
               </span>
-              <span aria-hidden="true" className="hidden h-5 w-px bg-purple-200 sm:block" />
-              {["Extracts data from documents", "Checks for existing records", "Pre-fills the required fields"].map((line) => (
-                <span key={line} className="flex items-center gap-1.5 text-primary/85">
-                  <CircleCheck className="size-4 text-purple-700" aria-hidden="true" />
-                  {line}
-                </span>
-              ))}
-            </div>
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
-        {picked && (
-          <div className="space-y-5 px-6 py-6">
-            <FileDrop
-              as="div"
-              multiple
-              accept=".pdf,.jpg,.jpeg,.png"
-              onFiles={take}
-              disabled={busy}
-              label="Upload documents"
-              className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-purple-200 bg-purple-50/30 px-4 py-8 text-center transition-colors hover:border-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              draggingClassName="border-purple-500 bg-purple-50"
-            >
-              <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-white text-purple-700 shadow-sm">
-                <CloudUpload className="size-7" />
-              </span>
-              <p className="text-lg font-bold text-primary">Upload Documents</p>
-              <p className="max-w-2xl text-sm text-primary/75">Drop the papers here, or click to choose them - {PAPERS_FOR[picked.key]}</p>
-              <p className="text-xs text-primary/60">PDF, JPG, JPEG or PNG - up to 10 MB each</p>
-            </FileDrop>
+      {picked && (
+        <div className="space-y-5 px-6 py-6">
+          <FileDrop
+            as="div"
+            multiple
+            accept=".pdf,.jpg,.jpeg,.png"
+            onFiles={take}
+            disabled={busy}
+            label="Upload documents"
+            className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-purple-200 bg-purple-50/30 px-4 py-8 text-center transition-colors hover:border-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            draggingClassName="border-purple-500 bg-purple-50"
+          >
+            <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-white text-purple-700 shadow-sm">
+              <CloudUpload className="size-7" />
+            </span>
+            <p className="text-lg font-bold text-primary">Upload Documents</p>
+            <p className="max-w-2xl text-sm text-primary/75">Drop the papers here, or click to choose them - {PAPERS_FOR[picked.key]}</p>
+            <p className="text-xs text-primary/60">PDF, JPG, JPEG or PNG - up to 10 MB each</p>
+          </FileDrop>
 
-            {items.length > 0 && (
-              <section aria-label="Documents uploaded" className="space-y-3 rounded-xl border border-container-border p-4">
-                <ul className="flex flex-wrap gap-2">
-                  {items.map((one, i) => (
-                    <li key={one.file.name + i} className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm text-primary">
-                      <FileText className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="max-w-56 truncate">{one.file.name}</span>
-                      <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", one.kind ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-primary/70")}>
-                        {busy ? "Reading…" : one.label || "Other document"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => remove(i)}
-                        disabled={busy}
-                        aria-label={"Remove " + one.file.name}
-                        className="rounded p-0.5 text-primary/60 hover:bg-slate-200 hover:text-primary disabled:opacity-50"
-                      >
-                        <X className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {busy && (
-                  <p role="status" className="flex items-center gap-2 text-sm text-primary/80">
-                    <Loader size={16} label="" />
-                    Reading the documents…
-                  </p>
-                )}
-                {!busy && mismatch && (
-                  <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
-                    <Info className="size-5 shrink-0" aria-hidden="true" />
-                    These documents look like papers for {RECORD_NAME[record] || "another record"}. Check them before you continue.
-                  </p>
-                )}
-              </section>
-            )}
-            {problem && (
-              <p role="alert" className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-800">
-                {problem}
-              </p>
-            )}
+          {items.length > 0 && (
+            <section aria-label="Documents uploaded" className="space-y-3 rounded-xl border border-container-border p-4">
+              <ul className="flex flex-wrap gap-2">
+                {items.map((one, i) => (
+                  <li key={one.file.name + i} className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm text-primary">
+                    <FileText className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="max-w-56 truncate">{one.file.name}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", one.kind ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-primary/70")}>
+                      {busy ? "Reading…" : one.label || "Other document"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => remove(i)}
+                      disabled={busy}
+                      aria-label={"Remove " + one.file.name}
+                      className="rounded p-0.5 text-primary/60 hover:bg-slate-200 hover:text-primary disabled:opacity-50"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {busy && (
+                <p role="status" className="flex items-center gap-2 text-sm text-primary/80">
+                  <Loader size={16} label="" />
+                  Reading the documents…
+                </p>
+              )}
+              {!busy && mismatch && (
+                <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                  <Info className="size-5 shrink-0" aria-hidden="true" />
+                  These documents look like papers for {RECORD_NAME[record] || "another record"}. Check them before you continue.
+                </p>
+              )}
+            </section>
+          )}
+          {problem && (
+            <p role="alert" className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-800">
+              {problem}
+            </p>
+          )}
 
-            <div className="flex gap-3 border-t border-container-border pt-4">
-              <Button type="button" variant="outline" onClick={reset}>
-                Back
-              </Button>
-              <Button type="button" variant="cancel" className="ms-auto" onClick={() => close(false)}>
-                Cancel
-              </Button>
-              <Button type="button" onClick={proceed} disabled={busy || !items.length}>
-                Continue
-                <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
-              </Button>
-            </div>
+          <div className="flex gap-3 border-t border-container-border pt-4">
+            <Button type="button" variant="outline" onClick={reset}>
+              Back
+            </Button>
+            <Button type="button" variant="cancel" className="ms-auto" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={proceed} disabled={busy || !items.length}>
+              Continue
+              <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+            </Button>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        </div>
+      )}
+    </>
   );
 }
 
-/** The Add Request window for the person signed in, with their own history. */
-function SmartRequestDialog({ open, onOpenChange }) {
+/** Add Request for the person signed in, with their own history - inside the + Create window. */
+function SmartRequestPanel({ onClose }) {
   const employee = employeeRecords.find((one) => one.id === CURRENT_USER.employeeId) || null;
   const { rows } = useRequestRows(employee);
   return (
     <AddRequestDialog
-      open={open}
-      onOpenChange={onOpenChange}
+      embedded
+      open
+      onOpenChange={(next) => !next && onClose()}
       employee={employee}
       history={employee ? rows : []}
       onCreated={(result) => reloadDataset(REQUEST_TYPES[result.type]?.dataset)}
@@ -318,59 +308,92 @@ function SmartRequestDialog({ open, onOpenChange }) {
   );
 }
 
+const TABS = [
+  { key: "add", label: "Smart Add", icon: UserPlus },
+  { key: "request", label: "Smart Request", icon: ClipboardPlus },
+];
+
 /**
- * + Create: the one button the two are opened from, on every page. Smart
- * Request is offered only to somebody with an employee record to ask from.
+ * + Create: one window, opened straight from the button on every page. Its
+ * navy bar holds the two tabs; until one is chosen the window says what will
+ * appear. Smart Request is offered only to somebody with an employee record
+ * to ask from.
  */
 export default function SmartActions() {
-  const [adding, setAdding] = useState(false);
-  const [requesting, setRequesting] = useState(false);
-  // The menu closes before the window opens, and must not take the focus
-  // back from it.
-  const opening = useRef(false);
-  const pick = (open) => () => {
-    opening.current = true;
-    open(true);
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState(null); // null | "add" | "request"
+  const tabs = TABS.filter((one) => one.key !== "request" || CURRENT_USER.employeeId);
+  const close = () => {
+    setOpen(false);
+    setTab(null);
   };
   return (
     <div className="flex items-center">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label="Create"
-            className="group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-[#0b2447] px-3.5 text-sm font-semibold text-white hover:bg-[#0b2447]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Create</span>
-            <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="w-56 p-1.5"
-          onCloseAutoFocus={(event) => {
-            if (opening.current) event.preventDefault();
-            opening.current = false;
-          }}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-[#0b2447] px-3.5 text-sm font-semibold text-white hover:bg-[#0b2447]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Plus className="size-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Create</span>
+        <span className="sr-only sm:hidden">Create</span>
+      </button>
+
+      <Dialog open={open} onOpenChange={(next) => !next && close()}>
+        <DialogContent
+          className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0"
+          // A click outside must not throw away a request half written.
+          onInteractOutside={(event) => tab === "request" && event.preventDefault()}
         >
-          <DropdownMenuItem onSelect={pick(setAdding)} className="gap-3 px-3 py-2.5 text-[15px] font-semibold text-primary">
-            <UserPlus className="size-5" aria-hidden="true" />
-            Smart Add
-          </DropdownMenuItem>
-          {CURRENT_USER.employeeId && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={pick(setRequesting)} className="gap-3 px-3 py-2.5 text-[15px] font-semibold text-primary">
-                <ClipboardPlus className="size-5" aria-hidden="true" />
-                Smart Request
-              </DropdownMenuItem>
-            </>
+          <DialogHeader className="py-3.5">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <DialogTitle className="flex items-center gap-2 text-xl font-bold">
+                <Plus className="size-6" aria-hidden="true" />
+                Create
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                Choose Smart Add to add a record, or Smart Request to raise a request.
+              </DialogDescription>
+              <span aria-hidden="true" className="h-8 w-px bg-white/40" />
+              <div role="tablist" aria-label="Create" className="flex items-center gap-2">
+                {tabs.map((one) => {
+                  const on = tab === one.key;
+                  return (
+                    <button
+                      key={one.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={on}
+                      onClick={() => setTab(one.key)}
+                      className={cn(
+                        "inline-flex h-10 items-center gap-2.5 rounded-lg px-5 text-[16px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+                        on ? "bg-white text-primary" : "text-white hover:bg-white/10"
+                      )}
+                    >
+                      <one.icon className="size-5" aria-hidden="true" />
+                      {one.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </DialogHeader>
+
+          {!tab && (
+            <div className="flex flex-col items-center gap-8 px-6 py-14">
+              <span aria-hidden="true" className="relative flex size-44 items-center justify-center rounded-full bg-blue-50">
+                <FileText className="size-20 text-blue-300" strokeWidth={1.25} />
+                <MousePointerClick className="absolute bottom-10 end-9 size-9 text-primary" strokeWidth={1.5} />
+              </span>
+              <p className="rounded-lg bg-blue-50 px-5 py-2.5 text-center text-[16px] text-primary">
+                <span className="font-bold">Note:</span> Based on the user&apos;s selection, the relevant fields will appear here.
+              </p>
+            </div>
           )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <SmartAddDialog open={adding} onOpenChange={setAdding} />
-      {requesting && <SmartRequestDialog open={requesting} onOpenChange={setRequesting} />}
+          {tab === "add" && <SmartAddPanel onClose={close} />}
+          {tab === "request" && <SmartRequestPanel onClose={close} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

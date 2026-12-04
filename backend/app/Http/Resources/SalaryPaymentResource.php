@@ -19,6 +19,11 @@ class SalaryPaymentResource extends ApiResource
             'gross' => $this->gross(),
             'deductions' => $this->deductions(),
             'net' => $this->net(),
+            // The salary advances this month's pay held back (advanceDeducted).
+            'advances' => $this->whenLoaded('advances', fn () => $this->advances->map(fn ($advance) => [
+                'id' => $advance->id, 'requestNo' => $advance->request_no, 'amount' => $advance->grantedAmount(),
+                'paymentDate' => $advance->payment_date?->format('Y-m-d'),
+            ])->values()),
             'employee' => $this->whenLoaded('employee', fn () => [
                 'id' => $this->employee->id, 'empNo' => $this->employee->emp_no, 'name' => $this->employee->name,
                 'bankName' => $this->employee->bank_name, 'accountNumber' => $this->employee->account_number,

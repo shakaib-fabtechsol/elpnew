@@ -58,6 +58,10 @@ export const clientsApi = {
   deleteDocument: (id, documentId) => api("clients/" + id + "/documents/" + documentId, { method: "DELETE" }),
   addContract: async (id, body) => (await api("clients/" + id + "/contracts", { method: "POST", body })).data,
   deleteContract: (id, contractId) => api("clients/" + id + "/contracts/" + contractId, { method: "DELETE" }),
+  /** The client's cases, for the Cases window: { data: rows, meta: { executionOrders } }. Empty until the Cases module keeps them. */
+  cases: (id) => api("clients/" + id + "/cases"),
+  /** The client's invoices, for the Client Invoices window: { data: rows }. Empty until Billing keeps them. */
+  invoices: (id) => api("clients/" + id + "/invoices"),
 };
 
 /** The firm's own accounts, for "Our Receiving Bank Account". */

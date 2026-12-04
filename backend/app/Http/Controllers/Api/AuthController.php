@@ -44,6 +44,27 @@ class AuthController extends Controller
         return response()->json(['data' => $this->profile($request->user()->load('employee'))]);
     }
 
+    /**
+     * The signed-in person's own new password: required after an
+     * administrator set one (a new account or a reset), and allowed any time.
+     */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'currentPassword' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:currentPassword'],
+        ], [
+            'password.different' => 'Choose a password different from the one you were given.',
+        ]);
+        if (! Hash::check($data['currentPassword'], $user->password)) {
+            throw ValidationException::withMessages(['currentPassword' => 'The current password is incorrect.']);
+        }
+        $user->update(['password' => $data['password'], 'must_change_password' => false]);
+
+        return response()->json(['data' => $this->profile($user->load('employee'))]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();
@@ -59,6 +80,8 @@ class AuthController extends Controller
             'email' => $user->email,
             'role' => $user->role->value,
             'roleLabel' => $user->role->label(),
+            // Signed in with a password an administrator set: a new one must be chosen first.
+            'mustChangePassword' => (bool) $user->must_change_password,
             'permissions' => [
                 'manage' => $user->can('manage'),
                 'pay' => $user->can('pay'),

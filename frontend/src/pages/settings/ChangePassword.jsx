@@ -15,6 +15,7 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api/client";
 
 /**
  * Each rule is checked as the user types. The list is on screen from the start
@@ -85,7 +86,9 @@ export default function ChangePassword() {
   const meetsRules = passed.length === RULES.length;
   const matches = confirm.length > 0 && confirm === next;
 
-  const handleSubmit = (e) => {
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const found = {};
 
@@ -98,7 +101,18 @@ export default function ChangePassword() {
     setErrors(found);
     if (Object.keys(found).length) return;
 
-    // No auth layer yet, so the change is acknowledged rather than sent.
+    setBusy(true);
+    try {
+      await api("auth/password", { method: "POST", body: { currentPassword: current, password: next, password_confirmation: confirm } });
+    } catch (failure) {
+      setErrors({
+        current: failure.field?.("currentPassword") || "",
+        next: failure.field?.("password") || (failure.field?.("currentPassword") ? "" : failure.message),
+      });
+      return;
+    } finally {
+      setBusy(false);
+    }
     setSaved(true);
     setCurrent("");
     setNext("");
@@ -264,7 +278,7 @@ export default function ChangePassword() {
               </Button>
               <Button
                 type="submit"
-                disabled={!current || !meetsRules || !matches}
+                disabled={busy || !current || !meetsRules || !matches}
                 className="sm:w-44"
               >
                 Update Password

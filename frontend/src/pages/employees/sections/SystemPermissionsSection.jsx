@@ -370,23 +370,36 @@ export default function SystemPermissionsSection({ employee }) {
       </Panel>
 
       {/* ------------------------------------------------ access profile */}
-      <Panel title="Access Profile" note="Where this employee starts from, how far their access reaches and how much they may sign off">
-        <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="form-field space-y-2">
-            <Label htmlFor="perm-template">Starting Point</Label>
-            <Select value={draft.template} onValueChange={applyTemplate} disabled={locked}>
-              <SelectTrigger id="perm-template">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {page.templates.map((template) => (
-                  <SelectItem key={template.value} value={template.value}>
-                    {template.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      {/* The one place an employee's access is set on their profile: the
+          System Permissions step of the progress bar is folded in here (the
+          client's rule) - the access profile as the registration form draws
+          it, a card each, then the scope, the limits and every module. */}
+      <Panel title="Access Profile" note="Start with a profile, then adjust the scope, the limits and the permissions below when needed">
+        <div role="radiogroup" aria-label="Access profile" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {page.templates.map((template) => {
+            const on = draft.template === template.value;
+            return (
+              <button
+                key={template.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={locked}
+                onClick={() => applyTemplate(template.value)}
+                className={cn(
+                  "flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-70",
+                  on ? "border-blue-500 bg-blue-50/60" : "border-container-border bg-card hover:bg-slate-50"
+                )}
+              >
+                <span className="text-sm font-semibold text-primary">{template.label}</span>
+                <span aria-hidden="true" className={cn("mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2", on ? "border-blue-600" : "border-slate-400")}>
+                  {on && <span className="size-2 rounded-full bg-blue-600" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
           <div className="form-field space-y-2">
             <Label htmlFor="perm-scope">Record Access</Label>
             <Select value={draft.scope} onValueChange={(scope) => change({ scope })} disabled={locked}>

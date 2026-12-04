@@ -10,6 +10,12 @@ class ClientContractResource extends ApiResource
 {
     protected function extra(Request $request): array
     {
-        return ['status' => $this->status()];
+        $paper = $this->document_id ? $this->document : null;
+
+        return [
+            'status' => $this->status(),
+            'registrationDate' => $this->registrationDate(),
+            'document' => $paper ? (new ClientDocumentResource($paper))->toArray($request) : null,
+        ];
     }
 }

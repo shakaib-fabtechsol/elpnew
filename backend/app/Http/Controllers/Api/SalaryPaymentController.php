@@ -8,7 +8,6 @@ use App\Http\Requests\Workflow\PaymentRequest;
 use App\Http\Resources\SalaryPaymentResource;
 use App\Models\Employee;
 use App\Models\Loan;
-use App\Models\SalaryAdvance;
 use App\Models\SalaryPayment;
 use App\Services\RequestWorkflow;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +31,7 @@ class SalaryPaymentController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = SalaryPayment::query()->visibleTo($request->user())->with('employee')
+        $query = SalaryPayment::query()->visibleTo($request->user())->with(['employee', 'advances'])
             ->when($request->integer('employeeId'), fn (Builder $q, $id) => $q->where('employee_id', $id))
             ->when($request->integer('year'), fn (Builder $q, $y) => $q->where('year', $y))
             ->when($request->integer('month'), fn (Builder $q, $m) => $q->where('month', $m))
@@ -46,7 +45,7 @@ class SalaryPaymentController extends Controller
 
     public function show(Request $request, int $id): SalaryPaymentResource
     {
-        return new SalaryPaymentResource($this->find($request, $id)->load('employee'));
+        return new SalaryPaymentResource($this->find($request, $id)->load(['employee', 'advances']));
     }
 
     /** Prepares a month's salary from the employee's pay and what is due from it. */
@@ -75,14 +74,16 @@ class SalaryPaymentController extends Controller
             'basic' => $employee->salary,
             'allowances' => $employee->totalAllowances(),
             'loan_deducted' => $this->loanDue($employee, $data['year'], $data['month']),
-            'advance_deducted' => $this->advanceDue($employee, $data['year'], $data['month']),
+            'advance_deducted' => 0,
             'administrative' => $data['administrative'] ?? $employee->administrative,
             'administrative_reason' => $data['administrativeReason'] ?? null,
             'status' => SalaryPayment::PENDING,
         ]);
+        // The advances due from this month are linked to it and held back.
+        $payment->takeAdvances();
         $this->workflow->log($payment, 'Salary prepared', null, SalaryPayment::PENDING, $request->user(), $payment->net());
 
-        return (new SalaryPaymentResource($payment->load('employee')))->response()->setStatusCode(201);
+        return (new SalaryPaymentResource($payment->load(['employee', 'advances'])))->response()->setStatusCode(201);
     }
 
     /** Transfers the salary and records the loan installment it repaid. */
@@ -104,6 +105,8 @@ class SalaryPaymentController extends Controller
                 'payment_date' => $data['payment_date'],
                 'paid_by' => $request->user()->id,
             ]);
+            // An advance granted since the salary was prepared is taken in now.
+            $payment->takeAdvances();
             $payment->transfer();
             $payment->save();
 
@@ -111,7 +114,7 @@ class SalaryPaymentController extends Controller
             $this->workflow->log($payment, 'Salary transferred', SalaryPayment::PENDING, SalaryPayment::TRANSFERRED, $request->user(), $payment->net(), null, $payment->payment_reference);
         });
 
-        return new SalaryPaymentResource($payment->load('employee'));
+        return new SalaryPaymentResource($payment->load(['employee', 'advances']));
     }
 
     /** The transfer receipt, served to whoever may see the salary. */
@@ -132,10 +135,13 @@ class SalaryPaymentController extends Controller
             throw ValidationException::withMessages(['status' => 'Only a waiting salary can be rejected.']);
         }
 
-        $payment->update(['status' => SalaryPayment::REJECTED, 'rejection_reason' => $data['reason']]);
+        DB::transaction(function () use ($payment, $data) {
+            $payment->update(['status' => SalaryPayment::REJECTED, 'rejection_reason' => $data['reason']]);
+            $payment->releaseAdvances();
+        });
         $this->workflow->log($payment, 'Salary rejected', SalaryPayment::PENDING, SalaryPayment::REJECTED, $request->user(), null, $data['reason']);
 
-        return new SalaryPaymentResource($payment->load('employee'));
+        return new SalaryPaymentResource($payment->load(['employee', 'advances']));
     }
 
     /* ------------------------------------------------------------ dues */
@@ -151,16 +157,6 @@ class SalaryPaymentController extends Controller
 
                 return $row && $row['status'] !== 'Paid' && $row['status'] !== 'Deferred' ? $row['installment'] - $row['paid'] : 0;
             }), 3);
-    }
-
-    /** Advances granted to come out of this month. */
-    private function advanceDue(Employee $employee, int $year, int $month): float
-    {
-        return round(SalaryAdvance::where('employee_id', $employee->id)
-            ->whereIn('status', [RequestStatus::Approved, RequestStatus::Paid])
-            ->where('deduct_year', $year)
-            ->where('deduct_month', SalaryAdvance::MONTHS[$month - 1])
-            ->get()->sum(fn (SalaryAdvance $a) => $a->grantedAmount()), 3);
     }
 
     /** What came off the pay for a loan is recorded against the installment. */

@@ -23,6 +23,28 @@ const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * The way out of a window: the X inside a square outline, as every SADEED
+ * window in the client's sheets draws it - 36px square, cornered at 6px, a
+ * 1px edge. White on a navy head; navy on a white window.
+ * `closeSquareClass` is for a close that is not a Radix close (a panel's).
+ */
+const closeSquareClass = (tone = "navy") =>
+  cn(
+    "inline-flex size-9 shrink-0 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2",
+    tone === "navy"
+      ? "border-white/60 text-white hover:bg-white/10 focus-visible:ring-white"
+      : "border-primary/40 bg-card text-primary hover:bg-menu-hover focus-visible:ring-ring"
+  );
+
+const DialogCloseSquare = React.forwardRef(({ tone = "navy", className, label = "Close", ...props }, ref) => (
+  <DialogPrimitive.Close ref={ref} className={cn(closeSquareClass(tone), className)} {...props}>
+    <X className="size-[18px]" aria-hidden="true" />
+    <span className="sr-only">{label}</span>
+  </DialogPrimitive.Close>
+));
+DialogCloseSquare.displayName = "DialogCloseSquare";
+
 /** What a window's own head needs to know of the window it heads. */
 const DialogFrame = React.createContext({ flush: false, hideClose: false });
 
@@ -52,10 +74,7 @@ const DialogContent = React.forwardRef(
               className="dialog-corner-close pointer-events-none sticky top-4 z-30 flex h-0 justify-end"
               style={{ marginBottom: -gap * 4, paddingInlineEnd: flush ? 16 : 0 }}
             >
-              <DialogPrimitive.Close className="pointer-events-auto flex size-8 shrink-0 -translate-y-2 items-center justify-center rounded-md bg-background/80 text-primary transition-colors hover:bg-menu-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <X className="size-5" aria-hidden="true" />
-                <span className="sr-only">Close</span>
-              </DialogPrimitive.Close>
+              <DialogCloseSquare tone="light" className="pointer-events-auto -translate-y-2" />
             </div>
           )}
           <DialogFrame.Provider value={frame}>{children}</DialogFrame.Provider>
@@ -84,10 +103,7 @@ const DialogHeader = ({ className, children, ...props }) => {
     >
       <div className="min-w-0 flex-1 space-y-1">{children}</div>
       {!hideClose && (
-        <DialogPrimitive.Close className="shrink-0 rounded-md p-1 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
-          <X className="size-5" aria-hidden="true" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
+        <DialogCloseSquare />
       )}
     </div>
   );
@@ -132,6 +148,8 @@ export {
   DialogOverlay,
   DialogTrigger,
   DialogClose,
+  DialogCloseSquare,
+  closeSquareClass,
   DialogContent,
   DialogHeader,
   DialogFooter,

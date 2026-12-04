@@ -7,8 +7,8 @@ use App\Http\Controllers\Api\AssistanceRequestController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BonusController;
 use App\Http\Controllers\Api\CircularController;
-use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CircularInsightController;
+use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommissionController;
 use App\Http\Controllers\Api\CorrectionRequestController;
 use App\Http\Controllers\Api\EmployeeAssetController;
@@ -26,11 +26,12 @@ use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
 use App\Http\Controllers\Api\OffboardingController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
-use App\Http\Controllers\Api\SmartAddController;
 use App\Http\Controllers\Api\SalaryPaymentController;
+use App\Http\Controllers\Api\SmartAddController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\UnifiedRequestController;
 use App\Http\Controllers\Api\ViolationController;
+use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,9 +42,10 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', EnsurePasswordChanged::class])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::post('auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
         Route::get('lookups', LookupController::class);
 
         /* ----------------------------------------------- the firm's bank accounts */
@@ -158,6 +160,8 @@ Route::prefix('v1')->group(function () {
         Route::post('clients/{client}/contracts', [ClientController::class, 'storeContract']);
         Route::patch('clients/{client}/contracts/{contract}', [ClientController::class, 'updateContract']);
         Route::delete('clients/{client}/contracts/{contract}', [ClientController::class, 'destroyContract']);
+        Route::get('clients/{client}/cases', [ClientController::class, 'cases']);
+        Route::get('clients/{client}/invoices', [ClientController::class, 'invoices']);
 
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);

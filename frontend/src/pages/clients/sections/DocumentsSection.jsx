@@ -1,3 +1,4 @@
+import { closeSquareClass } from "@/components/ui/dialog";
 import { useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { Button } from "@/components/ui/button";
@@ -446,17 +447,15 @@ export default function DocumentsSection({ formData, onChange }) {
               <p className="font-semibold text-primary">
                 Document {opened.serial} &mdash; {opened.documentType}
               </p>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
+                className={closeSquareClass("light")}
                 title="Close details"
                 onClick={() => setOpenId(null)}
               >
-                <X className="h-4 w-4" />
+                <X className="size-[18px]" />
                 <span className="sr-only">Close details</span>
-              </Button>
+              </button>
             </div>
 
             <div className="form-grid">

@@ -9,16 +9,10 @@ import {
   KeyRound,
   UserCircle,
   Menu,
+  Search,
   SlidersHorizontal,
+  LayoutDashboard,
 } from "lucide-react";
-import {
-  NavigationMenu,
-  NavigationMenuItem,
-  NavigationMenuList,
-  NavigationMenuLink,
-  NavigationMenuTrigger,
-  NavigationMenuContent,
-} from "@/components/ui/navigation-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -41,7 +36,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useFirm } from "@/lib/firm/context";
 import { useLanguage, LANGUAGES } from "@/lib/language/context";
-import { navSections } from "@/lib/navigation";
+import { navModules, placeOf } from "@/lib/navigation";
 import NotificationBell from "./NotificationBell";
 import SmartActions from "./SmartActions";
 import logo from "@/assets/logonew.jpeg";
@@ -59,16 +54,23 @@ function Logo({ name, className }) {
 }
 
 /**
- * Header navigation.
- *
- * An entry with `items` is a section that opens as a menu; one with `path` is a
- * plain link. Further pages for Administration go in its `items` array - nothing
- * else has to change.
+ * Header navigation: the modules on the header's row, and the selected
+ * module's pages as tabs on the row beneath it. Both are read from
+ * `navModules` (lib/navigation.js) - a page is added there, and nothing here
+ * has to change.
  */
+
+/** The search icon: the cursor into the open page's own search box, as Ctrl + K does. */
+function focusPageSearch() {
+  const box = document.querySelector("[data-list-search]");
+  box?.focus();
+  box?.select?.();
+}
+
 /**
  * The person signed in, and what their own menu offers.
  *
- * Kept apart from `navSections` on purpose: these belong to the reader, not
+ * Kept apart from `navModules` on purpose: these belong to the reader, not
  * to the firm's records, and they do not change with whichever employee
  * record happens to be on screen.
  */
@@ -94,25 +96,19 @@ const ACCOUNT_LINKS = [
 ];
 
 
-export default function Header({ onNavClick, activeNav }) {
-  const location = useLocation();
+export default function Header() {
+  const { pathname } = useLocation();
   const { firmInfo } = useFirm();
   const { language, setLanguage } = useLanguage();
 
-  const isActive = (key) => {
-    return activeNav === key || location.pathname.startsWith(`/${key}`);
-  };
-
-  // A section highlights when any page inside it is open.
-  const isSectionActive = (section) =>
-    section.items
-      ? section.items.some((item) => isActive(item.key))
-      : isActive(section.key);
+  // The module and the tab the open page sits under - none on the Dashboard
+  // or on the reader's own pages.
+  const place = placeOf(pathname);
 
   return (
     <header className="fixed top-0 start-0 end-0 z-50 border-b border-container-border bg-card">
       <div className="flex h-[72px] items-center px-4 md:px-7">
-        {/* Mobile Menu */}
+        {/* Mobile Menu: every module, with its tabs under it. */}
         <Sheet>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="lg:hidden me-2">
@@ -120,59 +116,62 @@ export default function Header({ onNavClick, activeNav }) {
               <span className="sr-only">Toggle menu</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-0">
+          <SheetContent side="left" className="w-72 overflow-y-auto p-0">
             <SheetHeader className="p-4 border-b">
               <SheetTitle>
                 <Logo name={firmInfo.nameEn} />
               </SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col p-2">
-              {navSections.map((section) =>
-                section.items ? (
-                  <div key={section.key} className="mt-2">
-                    <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {section.name}
-                    </p>
-                    {section.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
+              <SheetClose asChild>
+                <Link
+                  to="/dashboard"
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 rounded-md text-nowrap text-sm font-medium transition-colors",
+                    pathname === "/dashboard"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-primary hover:bg-secondary"
+                  )}
+                >
+                  <LayoutDashboard className="h-4 w-4 shrink-0" />
+                  Dashboard
+                </Link>
+              </SheetClose>
+              {navModules.map((module) => (
+                <div key={module.key} className="mt-2">
+                  <p className="flex items-center gap-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <module.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {module.name}
+                  </p>
+                  {module.tabs.map((tab) => {
+                    const active = place?.tab === tab;
+                    return (
+                      <SheetClose asChild key={tab.path}>
                         <Link
-                          key={item.key}
-                          to={item.path}
-                          onClick={() => onNavClick && onNavClick(item.key)}
+                          to={tab.path}
+                          aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex items-center mt-1 gap-3 px-4 py-3 rounded-md text-nowrap text-sm font-medium transition-colors",
-                            isActive(item.key)
+                            "flex items-center mt-1 gap-3 px-4 py-3 ps-10 rounded-md text-nowrap text-sm font-medium transition-colors",
+                            active
                               ? "bg-primary text-primary-foreground"
                               : "text-primary hover:bg-secondary"
                           )}
                         >
-                          {Icon && <Icon className="h-4 w-4 shrink-0" />}
-                          {item.name}
+                          {tab.name}
                         </Link>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <Link
-                    key={section.key}
-                    to={section.path}
-                    onClick={() => onNavClick && onNavClick(section.key)}
-                    className={cn(
-                      "flex items-center mt-1 gap-3 px-4 py-3 rounded-md text-nowrap text-sm font-medium transition-colors",
-                      isActive(section.key)
-                        ? "bg-primary text-primary-foreground"
-                        : "text-primary hover:bg-secondary"
-                    )}
-                  >
-                    {section.icon && (
-                      <section.icon className="h-4 w-4 shrink-0" />
-                    )}
-                    {section.name}
-                  </Link>
-                )
-              )}
+                      </SheetClose>
+                    );
+                  })}
+                </div>
+              ))}
               <Separator className="my-4" />
+              <Link
+                to="/my-profile"
+                className="flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-secondary-foreground transition-colors"
+              >
+                <UserCircle className="h-4 w-4" />
+                My Profile
+              </Link>
               <Link
                 to="/settings/password"
                 className="flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-secondary-foreground transition-colors"
@@ -191,136 +190,34 @@ export default function Header({ onNavClick, activeNav }) {
           </SheetContent>
         </Sheet>
 
-        {/* Logo */}
-        <Link to="/" className="flex items-center">
+        {/* Logo: the way back to the Dashboard. */}
+        <Link to="/" className="flex items-center" title="Dashboard">
           <Logo name={firmInfo.nameEn} />
         </Link>
 
-        {/* Desktop Navigation - left aligned, next to logo */}
-        <NavigationMenu className="hidden lg:flex ms-[22px]" viewport={false}>
-          <NavigationMenuList className="gap-1">
-            {navSections.map((section) => {
-              const active = isSectionActive(section);
-
-              // A plain link
-              if (!section.items) {
-                return (
-                  <NavigationMenuItem key={section.key}>
-                    {/* One link, not two. NavigationMenuLink draws an <a> of
-                        its own, so wrapping it in the router's Link put an
-                        anchor inside an anchor - invalid HTML, and two
-                        targets for one click. `asChild` hands the menu's
-                        styling and keyboard handling to the router's link
-                        instead, the way the dropdown items below already do. */}
-                    <NavigationMenuLink
-                      asChild
-                      className={cn(
-                        "inline-flex h-auto items-center gap-2 text-nowrap rounded-md px-2.5 py-[11px] text-[15px]/[20px] font-normal transition-colors",
-                        "text-primary hover:bg-menu-hover",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                        // Marked by the fill it takes, not by a rule under
-                        // it: the same pale ground a hovered control takes,
-                        // held while the page it leads to is the one open.
-                        active
-                          ? "bg-menu-selected font-bold text-primary"
-                          : "text-primary"
-                      )}
-                      aria-current={active ? "page" : undefined}
-                    >
-                      <Link
-                        to={section.path}
-                        onClick={() => onNavClick && onNavClick(section.key)}
-                      >
-                        <span>{section.name}</span>
-                      </Link>
-                    </NavigationMenuLink>
-                  </NavigationMenuItem>
-                );
-              }
-
-              // A section that opens as a menu
-              return (
-                <NavigationMenuItem key={section.key}>
-                  {/* 14px, and half a weight heavier while it is the one
-                      that is open - one header item at a time. */}
-                  <NavigationMenuTrigger
-                    className={cn(
-                      "inline-flex h-auto items-center gap-2 text-nowrap rounded-md px-2.5 py-[11px] text-[15px]/[20px] font-normal transition-colors",
-                      "bg-card text-primary hover:bg-menu-hover",
-                      "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                      // Open, it takes the same pale fill a hovered control
-                      // takes - the panel below it is what says it is open.
-                      "data-[state=open]:bg-menu-hover data-[state=open]:text-primary",
-                      active && "bg-menu-selected font-bold"
-                    )}
-                  >
-                    {section.name}
-                  </NavigationMenuTrigger>
-                  {/* 270px wide, inset 8px, cornered at 10px: the one
-                      geometry every menu in the system is drawn to. */}
-                  <NavigationMenuContent>
-                    <ul className="w-[270px] rounded-container p-2">
-                      {section.items.map((item) => (
-                        <li key={item.key}>
-                          <NavigationMenuLink
-                            asChild
-                            className={cn(
-                              // The rule runs down the item's logical start,
-                              // so it swaps sides with the language rather
-                              // than staying on the left in Arabic.
-                              // 46px of row, cornered at 6px, with the rule
-                              // down its logical start so it swaps sides
-                              // with the language rather than staying left
-                              // in Arabic.
-                              "flex h-[46px] items-center gap-2.5 rounded-[6px] border-s-[3px] border-transparent px-2.5 transition-colors",
-                              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                              isActive(item.key)
-                                ? "border-s-primary bg-menu-hover font-semibold text-primary"
-                                : "text-primary hover:bg-menu-hover hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-field-border focus:bg-menu-hover"
-                            )}
-                          >
-                            <Link
-                              to={item.path}
-                              aria-current={isActive(item.key) ? "page" : undefined}
-                              onClick={() => onNavClick && onNavClick(item.key)}
-                            >
-                              {/* Named colour on purpose: without a text-
-                                  class the menu greys every icon it holds. */}
-                              {/* Navy on the selected item and grey on the
-                                  rest: with the block gone, the icon is half
-                                  of what says which one is open. */}
-                              <item.icon
-                                strokeWidth={1.5}
-                                className={cn(
-                                  "size-[18px] shrink-0",
-                                  isActive(item.key)
-                                    ? "text-primary"
-                                    : "text-menu-icon"
-                                )}
-                              />
-                              {/* The destination, and nothing under it. A
-                                  line of explanation beneath each name made
-                                  the panel a page of its own; the names are
-                                  what somebody came to the menu to pick. */}
-                              <span
-                                className={cn(
-                                  "truncate text-[16px]/[20px]",
-                                  isActive(item.key) ? "font-semibold" : "font-medium"
-                                )}
-                              >
-                                {item.name}
-                              </span>
-                            </Link>
-                          </NavigationMenuLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </NavigationMenuContent>
-                </NavigationMenuItem>
-              );
-            })}
-          </NavigationMenuList>
-        </NavigationMenu>
+        {/* The modules. Each is a plain link to its first tab - no menus:
+            the selected module's pages are the row of tabs under the header.
+            The selected one is filled navy. */}
+        <nav aria-label="Modules" className="ms-6 hidden items-center gap-2 lg:flex">
+          {navModules.map((module) => {
+            const active = place?.module === module;
+            return (
+              <Link
+                key={module.key}
+                to={module.tabs[0].path}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-11 items-center gap-2.5 whitespace-nowrap rounded-lg px-4 text-[16px]/[20px] font-semibold transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  active ? "bg-primary text-white" : "text-primary hover:bg-menu-hover"
+                )}
+              >
+                <module.icon strokeWidth={1.75} className="size-[22px] shrink-0" aria-hidden="true" />
+                {module.name}
+              </Link>
+            );
+          })}
+        </nav>
 
         {/* Spacer - push user to right */}
         <div className="flex-1" />
@@ -328,8 +225,22 @@ export default function Header({ onNavClick, activeNav }) {
         {/* Smart Add and Smart Request: adding anything, from every page. */}
         <SmartActions />
 
-        {/* Papers running out. Before the language switch, because it is
-            the one thing here that asks for something to be done. */}
+        <span aria-hidden="true" className="mx-3 hidden h-8 w-px bg-container-border sm:block" />
+
+        {/* Search: into the open page's own search box, as Ctrl + K does. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="me-1"
+          title="Search (Ctrl + K)"
+          onClick={focusPageSearch}
+        >
+          <Search className="size-5 text-primary" aria-hidden="true" />
+          <span className="sr-only">Search</span>
+        </Button>
+
+        {/* Papers running out: the one thing here that asks for something
+            to be done. */}
         <NotificationBell />
 
         {/* The account menu.
@@ -424,6 +335,41 @@ export default function Header({ onNavClick, activeNav }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* The selected module's pages, as tabs under the header: centred,
+          a thin rule between them, the open one in navy and underlined. */}
+      {place && (
+        <nav
+          aria-label={place.module.name}
+          className="h-12 overflow-x-auto border-t border-container-border"
+        >
+          <ul className="mx-auto flex h-full w-max items-center px-4">
+            {place.module.tabs.map((tab, index) => {
+              const active = place.tab === tab;
+              return (
+                <li key={tab.path} className="flex h-full items-center">
+                  {index > 0 && (
+                    <span aria-hidden="true" className="h-5 w-px bg-container-border" />
+                  )}
+                  <Link
+                    to={tab.path}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-full items-center whitespace-nowrap px-6 text-[16px]/[20px] text-primary transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      active
+                        ? "font-bold after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary"
+                        : "font-medium hover:bg-menu-hover"
+                    )}
+                  >
+                    {tab.name}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
     </header>
   );
 }

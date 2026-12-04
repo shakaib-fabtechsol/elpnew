@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ViewLink from "@/components/shared/ViewLink";
 import {
   BarChart3,
   ChevronRight,
@@ -407,13 +408,7 @@ export default function RequestOverview({
           <p className="text-sm text-primary/75">View the latest {noun}s.</p>
         </div>
         {renderAll && (
-          <button
-            type="button"
-            onClick={() => setShowAll(true)}
-            className="rounded font-semibold text-primary hover:text-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            View All
-          </button>
+          <ViewLink onClick={() => setShowAll(true)}>View All</ViewLink>
         )}
       </div>
 

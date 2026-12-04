@@ -7,7 +7,9 @@ use App\Enums\Decision;
 use App\Enums\RequestStatus;
 use App\Models\Concerns\HasRequestWorkflow;
 use App\Support\Numbering;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** An advance against the employee's own salary, deducted from one month. */
 class SalaryAdvance extends Model
@@ -28,6 +30,7 @@ class SalaryAdvance extends Model
             'requested_on' => 'date:Y-m-d',
             'amount' => Money::class,
             'deduct_year' => 'integer',
+            'salary_payment_id' => 'integer',
         ];
     }
 
@@ -62,5 +65,20 @@ class SalaryAdvance extends Model
     public function deductionIndex(): int
     {
         return $this->deduct_year * 12 + array_search($this->deduct_month, self::MONTHS, true);
+    }
+
+    /** The salary it came back out of, once that month's salary has taken it. */
+    public function salaryPayment(): BelongsTo
+    {
+        return $this->belongsTo(SalaryPayment::class);
+    }
+
+    /** Granted advances of one employee to come out of one month's pay. */
+    public function scopeDueIn(Builder $query, int $employeeId, int $year, int $month): Builder
+    {
+        return $query->where('employee_id', $employeeId)
+            ->whereIn('status', [RequestStatus::Approved, RequestStatus::Paid])
+            ->where('deduct_year', $year)
+            ->where('deduct_month', self::MONTHS[$month - 1]);
     }
 }

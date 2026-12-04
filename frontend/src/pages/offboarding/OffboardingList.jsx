@@ -7,7 +7,8 @@ import FilterPanel from "@/components/shared/FilterPanel";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { RecordLink } from "@/components/shared/RecordTable";
-import { CheckCircle2, Clock3, Hourglass, LogOut, ListChecks, Tag, UserX } from "lucide-react";
+import { CheckCircle2, Clock3, Hourglass, LogOut, ListChecks, Plus, Tag, UserX } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { can } from "@/lib/access";
 import { offboardingApi, OFFBOARDING_STATUSES, OFFBOARDING_TYPES } from "@/lib/api/modules/offboarding";
 import { formatDate } from "@/lib/circulars/context";
@@ -41,7 +42,14 @@ const FILTER_FIELDS = [
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-export default function OffboardingList() {
+/**
+ * With `employee`, the same page inside that employee's profile (the client's
+ * rule: Offboarding lives in the profile's sidebar, not as a page of its own
+ * under Administration) - the same cards, filters, table and Start
+ * Offboarding, holding only that employee's cases. `self` is My Profile,
+ * where Start Offboarding is the employee's own resignation.
+ */
+export default function OffboardingList({ employee = null, self = false }) {
   const navigate = useNavigate();
   const [cases, setCases] = useState([]);
   const [state, setState] = useState("loading");
@@ -54,16 +62,16 @@ export default function OffboardingList() {
   const load = useCallback(async (retrying) => {
     if (retrying === true) setState("loading");
     try {
-      setCases(await offboardingApi.list());
+      setCases(await offboardingApi.list(employee ? { employeeId: employee.id } : undefined));
       setState("ready");
     } catch {
       setState("failed");
     }
-  }, []);
+  }, [employee?.id]);
 
   useEffect(() => {
     let live = true;
-    offboardingApi.list().then(
+    offboardingApi.list(employee ? { employeeId: employee.id } : undefined).then(
       (rows) => {
         if (!live) return;
         setCases(rows);
@@ -74,7 +82,9 @@ export default function OffboardingList() {
     return () => {
       live = false;
     };
-  }, []);
+    // Read again for another employee's profile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employee?.id]);
 
   const narrow = (next) => {
     setFilters(next);
@@ -88,6 +98,8 @@ export default function OffboardingList() {
     (c) => c.status === "Completed" && String(c.completedAt).slice(0, 7) === thisMonth()
   );
   const active = [...pending, ...inProgress];
+  // On a profile: one case at a time, none for somebody who has left.
+  const mayStart = Boolean(employee) && employee.status !== "Inactive" && !active.length && (self || can("offboarding.create"));
 
   const only = (statuses) =>
     narrow(
@@ -184,13 +196,44 @@ export default function OffboardingList() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader
-        icon={LogOut}
-        title="Employee Offboarding"
-        note="End of service: resignations, terminations, clearance and final settlement"
-        onAdd={can("offboarding.create") ? () => setStarting(true) : undefined}
-        addLabel="Start Offboarding"
-      />
+      {employee ? (
+        // Inside the profile: the trail and the title without the
+        // employee's name - it is in the sidebar, and only there.
+        <div className="space-y-3">
+          <nav aria-label="Breadcrumb" className="text-sm">
+            <span className="text-primary/60">{self ? "My Profile" : "Human Resources"}</span>
+            {!self && (
+              <>
+                <span aria-hidden="true" className="px-2 text-primary/40">/</span>
+                <span className="text-primary/60">Employees</span>
+              </>
+            )}
+            <span aria-hidden="true" className="px-2 text-primary/40">/</span>
+            <span className="font-semibold text-primary" aria-current="page">Offboarding</span>
+          </nav>
+          <div className="flex flex-wrap items-center gap-3">
+            <LogOut className="size-8 text-primary" strokeWidth={1.5} aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-2xl font-bold text-primary">Employee Offboarding</h2>
+              <p className="text-sm text-primary/75">End of service: resignations, terminations, clearance and final settlement</p>
+            </div>
+            {mayStart && (
+              <Button type="button" className="h-11 px-5" onClick={() => setStarting(true)}>
+                <Plus aria-hidden="true" />
+                {self ? "Submit Resignation" : "Start Offboarding"}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <PageHeader
+          icon={LogOut}
+          title="Employee Offboarding"
+          note="End of service: resignations, terminations, clearance and final settlement"
+          onAdd={can("offboarding.create") ? () => setStarting(true) : undefined}
+          addLabel="Start Offboarding"
+        />
+      )}
 
       <StatCards count={4}>
         <StatCard
@@ -267,6 +310,8 @@ export default function OffboardingList() {
       <StartOffboardingDialog
         open={starting}
         onOpenChange={setStarting}
+        employee={employee || undefined}
+        resign={self}
         onStarted={(made) => navigate("/offboarding/" + made.id)}
       />
     </div>

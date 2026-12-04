@@ -27,7 +27,6 @@ import {
   Scale,
   KeyRound,
   Network,
-  ChevronRight,
   Coins,
   CheckCircle2,
   Clock3,
@@ -35,8 +34,9 @@ import {
   Gavel,
   ClipboardList,
 } from "lucide-react";
-import { SalaryView, LeaveView, DocumentsView } from "./EmployeeQuickViews";
+import { SalaryView, LeaveView, DocumentsView, RequestsView } from "./EmployeeQuickViews";
 import { mayView } from "./viewAccess";
+import ViewLink from "@/components/shared/ViewLink";
 import { amountValue } from "@/lib/money";
 import EmployeeForm from "./EmployeeForm";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -333,15 +333,10 @@ const inThisMonth = (iso) =>
  * render is a new component to React, so the button that opened a window
  * would be torn down and rebuilt - and the page would lose its place.
  */
-const More = ({ children = "View More", onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="inline-flex items-center gap-0.5 rounded text-sm font-medium text-record-link hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-  >
+const More = ({ children = "View More", onClick, className }) => (
+  <ViewLink onClick={onClick} className={className}>
     {children}
-    <ChevronRight className="size-3.5" aria-hidden="true" />
-  </button>
+  </ViewLink>
 );
 
 const DOCUMENT_TONE = {
@@ -814,7 +809,12 @@ export default function EmployeesList({ adding = false }) {
       render: (value, row) => {
         const count = pendingRequests(row);
         return count ? (
-          <span className="numeric-value font-semibold text-primary">{count}</span>
+          <div className="space-y-0.5">
+            <p className="numeric-value font-semibold text-primary">{count}</p>
+            <More className="whitespace-nowrap" onClick={() => setOpenView({ kind: "requests", id: row.id })}>
+              View Requests
+            </More>
+          </div>
         ) : (
           <span className="text-muted-foreground">None</span>
         );
@@ -896,6 +896,7 @@ export default function EmployeesList({ adding = false }) {
 
       <SalaryView employee={viewing} open={openView?.kind === "salary"} onOpenChange={closeView} />
       <LeaveView employee={viewing} open={openView?.kind === "leave"} onOpenChange={closeView} />
+      <RequestsView employee={viewing} open={openView?.kind === "requests"} onOpenChange={closeView} />
       <DocumentsView
         employee={viewing}
         open={openView?.kind === "documents"}

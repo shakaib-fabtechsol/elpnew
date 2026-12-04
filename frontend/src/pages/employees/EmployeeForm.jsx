@@ -151,7 +151,7 @@ import PerformanceSection from "./sections/PerformanceSection";
 import { DevelopmentPlan, EvaluationsPanel, ManagementOverview, TeamInsights } from "./sections/EmployeeManagementPanels";
 import ViolationsSection from "./sections/ViolationsSection";
 import EmployeeCircularsSection from "./sections/CircularsSection";
-import EmployeeOffboardingSection from "@/pages/offboarding/EmployeeOffboardingSection";
+import OffboardingList from "@/pages/offboarding/OffboardingList";
 import { UserMinus as OffboardingIcon } from "lucide-react";
 import LeavesSection from "./sections/LeavesSection";
 import SmartRequest from "./sections/SmartRequest";
@@ -352,7 +352,7 @@ const SECTIONS = [
     // and the way to start one (or, on My Profile, to resign).
     noSave: true,
     key: "offboarding",
-    label: "End of Service",
+    label: "Offboarding",
     icon: OffboardingIcon,
     note: "Resignation, termination, clearance and final settlement",
   },
@@ -385,6 +385,7 @@ function Required({ show }) {
 const OWN_MENU = [
   { key: "dashboard", link: true, label: "Dashboard", icon: House },
   { key: "information", link: true, label: "Employee Information", icon: User },
+  { key: "offboarding", link: true, label: "Offboarding", icon: OffboardingIcon },
   { key: "requests", link: true, label: "Requests", icon: ClipboardList },
   { key: "circulars", link: true, label: "Circulars", icon: Newspaper },
 ];
@@ -436,7 +437,7 @@ function OwnProfileHeader({ photo, name, empNo, status, jobTitle, department }) 
  * Their papers are Employee Information's first tab, every request is under
  * Requests, and End of Service is asked for in Smart Request.
  */
-const SIDEBAR = ["management", "profile", "requests", "circulars", "permissions"];
+const SIDEBAR = ["management", "profile", "offboarding", "requests", "circulars", "permissions"];
 
 /** What Employee Management opens, each its mark, its name and what it holds. */
 const MANAGEMENT_ITEMS = [
@@ -657,9 +658,11 @@ const partApplies = (part, values) =>
  * names, that Add Employee walks through, so a record reads back in the order
  * it was built: the setup answers and the papers first.
  */
-const PROFILE_TABS = ADD_STEPS.map((one) =>
-  one.key === "setup" ? { ...one, key: "documents", parts: ["documents"] } : one
-);
+const PROFILE_TABS = ADD_STEPS
+  // System Permissions is set on the record's own page in the sidebar, not
+  // as a step here as well (the client's rule: one place, nothing twice).
+  .filter((one) => one.key !== "permissions")
+  .map((one) => (one.key === "setup" ? { ...one, key: "documents", parts: ["documents"] } : one));
 
 /**
  * The steps an employee is added through, in order. A step that does not
@@ -2652,6 +2655,18 @@ export default function EmployeeForm({ self }) {
           backLabel="All employees"
           title={formData.shortName || formData.employeeName || "New employee"}
           subtitle={isEditMode ? employeeNo + " · " + formData.status : "New record"}
+          // Their photo (the latest on file) - here and nowhere else on the
+          // profile's pages, by the client's Standard Profile Design.
+          photo={
+            record ? (
+              <EmployeeAvatar
+                employee={record}
+                papers={documents}
+                className="size-full bg-menu-selected text-lg"
+                fallback={<UserCog strokeWidth={1.5} aria-hidden="true" className="size-1/2 text-primary" />}
+              />
+            ) : undefined
+          }
           header={
             self && (
               <OwnProfileHeader
@@ -2684,28 +2699,17 @@ export default function EmployeeForm({ self }) {
 
           {/* Whose file this is, at the head of the page: where it sits, the
               person's mark and their name - or, on Requests, its own name. */}
+          {/* The trail to this page. The employee's name and photo are in
+              the sidebar and only there (the client's Standard Profile
+              Design): not in the trail, not over the page. */}
           {isProfile && (
-            <div className="space-y-3">
-              <nav aria-label="Breadcrumb" className="text-sm">
-                <span className="text-primary/60">Human Resources</span>
-                <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-                <span className="text-primary/60">Employees</span>
-                <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-                <span className="font-semibold text-primary" aria-current="page">{record.shortName || record.name}</span>
-              </nav>
-              <div className="flex items-center gap-4">
-                {/* Their photo where one is on file - the latest uploaded. */}
-                <EmployeeAvatar
-                  employee={record}
-                  papers={documents}
-                  className="size-16 bg-menu-selected"
-                  fallback={<UserCog strokeWidth={1.5} aria-hidden="true" className="size-8 text-primary" />}
-                />
-                <span aria-hidden="true" className="h-12 w-px bg-container-border" />
-                {/* The name on record, not one being retyped in a correction. */}
-                <h1 className="text-2xl font-bold text-primary">{record.shortName || record.name}</h1>
-              </div>
-            </div>
+            <nav aria-label="Breadcrumb" className="text-sm">
+              <span className="text-primary/60">Human Resources</span>
+              <span aria-hidden="true" className="px-2 text-primary/40">/</span>
+              <span className="text-primary/60">Employees</span>
+              <span aria-hidden="true" className="px-2 text-primary/40">/</span>
+              <span className="font-semibold text-primary" aria-current="page">Employee Information</span>
+            </nav>
           )}
 
           {/* My Profile: the employee's own requests, all kinds in one list,
@@ -4719,7 +4723,7 @@ export default function EmployeeForm({ self }) {
 
                 {/* What this employee may see and do, set by an administrator. */}
                 {activeSection === "permissions" && <SystemPermissionsSection key={record.id} employee={record} />}
-                {activeSection === "offboarding" && <EmployeeOffboardingSection key={record.id} employee={record} self={self} />}
+                {activeSection === "offboarding" && <OffboardingList key={record.id} employee={record} self={self} />}
 
                 {/* Save at the end of what it saves, where the last field
                     leaves off. A section that saves its own records has

@@ -31,6 +31,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   PATCH  /clients/{id}             any of its details
  *   DELETE /clients/{id}             cancels the client (kept, findable)
  *
+ *   GET    /clients/{id}/cases       the client's cases (Cases window)
+ *   GET    /clients/{id}/invoices    the client's invoices (Client Invoices window)
+ *
  * Papers and contracts have their own routes, so a paper is filed the moment
  * it is uploaded on a saved client.
  */
@@ -38,12 +41,12 @@ class ClientController extends Controller
 {
     public function index(): AnonymousResourceCollection
     {
-        return ClientResource::collection(Client::with(['documents', 'contracts'])->orderByDesc('id')->get());
+        return ClientResource::collection(Client::with(['documents', 'contracts.document'])->orderByDesc('id')->get());
     }
 
     public function show(Client $client): ClientResource
     {
-        return new ClientResource($client->load(['documents', 'contracts', 'firmBankAccount']));
+        return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount']));
     }
 
     public function nextNumber(): JsonResponse
@@ -66,13 +69,17 @@ class ClientController extends Controller
                 'created_by' => $request->user()->id,
             ]);
             if (($data['contractType'] ?? null) !== 'No Contract Currently' && filled($data['contract']['name'] ?? null)) {
-                $client->contracts()->create($this->contractColumns($data['contract']));
+                $client->contracts()->create($this->contractColumns([
+                    // A matter-specific agreement is a contract for one case.
+                    'kind' => $data['contractType'] === 'Matter-Specific Agreement' ? 'Case-Specific' : 'General',
+                    ...$data['contract'],
+                ]));
             }
 
             return $client;
         });
 
-        return (new ClientResource($client->load(['documents', 'contracts', 'firmBankAccount'])))->response()->setStatusCode(201);
+        return (new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount'])))->response()->setStatusCode(201);
     }
 
     public function update(Request $request, Client $client): ClientResource
@@ -86,7 +93,7 @@ class ClientController extends Controller
         }
         $client->update($columns);
 
-        return new ClientResource($client->load(['documents', 'contracts', 'firmBankAccount']));
+        return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount']));
     }
 
     public function destroy(Client $client): JsonResponse
@@ -188,6 +195,11 @@ class ClientController extends Controller
             'uploaded_at' => now(),
             'uploaded_by' => $request->user()->id,
         ]);
+        // A contract's copy, filed after the contract was entered: it is the
+        // copy of the latest contract that has none yet.
+        if ($data['type'] === 'Contract') {
+            $client->contracts()->whereNull('document_id')->latest('id')->first()?->update(['document_id' => $document->id]);
+        }
 
         return (new ClientDocumentResource($document))->response()->setStatusCode(201);
     }
@@ -214,10 +226,24 @@ class ClientController extends Controller
     public function storeContract(Request $request, Client $client): JsonResponse
     {
         Gate::authorize('manage');
-        $data = $request->validate($this->contractRules());
-        $contract = $client->contracts()->create($this->contractColumns($data));
+        $data = $request->validate([...$this->contractRules(), 'file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240']]);
+        $columns = $this->contractColumns($data);
+        if ($file = $request->file('file')) {
+            $columns['document_id'] = $client->documents()->create([
+                'type' => 'Contract',
+                'document_number' => $data['contractNo'] ?? null,
+                'file_name' => $file->getClientOriginalName(),
+                'file_path' => $file->store('clients/'.$client->id.'/documents', 'local'),
+                'file_size' => $file->getSize(),
+                'mime_type' => $file->getMimeType(),
+                'expiry' => $data['expiryDate'] ?? null,
+                'uploaded_at' => now(),
+                'uploaded_by' => $request->user()->id,
+            ])->id;
+        }
+        $contract = $client->contracts()->create($columns);
 
-        return (new ClientContractResource($contract))->response()->setStatusCode(201);
+        return (new ClientContractResource($contract->load('document')))->response()->setStatusCode(201);
     }
 
     public function updateContract(Request $request, Client $client, ClientContract $contract): ClientContractResource
@@ -226,7 +252,7 @@ class ClientController extends Controller
         abort_unless($contract->client_id === $client->id, 404);
         $contract->update($this->contractColumns($request->validate($this->contractRules())));
 
-        return new ClientContractResource($contract);
+        return new ClientContractResource($contract->load('document'));
     }
 
     public function destroyContract(Client $client, ClientContract $contract): JsonResponse
@@ -236,6 +262,42 @@ class ClientController extends Controller
         $contract->delete();
 
         return response()->json(null, 204);
+    }
+
+    /* ------------------------------------------------- cases and invoices */
+
+    /**
+     * The client's cases, for the Cases window. Cases are not kept in SADEED
+     * yet, so the list is empty until the Cases module is; the window counts
+     * its cards from these rows. Each row, once there are some:
+     *
+     *   id, fileNo, subject, caseNo, court, opponent,
+     *   registrationDate (Y-m-d),
+     *   stage   Pre-Litigation | Primary | Appeal | Supreme | Execution
+     *   status  Active | Closed
+     *
+     * meta.executionOrders counts the client's execution orders (the
+     * window's Execution card), which are not cases of their own.
+     */
+    public function cases(Client $client): JsonResponse
+    {
+        return response()->json(['data' => [], 'meta' => ['clientNo' => $client->client_no, 'executionOrders' => 0]]);
+    }
+
+    /**
+     * The client's invoices, for the Client Invoices window. Billing does not
+     * keep invoices in SADEED yet, so the list is empty until it does. Each
+     * row, once there are some:
+     *
+     *   id, invoiceNo, description,
+     *   fileNo, opponent, stage, reason   (the case it was raised on)
+     *   invoiceDate, dueDate (Y-m-d),
+     *   amount, unpaid (OMR, 3 decimals)  - a part-paid invoice is unpaid,
+     *                                       for its outstanding balance
+     */
+    public function invoices(Client $client): JsonResponse
+    {
+        return response()->json(['data' => [], 'meta' => ['clientNo' => $client->client_no]]);
     }
 
     /* ------------------------------------------------------------ helpers */
@@ -329,6 +391,10 @@ class ClientController extends Controller
     private function contractRules(): array
     {
         return [
+            'kind' => ['nullable', Rule::in(ClientContract::KINDS)],
+            'fileNo' => ['nullable', 'string', 'max:40'],
+            'party' => ['nullable', 'string', 'max:200'],
+            'caseClosedAt' => ['nullable', 'date_format:Y-m-d'],
             'name' => ['required', 'string', 'max:200'],
             'contractNo' => ['nullable', 'string', 'max:40'],
             'signingDate' => ['nullable', 'date_format:Y-m-d'],
@@ -342,6 +408,10 @@ class ClientController extends Controller
     private function contractColumns(array $data): array
     {
         return [
+            'kind' => $data['kind'] ?? 'General',
+            'file_no' => $data['fileNo'] ?? null,
+            'party' => $data['party'] ?? null,
+            'case_closed_at' => $data['caseClosedAt'] ?? null,
             'name' => $data['name'],
             'contract_no' => $data['contractNo'] ?? null,
             'signing_date' => $data['signingDate'] ?? null,

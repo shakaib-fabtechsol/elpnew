@@ -114,6 +114,51 @@ class ClientTest extends ApiTestCase
         $this->as('admin')->getJson($this->api('clients/'.$id))->assertJsonPath('data.documentState.state', 'Expiring Soon');
     }
 
+    public function test_contracts_are_general_or_case_specific_with_their_copy_and_status(): void
+    {
+        Storage::fake('local');
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company())
+            ->assertJsonPath('data.contracts.0.kind', 'General')
+            ->json('data.id');
+
+        // The contract's copy filed afterwards becomes the copy of the contract.
+        $this->as('admin')->post($this->api('clients/'.$id.'/documents'), ['type' => 'Contract', 'file' => UploadedFile::fake()->create('contract.pdf', 50, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertCreated();
+        $general = $this->as('admin')->getJson($this->api('clients/'.$id))->json('data.contracts.0');
+        $this->assertStringEndsWith('/download', $general['document']['downloadPath']);
+        $this->as('admin')->get($this->api($general['document']['downloadPath']))->assertOk();
+
+        // A case-specific contract, filed with its copy; closed with its case.
+        $case = $this->as('admin')->post($this->api('clients/'.$id.'/contracts'), [
+            'kind' => 'Case-Specific', 'fileNo' => 'M6549', 'party' => 'Ahmed Said Al Balushi', 'name' => 'Engagement - M6549',
+            'signingDate' => '2026-12-03', 'file' => UploadedFile::fake()->create('m6549.pdf', 50, 'application/pdf'),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.kind', 'Case-Specific')
+            ->assertJsonPath('data.registrationDate', '2026-12-03')
+            ->assertJsonPath('data.status', 'Active')
+            ->json('data');
+        $this->assertNotNull($case['document']['downloadPath']);
+
+        $this->as('admin')->patchJson($this->api('clients/'.$id.'/contracts/'.$case['id']), [
+            'kind' => 'Case-Specific', 'fileNo' => 'M6549', 'name' => 'Engagement - M6549', 'caseClosedAt' => '2026-12-04',
+        ])->assertOk()->assertJsonPath('data.status', 'Closed');
+
+        $this->as('admin')->postJson($this->api('clients/'.$id.'/contracts'), ['name' => 'Old retainer', 'expiryDate' => '2025-12-01'])
+            ->assertJsonPath('data.kind', 'General')
+            ->assertJsonPath('data.status', 'Expired');
+    }
+
+    public function test_cases_and_invoices_are_empty_until_their_modules_keep_them(): void
+    {
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company())
+            ->assertJsonPath('data.invoiceTotals.unpaidCount', 0)
+            ->assertJsonPath('data.caseTotals.total', 0)
+            ->json('data.id');
+        $this->as('admin')->getJson($this->api('clients/'.$id.'/cases'))->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.executionOrders', 0);
+        $this->as('admin')->getJson($this->api('clients/'.$id.'/invoices'))->assertOk()->assertJsonPath('data', []);
+    }
+
     public function test_a_client_can_be_made_inactive(): void
     {
         $id = $this->as('admin')->postJson($this->api('clients'), $this->company())->json('data.id');
