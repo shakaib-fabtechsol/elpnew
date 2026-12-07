@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { signOut } from "@/lib/api/session";
@@ -39,6 +40,7 @@ import { useLanguage, LANGUAGES } from "@/lib/language/context";
 import { navModules, placeOf } from "@/lib/navigation";
 import NotificationBell from "./NotificationBell";
 import SmartActions from "./SmartActions";
+import GlobalLauncher from "./GlobalLauncher";
 import logo from "@/assets/logonew.jpeg";
 import logoWhite from "@/assets/logo-white.png";
 import { shortName } from "@/lib/shortName";
@@ -60,13 +62,6 @@ function Logo({ name, className, light = false }) {
  * `navModules` (lib/navigation.js) - a page is added there, and nothing here
  * has to change.
  */
-
-/** The search icon: the cursor into the open page's own search box, as Ctrl + K does. */
-function focusPageSearch() {
-  const box = document.querySelector("[data-list-search]");
-  box?.focus();
-  box?.select?.();
-}
 
 /**
  * The person signed in, and what their own menu offers.
@@ -101,6 +96,9 @@ export default function Header() {
   const { pathname } = useLocation();
   const { firmInfo } = useFirm();
   const { language, setLanguage } = useLanguage();
+  // The Global Launcher: opened by the search icon, and by Ctrl + K where
+  // the page has no list search of its own.
+  const [launcher, setLauncher] = useState(false);
 
   // The module and the tab the open page sits under - none on the Dashboard
   // or on the reader's own pages.
@@ -230,17 +228,18 @@ export default function Header() {
 
         <span aria-hidden="true" className="mx-3 hidden h-8 w-px bg-white/25 sm:block" />
 
-        {/* Search: into the open page's own search box, as Ctrl + K does. */}
+        {/* Search: the Global Launcher. */}
         <Button
           variant="ghost"
           size="icon"
           className="me-1 hover:bg-white/10"
-          title="Search (Ctrl + K)"
-          onClick={focusPageSearch}
+          title="Global Search"
+          onClick={() => setLauncher(true)}
         >
           <Search className="size-5 text-white" aria-hidden="true" />
           <span className="sr-only">Search</span>
         </Button>
+        <GlobalLauncher open={launcher} onOpenChange={setLauncher} />
 
         {/* Papers running out: the one thing here that asks for something
             to be done. */}
