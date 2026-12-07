@@ -361,6 +361,16 @@ const HOW = [
 ];
 
 /** Bank Transactions (Banking sheet 3): one statement reconciled against SADEED, exceptions first. */
+/** A statement's period as the design writes it: "01 – 30 Nov 2026" within one month, else both dates. */
+function periodLabel(from, to) {
+  const a = longDate(from);
+  const b = longDate(to);
+  const [, aMonth, aYear] = a.split(" ");
+  const [, bMonth, bYear] = b.split(" ");
+  if (aMonth === bMonth && aYear === bYear) return a.split(" ")[0] + " – " + b;
+  return a + " – " + b;
+}
+
 export default function BankTransactions({ accounts }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -601,13 +611,13 @@ export default function BankTransactions({ accounts }) {
         <Card>
           <CardContent className="space-y-4 p-4 sm:space-y-5 sm:p-6">
             {/* Reconciliation Summary */}
-            <div className="grid gap-4 rounded-xl border border-container-border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))_minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
+            <div className="grid gap-4 rounded-xl border border-container-border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
               <div className="space-y-2">
                 <p className="flex items-center gap-2 text-lg font-bold text-primary">
                   <Landmark className="size-6" strokeWidth={1.5} aria-hidden="true" />
                   Reconciliation Summary
                 </p>
-                <div className="flex flex-wrap items-center gap-4 text-sm">
+                <div className="flex items-center gap-4 whitespace-nowrap text-sm">
                   <span className="leading-tight">
                     <span className="block font-bold text-primary">{account?.bankName || "-"}</span>
                     <span className="block text-xs text-muted-foreground">A/C: {account?.accountNumber || "-"}</span>
@@ -683,7 +693,7 @@ export default function BankTransactions({ accounts }) {
               searchPlaceholder="Search by reference, description, amount, client, or case..."
               enableColumnSearch={false}
               showColumns={false}
-            searchClassName="lg:w-72"
+              searchClassName="lg:w-44 2xl:w-56"
               filters={
                 <>
                   <Select
@@ -693,27 +703,27 @@ export default function BankTransactions({ accounts }) {
                       if (latest) choose(latest.id);
                     }}
                   >
-                    <SelectTrigger className="h-9 w-auto gap-2" aria-label="Bank account">
+                    <SelectTrigger className="h-9 w-auto gap-2 text-[13px]" aria-label="Bank account">
                       <Landmark className="size-4 text-primary" aria-hidden="true" />
                       <SelectValue placeholder="Bank Account" />
                     </SelectTrigger>
                     <SelectContent>
                       {accountsWithStatements.map((a) => (
                         <SelectItem key={a.id} value={String(a.id)}>
-                          Bank Account: {bankShort(a.bankName)} – {a.accountNumber}
+                          <span className="hidden 2xl:inline">Bank Account: </span>{bankShort(a.bankName)} – {a.accountNumber}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <Select value={statementId ? String(statementId) : ""} onValueChange={(id) => choose(id)}>
-                    <SelectTrigger className="h-9 w-auto gap-2" aria-label="Period">
+                    <SelectTrigger className="h-9 w-auto gap-2 text-[13px]" aria-label="Period">
                       <CalendarDays className="size-4 text-primary" aria-hidden="true" />
                       <SelectValue placeholder="Period" />
                     </SelectTrigger>
                     <SelectContent>
                       {periodsOf.map((s) => (
                         <SelectItem key={s.id} value={String(s.id)}>
-                          Period: {longDate(s.periodFrom)} – {longDate(s.periodTo)}
+                          <span className="hidden 2xl:inline">Period: </span>{periodLabel(s.periodFrom, s.periodTo)}
                         </SelectItem>
                       ))}
                     </SelectContent>
