@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import BackButton from "@/components/shared/BackButton";
 import RecordSidebar from "@/components/shared/RecordSidebar";
-import { Building2, ClipboardList, Home, Layers, Megaphone } from "lucide-react";
+import { Building2, Home, Layers, Megaphone } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { can } from "@/lib/access";
@@ -10,7 +10,6 @@ import { can } from "@/lib/access";
 import OverviewSection from "./sections/OverviewSection";
 import FirmInformationSection from "./sections/FirmInformationSection";
 import CircularsSection from "./sections/CircularsSection";
-import RequestsSection from "./sections/RequestsSection";
 import FirmSetupWizard from "./FirmSetupWizard";
 
 /**
@@ -24,25 +23,8 @@ const SECTIONS = [
   { key: "overview", label: "Dashboard", icon: Home },
   { key: "information", label: "Information", icon: Layers },
   { key: "circulars", label: "Circulars", icon: Megaphone, ownsHeader: true },
-  {
-    // Not in the client's sheet: management's queue of every employee's
-    // requests, kept reachable here until it is given a home of its own.
-    key: "requests",
-    label: "Requests",
-    icon: ClipboardList,
-    ownsHeader: true,
-    when: () => mayManageRequests(),
-  },
 ];
 
-/** Whether the signed-in person decides or pays employees' requests. */
-const mayManageRequests = () =>
-  CURRENT_USER.role === "admin" ||
-  can(
-    ...["financingRequests", "entitlementRequests", "allowanceRequests", "endOfServiceRequests", "leaveRequests", "generalRequests"].flatMap(
-      (module) => [module + ".approve", module + ".pay"]
-    )
-  );
 
 export default function LawFirmProfile() {
   const [activeSection, setActiveSection] = useState("overview");
@@ -96,7 +78,6 @@ export default function LawFirmProfile() {
                 )}
                 {current.key === "information" && <FirmInformationSection canEdit={isAdmin} onEdit={() => setEditing(true)} />}
                 {current.key === "circulars" && <CircularsSection canEdit={isAdmin || can("circulars.create", "circulars.edit")} />}
-                {current.key === "requests" && <RequestsSection />}
               </CardContent>
             </Card>
           </div>
