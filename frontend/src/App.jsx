@@ -72,6 +72,8 @@ import OffboardingCase from "@/pages/offboarding/OffboardingCase";
 
 // Finance Module
 import InvoicesList from "@/pages/finance/InvoicesList";
+import BankingPage from "@/pages/banking/BankingPage";
+import CommissionsPage from "@/pages/firm/CommissionsPage";
 
 // Litigation Module
 import LitigationList from "@/pages/litigation/LitigationList";
@@ -194,6 +196,8 @@ function App() {
 
               {/* Finance Module */}
               <Route path="finance" element={<InvoicesList />} />
+              <Route path="banking/*" element={<BankingPage />} />
+              <Route path="commissions" element={<CommissionsPage />} />
 
               {/* Litigation Module */}
               <Route path="litigation" element={<LitigationList />} />

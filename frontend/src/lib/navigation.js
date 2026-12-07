@@ -49,6 +49,9 @@ export const navModules = [
       { name: "Income Tax", path: "/taxes/income-tax", match: ["taxes/income-tax"] },
       { name: "Value Added Tax (VAT)", path: "/taxes/vat", match: ["taxes/vat"] },
       { name: "Invoices", path: "/finance", match: ["finance"] },
+      // The firm's own money, moved here from the Firm Profile.
+      { name: "Banking", path: "/banking", match: ["banking", "settings/bank"] },
+      { name: "Commissions", path: "/commissions", match: ["commissions"] },
     ],
   },
   {
@@ -59,7 +62,7 @@ export const navModules = [
       { name: "Human Resources", path: "/employees", match: ["employees", "offboarding"] },
       { name: "Clients", path: "/clients", match: ["clients"] },
       { name: "Business Partners", path: "/business-partners", match: ["business-partners"] },
-      { name: "Firm Profile", path: "/settings/firm", match: ["settings/firm", "settings/bank"] },
+      { name: "Firm Profile", path: "/settings/firm", match: ["settings/firm"] },
     ],
   },
 ];
