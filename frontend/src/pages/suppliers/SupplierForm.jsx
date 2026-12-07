@@ -5,7 +5,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import BackButton from "@/components/shared/BackButton";
 import RecordSidebar from "@/components/shared/RecordSidebar";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -14,366 +13,189 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Truck,
-  ArrowLeft,
-  Save,
-  FileText,
-  Wallet,
-} from "lucide-react";
-import SupplierPaymentsSection from "./SupplierPaymentsSection";
-import SupplierDocumentsSection from "./SupplierDocumentsSection";
-import {
-  COUNTRY_DIAL_CODES,
-  DEFAULT_DIAL_CODE,
-  RECEIVING_BANKS,
-} from "@/lib/constants";
+import { FileText, Handshake, Save, Wallet } from "lucide-react";
+import { notify } from "@/lib/api/notice";
+import { suppliersApi } from "@/lib/api/modules/suppliers";
+import { viewDocument } from "@/lib/api/modules/documents";
 import { useSuppliers } from "@/lib/suppliers/context";
-import { SUPPLIER_CATEGORIES, SUPPLIER_STATUSES } from "./supplierData";
+import SupplierPaymentsSection from "./SupplierPaymentsSection";
+import SuppliersPage from "./SuppliersPage";
+import { InfoLine, PartnerDocuments, PartnerFields, PartnerTypeCards } from "./PartnerParts";
+import { SUPPLIER_STATUSES } from "./supplierData";
+import {
+  SOURCE_PAPER,
+  draftFromPartner,
+  missingFields,
+  partnerRecord,
+  partnerType,
+} from "./partnerData";
 
 /**
- * The sections of a supplier record.
+ * A business partner's own page: its details as Add Business Partner's step
+ * 2 draws them for its type, the papers on its file (filed the moment they
+ * are chosen), and its payments.
  *
- * `existingOnly` keeps payments behind a saved supplier: a supplier that
- * has not been created yet has nothing to have been billed for.
- *
- * Documents are not a section of their own: the C.R, the contract and the tax
- * certificates are what the details above them are taken from, so they are
- * read on the same page as those details.
+ * /business-partners/create opens Add Business Partner over the list.
  */
 const SECTIONS = [
   { key: "information", label: "Business Partner Information", icon: FileText },
-  {
-    key: "payments",
-    label: "Business Partner Payments",
-    icon: Wallet,
-    existingOnly: true,
-  },
+  { key: "payments", label: "Business Partner Payments", icon: Wallet },
 ];
 
-const emptySupplier = {
-  name: "",
-  category: "",
-  commercialRegistration: "",
-  taxIdentificationNumber: "",
-  vatNumber: "",
-  bank: "",
-  accountNumber: "",
-  dialCode: DEFAULT_DIAL_CODE,
-  phone: "",
-  status: "Active",
-};
-
-/** Phone is stored as one string; the form edits the code and number apart. */
-const splitPhone = (phone) => {
-  const match = /^(\+\d+)\s*(.*)$/.exec(phone || "");
-  return match
-    ? { dialCode: match[1], phone: match[2] }
-    : { dialCode: DEFAULT_DIAL_CODE, phone: phone || "" };
-};
-
-const draftFrom = (supplier) => {
-  if (!supplier) return emptySupplier;
-  const { phone, ...rest } = supplier;
-  return { ...emptySupplier, ...rest, ...splitPhone(phone) };
-};
-
 export default function SupplierForm() {
+  const { id } = useParams();
+  if (!id) return <SuppliersPage />;
+  return <PartnerRecord key={id} id={id} />;
+}
+
+function PartnerRecord({ id }) {
   const navigate = useNavigate();
   const goBack = useGoBack("/business-partners");
-  const { id } = useParams();
-  const { suppliers, addSupplier, updateSupplier } = useSuppliers();
+  const { suppliers, updateSupplier, refreshSuppliers } = useSuppliers();
+  const existing = suppliers.find((s) => String(s.id) === id) || null;
 
-  const existing = id ? suppliers.find((s) => String(s.id) === id) : null;
-  const isEdit = Boolean(id);
-
-  const [draft, setDraft] = useState(() => draftFrom(existing));
-  const [loadedId, setLoadedId] = useState(id);
-  const [error, setError] = useState("");
-  // While the save is out, the button waits rather than sending twice.
+  const [draft, setDraft] = useState(() => draftFromPartner(existing));
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState([]);
   const [activeSection, setActiveSection] = useState("information");
 
-  // Moving straight from one supplier to another reloads the form.
-  if (id !== loadedId) {
-    setLoadedId(id);
-    setDraft(draftFrom(existing));
-    setError("");
-    setActiveSection("information");
+  // The directory may land after the page opens: take the partner in then.
+  const [loadedFrom, setLoadedFrom] = useState(existing);
+  if (existing && !loadedFrom) {
+    setLoadedFrom(existing);
+    setDraft(draftFromPartner(existing));
   }
 
-  const set = (name, value) => setDraft((prev) => ({ ...prev, [name]: value }));
-  const onChange = (e) => set(e.target.name, e.target.value);
-
-  const canSave = draft.name.trim() && draft.category;
-
-  // A supplier that has not been saved has no payments to show.
-  const sections = SECTIONS.filter((section) => isEdit || !section.existingOnly);
-  const isInformation = activeSection === "information";
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (saving) return;
-    if (!canSave) {
-      setError("A business partner needs at least a name and a category.");
-      return;
-    }
-    const { dialCode, phone, ...rest } = draft;
-    const record = { ...rest, phone: phone ? dialCode + " " + phone : "" };
-    setSaving(true);
-    const saved = isEdit
-      ? await updateSupplier(existing.id, record)
-      : await addSupplier(record);
-    setSaving(false);
-    // Refused by the server (a VAT number already on the list, say): the
-    // reason is on screen, and the form stays open on what was typed.
-    if (saved) navigate("/business-partners");
+  const set = (name, value) => {
+    setDraft((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  if (isEdit && !existing) {
+  if (!existing) {
     return (
       <Card>
         <CardContent className="p-6">
-          <p className="text-sm text-muted-foreground">
-            That supplier no longer exists.
-          </p>
+          <p className="text-sm text-muted-foreground">That business partner could not be found.</p>
           <Button className="mt-4" onClick={goBack}>
-            Back to Suppliers
+            Back to Business Partners
           </Button>
         </CardContent>
       </Card>
     );
   }
 
+  const filed = (existing.documents || []).map((doc) => ({ ...doc, status: "filed" }));
+  const papers = [...filed, ...uploading];
+
+  const take = async (type, files) => {
+    for (const file of files) {
+      if (!/\.(pdf|jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024) {
+        notify(file.name + ": only PDF, JPG or PNG files up to 10 MB can be uploaded.");
+        continue;
+      }
+      const tempId = "u" + Math.random().toString(36).slice(2);
+      setUploading((prev) => [...prev, { id: tempId, type, fileName: file.name, size: file.size, status: "reading" }]);
+      try {
+        let expiry = null;
+        try {
+          expiry = (await suppliersApi.readPaper(file, type))?.expiry || null;
+        } catch {
+          // Not read: filed without an expiry.
+        }
+        await suppliersApi.uploadDocument(existing.id, { type, file, expiry });
+        await refreshSuppliers();
+      } catch (error) {
+        notify(error?.message || "The document could not be filed.");
+      } finally {
+        setUploading((prev) => prev.filter((one) => one.id !== tempId));
+      }
+    }
+  };
+
+  const paperFor = (key) => [...filed].reverse().find((doc) => doc.type === SOURCE_PAPER[key]) || null;
+
+  const save = async () => {
+    if (saving) return;
+    const missing = missingFields(draft);
+    if (missing.length) {
+      setErrors(Object.fromEntries(missing.map((key) => [key, "This field is required."])));
+      return;
+    }
+    setSaving(true);
+    const saved = await updateSupplier(existing.id, partnerRecord(draft));
+    setSaving(false);
+    if (saved) navigate("/business-partners");
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Page Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <BackButton fallback="/business-partners" />
           <div className="rounded-xl bg-primary p-2 sm:p-3">
-            <Truck className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
+            <Handshake className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-primary sm:text-2xl">
-              {isEdit ? "Business Partner Details" : "Add Business Partner"}
-            </h1>
-            <p className="text-xs text-primary/75 sm:text-sm">
-              {isEdit
-                ? existing.supplierId + " - review and modify"
-                : "Create a new business partner record"}
-            </p>
+            <h1 className="text-xl font-bold text-primary sm:text-2xl">Business Partner Details</h1>
+            <p className="text-xs text-primary/75 sm:text-sm">{existing.supplierId} - review and modify</p>
           </div>
         </div>
-        {/* Payments are a record of what happened, so there is nothing to
-            save while they are on screen. */}
-        {isInformation && (
-          <Button type="submit" form="supplier-form" disabled={saving}>
+        {activeSection === "information" && (
+          <Button type="button" variant="navy" onClick={save} disabled={saving}>
             <Save className="me-2 h-4 w-4" />
-            {isEdit ? "Save Changes" : "Save Business Partner"}
+            Save Changes
           </Button>
         )}
       </div>
 
       <div className="flex flex-col items-start gap-4 sm:gap-6 lg:flex-row">
-        {/* Section navigation: the shared record rail, so it narrows to the
-            navy icon-and-name rail the same way as every other record. */}
         <RecordSidebar
           id="supplier"
           backTo="/business-partners"
           backLabel="All business partners"
-          title={existing?.name || "New business partner"}
+          title={existing.name}
           subtitle="Business Partner Details"
           active={activeSection}
           onSelect={setActiveSection}
-          groups={sections.map((section) => ({
-            key: section.key,
-            link: true,
-            label: section.label,
-            icon: section.icon,
-          }))}
+          groups={SECTIONS.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}
         />
 
-        {/* min-w-0 or a wide table in here would stretch the whole page */}
         <div className="w-full min-w-0 flex-1">
           {activeSection === "payments" ? (
             <SupplierPaymentsSection supplier={existing} />
           ) : (
-      <div className="space-y-4 sm:space-y-6">
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <form id="supplier-form" onSubmit={handleSubmit} className="space-y-6">
-            <div className="form-grid">
-              <div className="form-field space-y-2">
-                <Label htmlFor="supplierName">Business Partner Name</Label>
-                <Input
-                  required
-                  id="supplierName"
-                  name="name"
-                  value={draft.name}
-                  onChange={onChange}
-                  placeholder="e.g. Muscat Stationery Est."
-                />
-              </div>
-
-              <div data-required="true" className="form-field space-y-2">
-                <Label htmlFor="supplierCategory">Category</Label>
-                <Select
-                  value={draft.category}
-                  onValueChange={(value) => set("category", value)}
-                >
-                  <SelectTrigger id="supplierCategory">
-                    <SelectValue placeholder="Please Select" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SUPPLIER_CATEGORIES.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {category}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="commercialRegistration">
-                  Commercial Registration (CR)
-                </Label>
-                <Input
-                  id="commercialRegistration"
-                  name="commercialRegistration"
-                  value={draft.commercialRegistration}
-                  onChange={onChange}
-                  placeholder="Enter CR number"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="taxIdentificationNumber">
-                  Tax Identification Number (TIN)
-                </Label>
-                <Input
-                  id="taxIdentificationNumber"
-                  name="taxIdentificationNumber"
-                  value={draft.taxIdentificationNumber}
-                  onChange={onChange}
-                  placeholder="Enter TIN"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="vatNumber">VAT Number</Label>
-                <Input
-                  id="vatNumber"
-                  name="vatNumber"
-                  value={draft.vatNumber}
-                  onChange={onChange}
-                  placeholder="Enter VAT number"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="supplierBank">Business Partner&apos;s Bank</Label>
-                <Select
-                  value={draft.bank}
-                  onValueChange={(value) => set("bank", value)}
-                >
-                  <SelectTrigger id="supplierBank">
-                    <SelectValue placeholder="Please Select" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {RECEIVING_BANKS.map((bank) => (
-                      <SelectItem key={bank} value={bank}>
-                        {bank}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="supplierAccount">
-                  Supplier&apos;s Account Number
-                </Label>
-                <Input
-                  id="supplierAccount"
-                  name="accountNumber"
-                  value={draft.accountNumber}
-                  onChange={onChange}
-                  placeholder="Account number or IBAN"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="supplierPhone">Phone Number</Label>
-                <div className="flex gap-2">
-                  <Select
-                    value={draft.dialCode}
-                    onValueChange={(value) => set("dialCode", value)}
-                  >
-                    <SelectTrigger
-                      className="w-24 shrink-0"
-                      aria-label="Country code"
-                    >
-                      <SelectValue>{draft.dialCode}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {COUNTRY_DIAL_CODES.map((country) => (
-                        <SelectItem key={country.code} value={country.dial}>
-                          <span className="inline-flex w-full items-center gap-2">
-                            <span className="w-12 shrink-0 font-medium">
-                              {country.dial}
-                            </span>
-                            <span className="opacity-70">{country.name}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    id="supplierPhone"
-                    name="phone"
-                    value={draft.phone}
-                    onChange={onChange}
-                    placeholder="XXXX XXXX"
-                    className="flex-1"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="supplierStatus">Status</Label>
-                <Select
-                  value={draft.status}
-                  onValueChange={(value) => set("status", value)}
-                >
-                  <SelectTrigger id="supplierStatus">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SUPPLIER_STATUSES.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {status}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="space-y-4 sm:space-y-6">
+              <Card>
+                <CardContent className="space-y-5 p-4 sm:p-6">
+                  <PartnerTypeCards label="Business Partner Type" value={draft.partnerType} onChange={(value) => set("partnerType", value)} />
+                  <InfoLine>{partnerType(draft.partnerType).info}</InfoLine>
+                  <PartnerFields draft={draft} set={set} errors={errors} paperFor={paperFor} onViewPaper={viewDocument} />
+                  <div className="max-w-xs space-y-1.5">
+                    <Label htmlFor="partner-status" className="font-bold text-primary">
+                      Status
+                    </Label>
+                    <Select value={draft.status} onValueChange={(value) => set("status", value)}>
+                      <SelectTrigger id="partner-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SUPPLIER_STATUSES.map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {status}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4 sm:p-6">
+                  <PartnerDocuments type={existing.partnerType} papers={papers} onFiles={take} />
+                </CardContent>
+              </Card>
             </div>
-
-            {error && <p className="text-sm text-destructive">{error}</p>}
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* The supplier's papers, under the details they back. Only once the
-          supplier exists: there is nobody to file a paper against before. */}
-      {/* Keyed on the supplier: moving to another one starts its papers - and
-          anything half-written over them - afresh. */}
-      {isEdit && (
-        <SupplierDocumentsSection key={existing?.id} supplier={existing} />
-      )}
-      </div>
           )}
         </div>
       </div>

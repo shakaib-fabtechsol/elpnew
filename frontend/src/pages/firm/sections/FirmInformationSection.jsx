@@ -1,167 +1,160 @@
-import { useState } from "react";
+import { Building2, Network, Pencil, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Save } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useFirm } from "@/lib/firm/context";
-import { daysUntil, EXPIRY_WARNING_DAYS } from "../firmData";
+import { formatDate } from "../firmData";
+import { Contact, StatusMark } from "../FirmSetupWizard";
 
-import DateField from "@/components/shared/DateField";
+/** What the firm is on paper, in the order the wizard's step 2 asks for it. */
+const FACTS = [
+  ["companyType", "Company Type"],
+  ["nameEn", "Law Firm Name (English)"],
+  ["tradeName", "Trade Name"],
+  ["nameAr", "Law Firm Name (Arabic)"],
+  ["mojLicenseNo", "Ministry of Justice License No."],
+  ["mojLicenseExpiry", "License Expiry Date", true],
+  ["mainPhone", "Main Phone Number"],
+  ["mainEmail", "Main Email Address"],
+  ["crNumber", "Commercial Registration No. (CR)"],
+  ["crExpiry", "CR Expiry Date", true],
+  ["taxRegistrationNo", "Tax Registration No."],
+  ["taxExpiry", "Tax Certificate Expiry Date", true],
+  ["vatRegistrationNo", "VAT Registration No."],
+  ["vatExpiry", "VAT Certificate Expiry Date", true],
+  ["chamberNo", "Chamber of Commerce No."],
+  ["chamberExpiry", "Chamber Certificate Expiry Date", true],
+];
+
 /**
- * What the company is, on paper.
- *
- * Edited as a draft and written to the shared record on Save. The company
- * is read all over the system - its name is in the page header and on every
- * document - so a half-typed name has no business reaching any of that
- * until someone says it is right.
+ * Firm Profile > Information: the firm's details, its owner or partners and
+ * its branches, as read. Edit opens the three-step wizard that changes them.
  */
-export default function FirmInformationSection({ canEdit }) {
-  const { firmInfo, updateFirmInfo, branches } = useFirm();
-
-  const [draft, setDraft] = useState(firmInfo);
-  // Reload if the saved record changes underneath this form.
-  const [loaded, setLoaded] = useState(firmInfo);
-  if (firmInfo !== loaded) {
-    setLoaded(firmInfo);
-    setDraft(firmInfo);
-  }
-
-  const set = (field) => (e) =>
-    setDraft((prev) => ({ ...prev, [field]: e.target.value }));
-
-  const dirty = JSON.stringify(draft) !== JSON.stringify(firmInfo);
-  const save = () => updateFirmInfo(draft);
-
-  const crDays = draft.crExpiryDate ? daysUntil(draft.crExpiryDate) : null;
+export default function FirmInformationSection({ canEdit, onEdit }) {
+  const { firmInfo, partners, branches } = useFirm();
+  const owner = firmInfo.companyType !== "Company";
+  const person = owner ? "Owner" : "Partner";
+  const total = partners.reduce((sum, p) => sum + (Number(p.ownershipPercent) || 0), 0);
 
   return (
     <div className="space-y-6">
-    <div className="form-grid">
-      <div className="form-field space-y-2">
-        <Label htmlFor="firmNameEn">Law Firm Name &ndash; English</Label>
-        <Input
-          required
-          id="firmNameEn"
-          value={firmInfo.nameEn}
-          onChange={set("nameEn")}
-          placeholder="Enter name in English"
-        />
-      </div>
-
-      <div className="form-field space-y-2">
-        <Label htmlFor="firmNameAr">Law Firm Name &ndash; Arabic</Label>
-        <Input
-          required
-          id="firmNameAr"
-          value={firmInfo.nameAr}
-          onChange={set("nameAr")}
-          placeholder="أدخل اسم المكتب بالعربية"
-          dir="rtl"
-        />
-      </div>
-
-      {/* The name it trades under, which need not be the registered one */}
-      <div className="space-y-2">
-        <Label htmlFor="tradeName">Company Trade Name</Label>
-        <Input
-          id="tradeName"
-          value={firmInfo.tradeName}
-          onChange={set("tradeName")}
-          placeholder="Enter trade name"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="mojLicenseNo">Ministry of Justice License No.</Label>
-        <Input
-          id="mojLicenseNo"
-          value={firmInfo.mojLicenseNo}
-          onChange={set("mojLicenseNo")}
-          placeholder="Enter licence number"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="crNumber">Commercial Registration No.</Label>
-        <Input
-          id="crNumber"
-          value={firmInfo.crNumber}
-          onChange={set("crNumber")}
-          placeholder="Enter CR number"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="firmAddress">Address</Label>
-        <Input
-          id="firmAddress"
-          value={firmInfo.address}
-          onChange={set("address")}
-          placeholder="Enter the company address"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="crExpiryDate">CR Expiry Date</Label>
-        <DateField
-          id="crExpiryDate"
-          value={firmInfo.crExpiryDate}
-          onChange={set("crExpiryDate")}
-        />
-        {/* Only worth saying when something is wrong - a registration that is
-            simply in date needs no badge, the date itself says so. */}
-        {crDays !== null && crDays <= EXPIRY_WARNING_DAYS && (
-          <div className="pt-1">
-            {crDays < 0 ? (
-              <Badge variant="destructive">
-                Expired {Math.abs(crDays)} days ago
-              </Badge>
-            ) : (
-              <Badge variant="warning">Expires in {crDays} days</Badge>
-            )}
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-container-border pb-3">
+        <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">Information</h2>
+        {canEdit && (
+          <Button type="button" variant="navy" onClick={onEdit}>
+            <Pencil className="size-4" aria-hidden="true" />
+            Edit Information
+          </Button>
         )}
       </div>
 
-      {/* Chosen from the branches the company actually has */}
-      <div className="space-y-2">
-        <Label htmlFor="primaryBranch">Primary Branch</Label>
-        <Select
-          value={String(draft.primaryBranchId || "")}
-          onValueChange={(value) =>
-            setDraft((prev) => ({ ...prev, primaryBranchId: Number(value) }))
-          }
-        >
-          <SelectTrigger id="primaryBranch">
-            <SelectValue placeholder="Please Select" />
-          </SelectTrigger>
-          <SelectContent>
-            {branches.map((branch) => (
-              <SelectItem key={branch.id} value={String(branch.id)}>
-                {branch.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
+      <section className="space-y-3">
+        <Heading icon={Building2}>Company Information</Heading>
+        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+          {FACTS.map(([key, label, date]) => {
+            const value = key === "companyType" ? (owner ? "Law Firm (Legal Office)" : "Company") : date ? formatDate(firmInfo[key]) : firmInfo[key];
+            return (
+              <div key={key} className="min-w-0">
+                <dt className="text-xs font-semibold text-primary/70">{label}</dt>
+                <dd className="mt-0.5 break-words text-sm font-medium text-primary" dir={key === "nameAr" ? "rtl" : undefined}>
+                  {value || "–"}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </section>
 
-    {canEdit && (
-      <div className="flex justify-end">
-        <Button type="button" onClick={save} disabled={!dirty}>
-          <Save className="me-2 h-4 w-4" />
-          Save Changes
-        </Button>
-      </div>
-    )}
+      <section className="space-y-3">
+        <Heading icon={Users}>{owner ? "Owner" : "Partners"}</Heading>
+        <div className="overflow-x-auto rounded-xl border border-container-border">
+          <table className="sheet-table w-full text-sm">
+            <thead>
+              <tr>
+                <th>{person} Name</th>
+                <th>Nationality</th>
+                <th>ID / Passport No.</th>
+                <th>Ownership Percentage (of Share Capital)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {partners.length ? (
+                partners.map((p) => (
+                  <tr key={p.id}>
+                    <td className="font-medium text-primary">{p.name}</td>
+                    <td>{p.nationality || "–"}</td>
+                    <td className="numeric-value">{p.idNumber || "–"}</td>
+                    <td className="numeric-value">{p.ownershipPercent.toFixed(2)}%</td>
+                    <td>
+                      <StatusMark active={p.active} />
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-primary/70">
+                    No {owner ? "owner" : "partners"} on record.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {partners.length > 0 && (
+          <p className="text-sm text-primary">
+            Total ownership percentage: <span className="font-bold">{total.toFixed(2)}%</span>
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <Heading icon={Network}>Company Branches</Heading>
+        <div className="overflow-x-auto rounded-xl border border-container-border">
+          <table className="sheet-table w-full text-sm">
+            <thead>
+              <tr>
+                <th>Branch Name</th>
+                <th>Branch Manager</th>
+                <th>Location</th>
+                <th>Contact Information</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {branches.length ? (
+                branches.map((b) => (
+                  <tr key={b.id}>
+                    <td className="font-medium text-primary">{b.name}</td>
+                    <td>{b.manager || "–"}</td>
+                    <td>{b.location || b.address || "–"}</td>
+                    <td>
+                      <Contact phone={b.phone} email={b.email} />
+                    </td>
+                    <td>
+                      <StatusMark active={b.active} />
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-primary/70">
+                    No branches on record.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
+  );
+}
+
+function Heading({ icon, children }) {
+  const Icon = icon;
+  return (
+    <h3 className="flex items-center gap-2.5 text-base font-bold text-primary">
+      <Icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
+      {children}
+    </h3>
   );
 }

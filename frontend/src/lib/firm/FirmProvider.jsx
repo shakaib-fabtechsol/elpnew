@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useReseed } from "@/lib/api/useDataset";
 import { FirmContext } from "./context";
 import {
@@ -15,6 +15,7 @@ import {
   syncBankAccounts,
 } from "@/pages/firm/firmData";
 import { firmApi } from "@/lib/api/modules/firm";
+import { firmProfileApi } from "@/lib/api/modules/firmProfile";
 import { attempt } from "@/lib/api/notice";
 
 const nextId = (rows) => rows.reduce((max, r) => Math.max(max, r.id), 0) + 1;
@@ -23,6 +24,17 @@ export default function FirmProvider({ children }) {
   const [firmInfo, setFirmInfo] = useState(initialFirmInfo);
   const [branches, setBranches] = useState(initialBranches);
   const [documents, setDocuments] = useState(initialDocuments);
+  // The owner or partners, and the papers the Firm Profile was set up from.
+  const [partners, setPartners] = useState([]);
+  const [firmDocuments, setFirmDocuments] = useState([]);
+  const takeProfile = useCallback((profile) => {
+    // The firm's details over the ones the app starts with: until a name is
+    // saved the header keeps the one it had.
+    setFirmInfo((prev) => ({ ...prev, ...profile.info, nameEn: profile.info.nameEn || prev.nameEn }));
+    setPartners(profile.partners);
+    setBranches(profile.branches);
+    setFirmDocuments(profile.documents);
+  }, []);
   // A copy of the list, so keeping the shared lists in step (below) never
   // empties the very array this state holds.
   const [bankAccounts, setBankAccounts] = useState(() => [...initialBankAccounts]);
@@ -42,6 +54,13 @@ export default function FirmProvider({ children }) {
     return () => window.removeEventListener("sadeed:bank-accounts", loaded);
   }, []);
 
+  // The firm's record comes from the API once somebody has signed in.
+  useEffect(() => {
+    const loaded = (event) => event.detail && takeProfile(event.detail);
+    window.addEventListener("sadeed:firm-profile", loaded);
+    return () => window.removeEventListener("sadeed:firm-profile", loaded);
+  }, [takeProfile]);
+
   // The firm name is stored once and displayed everywhere it appears, the
   // browser tab included.
   useEffect(() => {
@@ -52,11 +71,27 @@ export default function FirmProvider({ children }) {
     () => ({
       firmInfo,
       branches,
+      partners,
+      firmDocuments,
       documents,
       bankAccounts,
       payments,
       expenses,
       transfers,
+
+      // The Firm Profile's three steps, saved together on Finish. Returns the
+      // saved profile, or null when the server refused (the reason is shown).
+      saveFirmProfile: async (info, nextPartners, nextBranches) => {
+        const saved = await attempt(() => firmProfileApi.save(info, nextPartners, nextBranches));
+        if (saved) takeProfile(saved);
+        return saved;
+      },
+
+      addFirmDocument: (document) =>
+        setFirmDocuments((prev) => [
+          ...(document.type === "other" ? prev : prev.filter((d) => d.type !== document.type)),
+          document,
+        ]),
 
       updateFirmInfo: (changes) =>
         setFirmInfo((prev) => ({ ...prev, ...changes })),
@@ -127,7 +162,7 @@ export default function FirmProvider({ children }) {
           { ...transfer, id: nextId(prev), transferNo: nextTransferNo(prev) },
         ]),
     }),
-    [firmInfo, branches, documents, bankAccounts, payments, expenses, transfers]
+    [takeProfile, firmInfo, branches, partners, firmDocuments, documents, bankAccounts, payments, expenses, transfers]
   );
 
   return <FirmContext.Provider value={value}>{children}</FirmContext.Provider>;

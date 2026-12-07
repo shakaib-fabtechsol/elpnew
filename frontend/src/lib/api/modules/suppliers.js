@@ -13,6 +13,7 @@ export function supplierFromApi(s) {
   return {
     id: s.id,
     supplierId: s.supplierNo,
+    partnerType: s.partnerType || "Vendor",
     name: s.name,
     category: s.category || "",
     // The directory writes "-" where a supplier has no tax number.
@@ -21,10 +22,33 @@ export function supplierFromApi(s) {
     vatNumber: s.vatNumber || "-",
     bank: s.bank || "",
     accountNumber: s.accountNumber || "",
+    iban: s.iban || "",
+    swift: s.swift || "",
+    accountHolderName: s.accountHolderName || "",
+    communicationLanguage: s.communicationLanguage || "",
     phone: s.phone || "",
     email: s.email || "",
+    notes: s.notes || "",
     status: s.status || "Active",
+    documents: (s.documents || []).map(documentFromApi),
+    paymentsTotal: Number(s.paymentsTotal || 0),
+    pendingCount: Number(s.pendingCount || 0),
+    pendingAmount: Number(s.pendingAmount || 0),
     ...(s.autoRegistered ? { source: "AI invoice analysis" } : {}),
+  };
+}
+
+/** A paper on a partner's file. */
+export function documentFromApi(d) {
+  return {
+    id: d.id,
+    type: d.type,
+    number: d.documentNumber || "",
+    expiry: d.expiry || "",
+    fileName: d.fileName || "",
+    fileSize: d.fileSize || 0,
+    uploadedAt: d.uploadedAt || "",
+    downloadPath: d.downloadPath || "",
   };
 }
 
@@ -36,6 +60,7 @@ const filled = (value) => {
 
 /** The fields the server keeps, out of the form's record. */
 const FIELDS = [
+  "partnerType",
   "name",
   "category",
   "commercialRegistration",
@@ -43,7 +68,13 @@ const FIELDS = [
   "vatNumber",
   "bank",
   "accountNumber",
+  "iban",
+  "swift",
+  "accountHolderName",
+  "communicationLanguage",
   "phone",
+  "email",
+  "notes",
   "status",
 ];
 
@@ -55,6 +86,8 @@ function supplierToApi(record) {
   });
   // A supplier is Active unless it says otherwise; an empty status is not sent.
   if (body.status === null) delete body.status;
+  // Without a type it is checked as a supplier always was (the invoice forms).
+  if (body.partnerType === null) delete body.partnerType;
   return body;
 }
 
@@ -70,6 +103,23 @@ export const suppliersApi = {
   /** Changes what `changes` carries and leaves the rest as it is. */
   async update(id, changes) {
     return keep(await api(`suppliers/${id}`, { method: "PATCH", body: supplierToApi(changes) }));
+  },
+
+  /** Reads a paper into Add Business Partner's fields: { type, fields, expiry }. */
+  async readPaper(file, type) {
+    return (await api("suppliers/papers/read", { method: "POST", body: { file, type: type || null } })).data;
+  },
+
+  /** Files a paper on the partner: { type, file, expiry }. */
+  async uploadDocument(id, { type, file, expiry, documentNumber }) {
+    return documentFromApi(
+      (await api(`suppliers/${id}/documents`, { method: "POST", body: { type, file, expiry, documentNumber } })).data
+    );
+  },
+
+  /** The invoice claims that name the partner: paid, and still to be paid. */
+  async transactions(id) {
+    return (await api(`suppliers/${id}/transactions`)).data;
   },
 };
 

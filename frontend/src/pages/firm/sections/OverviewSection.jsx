@@ -60,7 +60,7 @@ export default function OverviewSection({ onNavigateSection }) {
           <Tile label="Total Invoiced" value={money(figures.financial.totalInvoiced)} to="/finance" />
           <Tile label="Total Paid" value={money(figures.financial.totalPaid)} tone="good" to="/finance?status=Paid" />
           <Tile label="Total Outstanding" value={money(figures.financial.totalOutstanding)} tone="high" to="/finance?status=Pending" />
-          <Tile label="Total Expenses" value={money(figures.financial.totalExpenses)} tone="warning" onClick={() => onNavigateSection("transactions")} />
+          <Tile label="Total Expenses" value={money(figures.financial.totalExpenses)} tone="warning" to="/banking" />
         </div>
       </SectionCard>
 
@@ -132,14 +132,14 @@ export default function OverviewSection({ onNavigateSection }) {
             label="Total Bank Balance"
             value={money(figures.bank.total)}
             tone="good"
-            onClick={() => onNavigateSection("bank")}
+            to="/banking"
           />
           {figures.bank.byAccount.map(({ account, balance }) => (
             <Tile
               key={account.id}
               label={account.bankName + (account.active ? "" : " (disabled)")}
               value={money(balance)}
-              onClick={() => onNavigateSection("bank")}
+              to="/banking"
             />
           ))}
         </div>

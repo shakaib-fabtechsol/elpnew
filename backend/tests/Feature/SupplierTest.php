@@ -44,7 +44,7 @@ class SupplierTest extends ApiTestCase
             'commercialRegistration' => '1998877', 'taxIdentificationNumber' => 'TIN-55120', 'vatNumber' => 'OM1100990011',
             'bank' => 'Bank Muscat', 'accountNumber' => '0331 0098 7765', 'phone' => '+968 9911 2233',
         ])->assertCreated()
-            ->assertJsonPath('data.supplierNo', 'SUP-017')
+            ->assertJsonPath('data.supplierNo', 'BP-0017')
             ->assertJsonPath('data.status', 'Active')
             ->assertJsonPath('data.autoRegistered', false)
             ->assertJsonPath('data.taxIdentificationNumber', 'TIN-55120')

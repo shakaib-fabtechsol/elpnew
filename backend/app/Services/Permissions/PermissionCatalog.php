@@ -79,6 +79,7 @@ final class PermissionCatalog
             'paymentRequests' => ['Payment Requests', 'Requests for payment raised to finance', ['view', 'create', 'approve', 'reject', 'pay']],
             'taxes' => ['Taxes', 'VAT and tax records', ['view', 'create', 'edit']],
             'suppliers' => ['Business Partners', 'Business partner register', self::CRUD],
+            'banking' => ['Banking', 'Bank balances, transfers, other receipts, statements and reconciliation', ['view', 'create', 'edit']],
         ]],
         'administration' => ['Firm Administration', 'How the firm and the system are set up', [
             'firmSettings' => ['Firm Settings', 'Branches, firm bank accounts and firm details', ['view', 'edit']],
@@ -179,7 +180,7 @@ final class PermissionCatalog
             'accounting' => ['scope' => 'all', 'grants' => self::clean([
                 ...$selfService,
                 ...$of(['financingRequests', 'entitlementRequests', 'allowanceRequests', 'endOfServiceRequests', 'salaries', 'expenses', 'paymentRequests', 'courtFees'], ['pay']),
-                ...$of(['salaries', 'expenses', 'paymentRequests', 'taxes', 'suppliers'], ['view', 'create', 'edit']),
+                ...$of(['salaries', 'expenses', 'paymentRequests', 'taxes', 'suppliers', 'banking'], ['view', 'create', 'edit']),
                 ...$of(['employees', 'employeeDocuments', 'payroll', 'bankDetails', 'clients', 'courtFees', 'firmSettings', 'reports'], ['view']),
             ])],
             'lawyer' => ['scope' => 'own', 'grants' => self::clean([

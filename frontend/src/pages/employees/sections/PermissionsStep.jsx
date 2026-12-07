@@ -42,7 +42,7 @@ const ROWS = [
   { key: "clients", label: "Clients", noun: "clients", modules: ["clients"] },
   { key: "cases", label: "Cases & Matters", noun: "matters", modules: ["cases", "courtFees"] },
   { key: "documents", label: "Documents", noun: "matters", modules: ["documents"] },
-  { key: "billing", label: "Billing & Payments", noun: "matters", modules: ["expenses", "paymentRequests", "suppliers", "taxes"] },
+  { key: "billing", label: "Billing & Payments", noun: "matters", modules: ["expenses", "paymentRequests", "suppliers", "taxes", "banking"] },
   { key: "reports", label: "Reports", noun: "matters", modules: ["reports"] },
   {
     key: "employees",

@@ -5,6 +5,12 @@ use App\Http\Controllers\Api\AiOverviewController;
 use App\Http\Controllers\Api\AiSearchController;
 use App\Http\Controllers\Api\AssistanceRequestController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Banking\BankAccountBookController;
+use App\Http\Controllers\Api\Banking\BankingDashboardController;
+use App\Http\Controllers\Api\Banking\BankStatementController;
+use App\Http\Controllers\Api\Banking\BankTransferController;
+use App\Http\Controllers\Api\Banking\OtherReceiptController;
+use App\Http\Controllers\Api\Banking\ReconciliationController;
 use App\Http\Controllers\Api\BonusController;
 use App\Http\Controllers\Api\CircularController;
 use App\Http\Controllers\Api\CircularInsightController;
@@ -19,6 +25,7 @@ use App\Http\Controllers\Api\EmployeePaperController;
 use App\Http\Controllers\Api\EmployeePermissionController;
 use App\Http\Controllers\Api\EntitlementRequestController;
 use App\Http\Controllers\Api\FirmBankAccountController;
+use App\Http\Controllers\Api\FirmProfileController;
 use App\Http\Controllers\Api\GeneralRequestController;
 use App\Http\Controllers\Api\InvoiceAnalysisController;
 use App\Http\Controllers\Api\LeaveController;
@@ -52,6 +59,37 @@ Route::prefix('v1')->group(function () {
         Route::get('bank-accounts', [FirmBankAccountController::class, 'index']);
         Route::post('bank-accounts', [FirmBankAccountController::class, 'store']);
         Route::patch('bank-accounts/{bankAccount}', [FirmBankAccountController::class, 'update']);
+
+        /* ------------------------------------------------ Finance > Banking */
+        Route::prefix('banking')->group(function () {
+            Route::get('dashboard', BankingDashboardController::class);
+            Route::get('accounts', [BankAccountBookController::class, 'index']);
+            Route::get('accounts/{account}/entries', [BankAccountBookController::class, 'entries'])->whereNumber('account');
+            Route::get('transfers', [BankTransferController::class, 'index']);
+            Route::post('transfers', [BankTransferController::class, 'store']);
+            Route::get('transfers/{transfer}/proof', [BankTransferController::class, 'proof'])->whereNumber('transfer');
+            Route::get('receipts', [OtherReceiptController::class, 'index']);
+            Route::post('receipts', [OtherReceiptController::class, 'store']);
+            Route::get('receipts/{receipt}/attachment', [OtherReceiptController::class, 'attachment'])->whereNumber('receipt');
+            Route::get('statements', [BankStatementController::class, 'index']);
+            Route::post('statements', [BankStatementController::class, 'store'])->middleware('throttle:20,1');
+            Route::get('statements/{statement}', [BankStatementController::class, 'show'])->whereNumber('statement');
+            Route::get('statements/{statement}/file', [BankStatementController::class, 'file'])->whereNumber('statement');
+            Route::get('reconciliation', [ReconciliationController::class, 'show']);
+            Route::get('reconciliation/candidates', [ReconciliationController::class, 'candidates']);
+            Route::get('reconciliation/history', [ReconciliationController::class, 'history']);
+            Route::post('reconciliation/match', [ReconciliationController::class, 'match']);
+            Route::post('reconciliation/reject', [ReconciliationController::class, 'reject']);
+            Route::post('reconciliation/note', [ReconciliationController::class, 'note']);
+            Route::post('reconciliation/review', [ReconciliationController::class, 'review']);
+        });
+
+        /* ------------------------------------------------ the Firm Profile */
+        Route::get('firm', [FirmProfileController::class, 'show']);
+        Route::put('firm', [FirmProfileController::class, 'update']);
+        Route::post('firm/documents', [FirmProfileController::class, 'storeDocument']);
+        Route::get('firm/documents/{document}/download', [FirmProfileController::class, 'downloadDocument']);
+        Route::post('firm/papers/read', [FirmProfileController::class, 'readPaper'])->middleware('throttle:40,1');
 
         /* ------------------------------------------------------ employees */
         Route::get('employees/next-number', [EmployeeController::class, 'nextNumber']);
@@ -166,6 +204,10 @@ Route::prefix('v1')->group(function () {
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);
         Route::patch('suppliers/{supplier}', [SupplierController::class, 'update']);
+        Route::post('suppliers/papers/read', [SupplierController::class, 'readPaper'])->middleware('throttle:40,1');
+        Route::post('suppliers/{supplier}/documents', [SupplierController::class, 'storeDocument']);
+        Route::get('suppliers/{supplier}/documents/{document}/download', [SupplierController::class, 'downloadDocument']);
+        Route::get('suppliers/{supplier}/transactions', [SupplierController::class, 'transactions']);
 
         /* ---------------------------------------------------------- leave */
         Route::get('leaves', [LeaveController::class, 'index']);

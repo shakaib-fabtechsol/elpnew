@@ -53,18 +53,3 @@ export function toSupplierRecord(draft) {
 
 
 export const initialSuppliers = [];
-
-/** The three papers a supplier is asked for, and no others. */
-export const SUPPLIER_DOCUMENT_TYPES = ["C.R", "Contract", "Tax Certificates"];
-
-const DAY = 24 * 60 * 60 * 1000;
-
-/**
- * Papers filed against a supplier.
- *
- * `documentDate` is the date on the paper itself rather than the day it was
- * uploaded, and status is never stored - it is read off the expiry date every
- * render, the same way it is everywhere else. Expiries are generated around
- * today so the demo always shows all three states.
- */
-export const initialSupplierDocuments = [];

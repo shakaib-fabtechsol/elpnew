@@ -42,7 +42,7 @@ function FieldLabel({ htmlFor, children }) {
  */
 export default function BankEdit() {
   const navigate = useNavigate();
-  const goBack = useGoBack("/settings/firm");
+  const goBack = useGoBack("/banking/accounts");
   const { id } = useParams();
   const firm = useFirm();
   const { bankAccounts, branches, updateBankAccount } = firm;
@@ -72,7 +72,7 @@ export default function BankEdit() {
           <EmptyState>That bank account is no longer on file.</EmptyState>
           <div className="mt-4 flex justify-center">
             <Button variant="outline" onClick={goBack}>
-              Back to Firm Profile
+              Back to Bank Accounts
             </Button>
           </div>
         </CardContent>
@@ -124,14 +124,14 @@ export default function BankEdit() {
       branchId: draft.branchId === "all" ? null : Number(draft.branchId),
       active: draft.active,
     });
-    if (saved) navigate("/settings/firm");
+    if (saved) navigate("/banking/accounts/" + account.id);
   };
 
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-3">
-          <BackButton fallback="/settings/firm" />
+          <BackButton fallback="/banking/accounts" />
           <div className="rounded-xl bg-primary p-2 sm:p-3">
             <Landmark className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
           </div>
