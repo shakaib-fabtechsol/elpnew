@@ -82,6 +82,7 @@ Route::prefix('v1')->group(function () {
             Route::post('reconciliation/reject', [ReconciliationController::class, 'reject']);
             Route::post('reconciliation/note', [ReconciliationController::class, 'note']);
             Route::post('reconciliation/review', [ReconciliationController::class, 'review']);
+            Route::post('reconciliation/add', [ReconciliationController::class, 'add']);
         });
 
         /* ------------------------------------------------ the Firm Profile */

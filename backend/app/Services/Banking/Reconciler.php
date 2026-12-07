@@ -25,7 +25,8 @@ use Illuminate\Support\Collection;
  * statement of the account.
  *
  * Only the matching outcome is recorded. No amount, on either side, is ever
- * changed here, and no SADEED record is created.
+ * changed here, and no SADEED record is created (a missing one is added from
+ * Bank Transactions, by a person - ReconciliationController::add).
  */
 class Reconciler
 {
@@ -196,6 +197,15 @@ class Reconciler
             ]);
         }
 
+        // Why each row that is not matched is not, and how a bank line SADEED lacks would be added.
+        $rows = $rows->map(fn ($row) => [
+            ...$row,
+            'reason' => Differences::reason($row, $rows),
+            'suggestion' => $row['lineId'] && in_array($row['status'], [Line::MISSING_IN_SADEED, Line::UNIDENTIFIED], true)
+                ? Differences::suggestion((string) $row['bankDescription'], (float) $row['bankAmount'])
+                : null,
+        ]);
+
         return $rows->sortBy([['date', 'desc'], ['id', 'asc']])->values();
     }
 
@@ -209,6 +219,7 @@ class Reconciler
         $book = $this->book->balance($statement->account, $statement->period_to->format('Y-m-d'));
         $bank = $statement->bankClosingBalance();
         $exceptions = $rows->where('status', '!=', Line::MATCHED);
+        $difference = $bank === null ? null : round($book - $bank, 3);
 
         return [
             'statementId' => $statement->id,
@@ -216,7 +227,8 @@ class Reconciler
             'closingDate' => $statement->period_to->format('Y-m-d'),
             'sadeedBalance' => $book,
             'bankBalance' => $bank,
-            'difference' => $bank === null ? null : round($book - $bank, 3),
+            'difference' => $difference,
+            'explanation' => Differences::summary($rows, $difference),
             'counts' => [
                 'all' => $rows->count(),
                 'matched' => $rows->count() - $exceptions->count(),

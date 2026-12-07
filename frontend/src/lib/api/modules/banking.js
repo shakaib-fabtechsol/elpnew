@@ -37,4 +37,7 @@ export const bankingApi = {
     api("banking/reconciliation/note", { method: "POST", body: { statementId, ...target, note } }).then((j) => j.data),
   review: (statementId, target) =>
     api("banking/reconciliation/review", { method: "POST", body: { statementId, ...target } }).then((j) => j.data),
+  /** Add to SADEED: a bank line SADEED lacks, entered as an expense or income ({ kind, description, category }) and matched. */
+  addToSadeed: (statementId, lineId, entry) =>
+    api("banking/reconciliation/add", { method: "POST", body: { statementId, lineId, ...entry } }).then((j) => j.data),
 };

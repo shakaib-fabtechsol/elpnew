@@ -3,22 +3,30 @@
 namespace App\Http\Controllers\Api\Banking;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankExpense;
 use App\Models\BankReconciliationEvent;
 use App\Models\BankStatement;
 use App\Models\BankStatementLine as Line;
+use App\Models\OtherReceipt;
 use App\Services\Banking\BookEntries;
+use App\Services\Banking\Differences;
 use App\Services\Banking\Reconciler;
+use App\Support\Numbering;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Bank Transactions: one statement's lines beside SADEED's records, and the
  * exception work on them - find or confirm a match, reject a suggestion, add
- * a note, mark as reviewed. Every action is written to the audit trail.
+ * a note, mark as reviewed, or add a bank line SADEED has no record of to
+ * SADEED. Every action is written to the audit trail.
  *
- * None of it changes an amount. "Mark as Reviewed" records that somebody
+ * None of it changes an amount. Adding to SADEED only creates the SADEED
+ * record of money the bank already moved; no money moves. "Mark as Reviewed" records that somebody
  * looked; it resolves nothing.
  */
 class ReconciliationController extends Controller
@@ -102,6 +110,61 @@ class ReconciliationController extends Controller
         ]);
         $this->log($request, $statement, $line->id, null, $confirmed ? 'match_confirmed' : 'matched_manually',
             'Matched with '.$entry['title'].' ('.$entry['reference'].')'.($equal ? '' : ' – amounts differ: bank '.number_format((float) $line->amount, 3).', SADEED '.number_format($entry['amount'], 3)).'.');
+
+        return $this->show($request);
+    }
+
+    /**
+     * Add to SADEED: a bank line with no SADEED record (Missing in SADEED or
+     * Unidentified) becomes one - an expense (a bank expense on the account)
+     * or income (an Other Receipt on it), as the person chooses - and is
+     * matched to it. Dated, referenced and for the amount the bank shows.
+     */
+    public function add(Request $request): JsonResponse
+    {
+        $this->mayEdit();
+        $statement = $this->statement($request);
+        $data = $request->validate([
+            'lineId' => ['required', 'integer'],
+            'kind' => ['required', Rule::in(['expense', 'income'])],
+            'description' => ['nullable', 'string', 'max:160'],
+            'category' => ['nullable', Rule::in(BankExpense::CATEGORIES)],
+        ]);
+
+        DB::transaction(function () use ($request, $statement, $data) {
+            $line = $statement->lines()->lockForUpdate()->findOrFail($data['lineId']);
+            if ($line->matched_key || BankExpense::where('statement_line_id', $line->id)->exists() || OtherReceipt::where('statement_line_id', $line->id)->exists()) {
+                throw ValidationException::withMessages(['lineId' => 'This bank transaction is already in SADEED.']);
+            }
+            if (! in_array($line->match_status, [Line::MISSING_IN_SADEED, Line::UNIDENTIFIED], true)) {
+                throw ValidationException::withMessages(['lineId' => 'Only a bank transaction SADEED has no record of can be added to SADEED.']);
+            }
+
+            $amount = (float) $line->amount;
+            $suggested = Differences::suggestion($line->description, $amount);
+            $description = trim($data['description'] ?? '') ?: mb_substr($line->description, 0, 160);
+            $common = ['account_id' => $statement->account_id, 'description' => $description, 'reference' => $line->reference, 'statement_line_id' => $line->id, 'created_by' => $request->user()->id];
+
+            if ($data['kind'] === 'expense') {
+                $category = $data['category'] ?? $suggested['category'] ?? BankExpense::OTHER;
+                $record = BankExpense::create([
+                    ...$common, 'expense_no' => Numbering::code('BE', 5), 'expense_date' => $line->line_date->format('Y-m-d'),
+                    'category' => $category, 'amount' => -$amount,
+                ]);
+                $key = 'bank-expense:'.$record->id;
+                $said = 'Expense ('.$record->expense_no.', '.$category.')';
+            } else {
+                $record = OtherReceipt::create([
+                    ...$common, 'receipt_no' => Numbering::code('OR', 5), 'receipt_date' => $line->line_date->format('Y-m-d'), 'amount' => $amount,
+                ]);
+                $key = 'receipt:'.$record->id;
+                $said = 'Income ('.$record->receipt_no.', Other Receipt)';
+            }
+
+            $line->update(['match_status' => Line::MATCHED, 'matched_key' => $key, 'suggested_key' => null, 'suggested_count' => 0, 'matched_manually' => true]);
+            $this->log($request, $statement, $line->id, null, 'added_to_sadeed',
+                'Added to SADEED as '.$said.' by '.$request->user()->name.': '.$description.', '.number_format($amount, 3).'.');
+        });
 
         return $this->show($request);
     }

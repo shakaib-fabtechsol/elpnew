@@ -17,6 +17,7 @@ import {
   Monitor,
   MoreHorizontal,
   NotebookPen,
+  Plus,
   Search,
   X,
   XCircle,
@@ -26,7 +27,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Field } from "@/components/shared/formFields";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
@@ -94,7 +97,12 @@ const ACTIONS_SAID = {
   match_rejected: "Match rejected",
   note: "Note added",
   reviewed: "Marked as reviewed",
+  added_to_sadeed: "Added to SADEED",
 };
+
+/** A bank line SADEED has no record of: it can be added to SADEED. */
+const ADDABLE = ["missing_in_sadeed", "unidentified"];
+const CATEGORIES = ["Bank Charges", "Other"];
 
 function StatusBadge({ row }) {
   const look = STATUS_LOOK[row.status];
@@ -146,6 +154,15 @@ function DetailsDialog({ row, statementId, account, onClose }) {
         {row && (
           <div className="space-y-4 px-6 pb-6 text-sm">
             <StatusBadge row={row} />
+            {row.reason && (
+              <p className="flex items-start gap-2 rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2 text-primary">
+                <Info className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
+                <span>
+                  <span className="block text-xs font-semibold text-amber-800">Why it differs</span>
+                  {row.reason}
+                </span>
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-container-border p-3">
                 <p className="mb-2 flex items-center gap-2 font-semibold text-primary">
@@ -352,11 +369,112 @@ function NoteDialog({ row, onClose, onSave }) {
   );
 }
 
+/**
+ * Add to SADEED: the bank line, as the bank gives it, entered into SADEED -
+ * as an expense (money out) or income (money in), as suggested, or the other
+ * way by hand. Only the description and an expense's category can be changed.
+ */
+function AddToSadeedDialog({ row, account, onClose, onAdd }) {
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const suggestion = row?.suggestion;
+  const current = draft?.id === row?.id ? draft : { id: row?.id, description: row?.bankDescription || "", category: suggestion?.category || "Other" };
+  const set = (key, value) => setDraft({ ...current, [key]: value });
+  const add = async (kind) => {
+    setBusy(true);
+    await onAdd({ kind, description: current.description.trim() || undefined, category: kind === "expense" ? current.category : undefined });
+    setBusy(false);
+  };
+  const out = row ? row.bankAmount < 0 : false;
+
+  return (
+    <Dialog open={Boolean(row)} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-xl p-0">
+        <DialogHeader>
+          <DialogTitle>Add to SADEED</DialogTitle>
+          <DialogDescription>Record this bank transaction in SADEED. No money moves: the bank has already moved it.</DialogDescription>
+        </DialogHeader>
+        {row && (
+          <div className="space-y-4 px-6 pb-6 text-sm">
+            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-container-border p-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">Date</dt>
+                <dd className="font-semibold text-primary">{longDate(row.date)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Amount</dt>
+                <dd>
+                  <SignedAmount value={row.bankAmount} /> {CURRENCY}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Bank Account</dt>
+                <dd className="font-semibold text-primary">{account ? bankShort(account.bankName) + " – " + account.accountNumber : "-"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Reference</dt>
+                <dd className="font-semibold text-primary">{row.bankReference || "-"}</dd>
+              </div>
+            </dl>
+            {suggestion && (
+              <p className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-primary">
+                <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">
+                    Suggested: {suggestion.kind === "expense" ? "Expense" + (suggestion.category ? " – " + suggestion.category : "") : "Income (Other Receipt)"}
+                  </span>
+                  {suggestion.reason}
+                </span>
+              </p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <Field id="addDescription" label="Description" required>
+                <Input id="addDescription" maxLength={160} value={current.description} onChange={(e) => set("description", e.target.value)} />
+              </Field>
+              <Field id="addCategory" label="Expense Category">
+                <Select value={current.category} onValueChange={(v) => set("category", v)}>
+                  <SelectTrigger id="addCategory">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {out
+                ? "Added as income, this money out would reduce income (for example a reversed interest credit)."
+                : "Added as an expense, this money in would reduce expenses (for example a refunded bank charge)."}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="cancel" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button variant={suggestion?.kind === "expense" ? "navy" : "outline"} disabled={busy || !current.description.trim()} onClick={() => add("expense")}>
+                Add as Expense
+              </Button>
+              <Button variant={suggestion?.kind === "income" ? "navy" : "outline"} disabled={busy || !current.description.trim()} onClick={() => add("income")}>
+                Add as Income
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 const HOW = [
   [ArrowLeftRight, "Automatic Matching", "After a bank statement is imported, its transactions are matched with SADEED's records (invoice payments, expenses, transfers, receipts) by reference, amount and date."],
   [AlertTriangle, "Exceptions Only", "Only exceptions need you: Missing in SADEED, Not found in bank statement, Amount Mismatch, Possible Match and Unidentified transactions."],
   [CalendarDays, "Same Account, Same Closing Date", "SADEED's balance is compared with the bank's for the same account at the statement's closing date."],
-  [ListChecks, "Audit Log", "Every import, automatic match, confirmed or rejected match, note and review is recorded with who did it and when."],
+  [Plus, "Add to SADEED", "A bank transaction SADEED has no record of (a bank charge, an expense paid but never entered, an unknown credit) can be added to SADEED as an expense or as income, and is matched to it."],
+  [ListChecks, "Audit Log", "Every import, automatic match, confirmed or rejected match, addition to SADEED, note and review is recorded with who did it and when."],
   [Info, "Mark as Reviewed", "Only records that the item was reviewed. It does not resolve or remove any financial difference."],
 ];
 
@@ -390,6 +508,7 @@ export default function BankTransactions({ accounts }) {
   const [finding, setFinding] = useState(null);
   const [noting, setNoting] = useState(null);
   const [how, setHow] = useState(false);
+  const [adding, setAdding] = useState(null);
 
   useEffect(() => {
     if (!statementId) return undefined;
@@ -504,7 +623,16 @@ export default function BankTransactions({ accounts }) {
       key: "status",
       header: "Matching Status",
       exportValue: (row) => STATUS_LOOK[row.status].label,
-      render: (_, row) => <StatusBadge row={row} />,
+      render: (_, row) => (
+        <span className="block">
+          <StatusBadge row={row} />
+          {row.reason && (
+            <span className="mt-1 line-clamp-2 max-w-64 text-[11px] leading-snug text-muted-foreground" title={row.reason}>
+              {row.reason}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: "actions",
@@ -518,6 +646,12 @@ export default function BankTransactions({ accounts }) {
               <Button size="sm" variant="outline" onClick={() => setDetails(row)}>
                 <Eye className="me-1.5 size-4" aria-hidden="true" />
                 View Details
+              </Button>
+            )}
+            {canEdit && ADDABLE.includes(row.status) && row.lineId && (
+              <Button size="sm" variant="navy" onClick={() => setAdding(row)}>
+                <Plus className="me-1.5 size-4" aria-hidden="true" />
+                Add to SADEED
               </Button>
             )}
             {kind === "find" && (
@@ -663,6 +797,12 @@ export default function BankTransactions({ accounts }) {
                 </span>
                 <ArrowRight className="size-5 text-amber-700 rtl:rotate-180" aria-hidden="true" />
               </button>
+              {summary?.explanation && (
+                <p className="flex items-start gap-2 border-t border-container-border pt-3 text-sm text-primary lg:col-span-5">
+                  <Info className={cn("mt-0.5 size-4 shrink-0", summary.difference ? "text-red-600" : "text-emerald-700")} aria-hidden="true" />
+                  {summary.explanation}
+                </p>
+              )}
             </div>
 
             <TabBar
@@ -759,6 +899,18 @@ export default function BankTransactions({ accounts }) {
         onMatched={(result) => {
           took(result);
           setFinding(null);
+        }}
+      />
+      <AddToSadeedDialog
+        row={adding}
+        account={account}
+        onClose={() => setAdding(null)}
+        onAdd={async (entry) => {
+          const ok = await act(
+            () => bankingApi.addToSadeed(statementId, adding.lineId, entry),
+            "Added to SADEED as " + (entry.kind === "expense" ? "an expense" : "income") + " and matched."
+          );
+          if (ok) setAdding(null);
         }}
       />
       <NoteDialog

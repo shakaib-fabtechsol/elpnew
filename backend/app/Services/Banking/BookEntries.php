@@ -2,6 +2,7 @@
 
 namespace App\Services\Banking;
 
+use App\Models\BankExpense;
 use App\Models\BankTransfer;
 use App\Models\ClientInvoice;
 use App\Models\FirmBankAccount;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Nothing here is stored: each entry is read from the record it comes from
  * (a paid request, a transferred salary, a client's paid invoice, a transfer
- * between accounts, another receipt), so a balance can never disagree with
+ * between accounts, another receipt, a bank expense added from a statement), so a balance can never disagree with
  * the records behind it.
  *
  * One entry:
@@ -54,6 +55,7 @@ class BookEntries
         return $this->all ??= collect()
             ->merge($this->transfers())
             ->merge($this->receipts())
+            ->merge($this->bankExpenses())
             ->merge($this->invoicePayments())
             ->merge($this->salaries())
             ->merge($this->paidRequests())
@@ -168,6 +170,17 @@ class BookEntries
             'amount' => (float) $r->amount, 'reference' => $r->reference ?: $r->receipt_no,
             'title' => $r->description, 'details' => array_values(array_filter([$r->receipt_no, $r->reference ? 'Ref: '.$r->reference : null])),
             'kind' => 'Other Receipt', 'flow' => 'income', 'recordPath' => '/banking/receipts',
+        ]);
+    }
+
+    /** Bank charges and other payments added to SADEED from a bank statement line. */
+    private function bankExpenses(): Collection
+    {
+        return BankExpense::orderBy('id')->get()->map(fn (BankExpense $x) => [
+            'key' => 'bank-expense:'.$x->id, 'accountId' => $x->account_id, 'date' => $x->expense_date->format('Y-m-d'),
+            'amount' => -(float) $x->amount, 'reference' => $x->reference ?: $x->expense_no,
+            'title' => $x->description, 'details' => array_values(array_filter([$x->expense_no, $x->category, $x->reference ? 'Ref: '.$x->reference : null])),
+            'kind' => 'Bank Expense', 'flow' => 'expense', 'recordPath' => '/banking/accounts/'.$x->account_id,
         ]);
     }
 
