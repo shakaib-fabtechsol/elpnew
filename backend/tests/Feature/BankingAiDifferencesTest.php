@@ -98,7 +98,9 @@ class BankingAiDifferencesTest extends ApiTestCase
         $this->assertArrayNotHasKey('line:999999', $reading['rows']);
 
         // The AI is given the server's figures and only the rows that differ.
-        $this->assertSame('OMR', $ai->facts['currency']);
+        $this->assertMatchesRegularExpression('/^\d{1,3}(,\d{3})*\.\d{3}$/', $ai->facts['bankBalanceAtClosingDate']);
+        $this->assertMatchesRegularExpression('/^\d{2} [A-Z][a-z]{2} \d{4}$/', $ai->facts['rows'][0]['date']);
+        $this->assertMatchesRegularExpression('/^\d[\d,]*\.\d{3} (in|out)$/', $ai->facts['rows'][0]['bankAmount']);
         $this->assertNotContains('matched', array_column($ai->facts['rows'], 'status'));
 
         // Asked again with nothing changed, the kept answer is given.

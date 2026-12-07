@@ -8,6 +8,7 @@ use App\Models\BankStatementLine as Line;
 use App\Services\Ai\AiClient;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Schema;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -78,28 +79,42 @@ final class AiDifferences
         return ['engine' => 'rules', 'overview' => $summary['explanation'], 'rows' => [], 'notes' => [$note]];
     }
 
-    /** What the AI is told: the account, the balances, and each row that differs with the system's own reason. */
+    /**
+     * What the AI is told: the account, the balances, and each row that
+     * differs with the system's own reason. Amounts and dates are written the
+     * way SADEED writes them ("35,177.500", "28 Nov 2026"), so the AI's
+     * sentences read like the rest of the page: it copies them, it does not
+     * format them. Money out and money in are said in words, not with a sign.
+     */
     private function facts(BankStatement $statement, Collection $differing, array $summary): array
     {
+        $money = fn ($value) => $value === null ? null : number_format(abs((float) $value), 3);
+        $signed = fn ($value) => $value === null ? null : $money($value).((float) $value < 0 ? ' out' : ' in');
+        $date = fn ($value) => $value ? CarbonImmutable::parse($value)->format('d M Y') : null;
+        $difference = $summary['difference'];
+
         return [
             'bank' => $statement->account?->bank_name,
-            'period' => $statement->period_from->format('Y-m-d').' to '.$statement->period_to->format('Y-m-d'),
-            'currency' => 'OMR',
-            'sadeedBalanceAtClosingDate' => $summary['sadeedBalance'],
-            'bankBalanceAtClosingDate' => $summary['bankBalance'],
-            'difference' => $summary['difference'],
+            'period' => $date($statement->period_from).' to '.$date($statement->period_to),
+            'sadeedBalanceAtClosingDate' => $money($summary['sadeedBalance']),
+            'bankBalanceAtClosingDate' => $money($summary['bankBalance']),
+            'difference' => $difference === null ? null : ($money($difference).match (true) {
+                $difference > 0 => ' (SADEED shows more than the bank)',
+                $difference < 0 => ' (the bank shows more than SADEED)',
+                default => ' (they agree)',
+            }),
             'systemExplanation' => $summary['explanation'],
             'expenseCategories' => BankExpense::CATEGORIES,
             'rows' => $differing->map(fn ($row) => [
                 'rowId' => $row['id'],
-                'date' => $row['date'],
+                'date' => $date($row['date']),
                 'status' => $row['status'],
                 'canBeAddedToSadeed' => $this->addable($row),
                 'bankDescription' => $row['bankDescription'],
                 'bankReference' => $row['bankReference'],
-                'bankAmount' => $row['bankAmount'],
+                'bankAmount' => $signed($row['bankAmount']),
                 'sadeedRecord' => $row['source'] === 'sadeed' ? $row['title'] : null,
-                'sadeedAmount' => $row['bookAmount'],
+                'sadeedAmount' => $signed($row['bookAmount']),
                 'systemReason' => $row['reason'],
             ])->all(),
         ];
@@ -114,7 +129,7 @@ final class AiDifferences
         - amount_mismatch: on both, for different amounts.
         - possible_match: SADEED has a likely record that has not been confirmed.
         - not_in_statement: recorded in SADEED, not on the bank statement.
-        Amounts are signed: negative is money out of the account, positive is money in.
+        Each amount says whether the money went out of the account or came in.
 
         Write:
         1. overview: two to four plain sentences saying where the books and the bank part ways and what most likely
@@ -126,8 +141,11 @@ final class AiDifferences
            Money out is normally an expense and money in normally income; say otherwise only when the bank's own
            words clearly show it (for example a reversed fee coming back in).
 
-        Use only the figures given; never invent a figure, a date, a name or a record. Write amounts with three
-        decimals. Where canBeAddedToSadeed is false, kind, category and suggestionReason are null.
+        Use only the figures given; never invent a figure, a date, a name or a record. Copy every amount and date
+        exactly as it is written in the facts (amounts like 35,177.500, dates like 28 Nov 2026): never reformat them,
+        never put a minus or plus sign before an amount, and never write a currency name or code after it (the page
+        shows the currency). Say the difference as "a difference of 285.000" and say in words which side is higher.
+        Where canBeAddedToSadeed is false, kind, category and suggestionReason are null.
         TEXT;
     }
 
