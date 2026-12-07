@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import SignIn from "@/pages/settings/SignIn";
 import ForcedPasswordChange from "@/pages/settings/ForcedPasswordChange";
 import ApiNotice from "@/components/shared/ApiNotice";
+import { usePageTitle } from "@/lib/pageTitle";
 import { hasToken, loadAll, loadProfile } from "./session";
 import "./modules";
 
@@ -29,6 +30,8 @@ export default function SessionGate({ children }) {
   const [generation, setGeneration] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
+  // The browser tab names the open page, signed in or not.
+  usePageTitle();
   // Where to go once signed in: the page somebody arrived at, if any.
   const returnTo = useRef("");
   // True only for the very first address of this visit, before anything here

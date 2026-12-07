@@ -61,12 +61,6 @@ export default function FirmProvider({ children }) {
     return () => window.removeEventListener("sadeed:firm-profile", loaded);
   }, [takeProfile]);
 
-  // The firm name is stored once and displayed everywhere it appears, the
-  // browser tab included.
-  useEffect(() => {
-    document.title = firmInfo.nameEn || "Law Firm";
-  }, [firmInfo.nameEn]);
-
   const value = useMemo(
     () => ({
       firmInfo,
