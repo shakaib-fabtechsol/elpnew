@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 const STEP_STATE = {
   complete: { circle: "bg-emerald-100 text-emerald-700", word: "Complete", ink: "text-emerald-700", detail: "All required information is complete." },
   attention: { circle: "bg-slate-100 text-slate-600", word: "Needs Attention", ink: "text-orange-600" },
-  progress: { circle: "bg-[#0b2447] text-white ring-8 ring-[#0b2447]/10", word: "In Progress", ink: "text-[#0b2447]", detail: "Complete this step to continue." },
+  progress: { circle: "bg-[#354F6B] text-white ring-8 ring-[#354F6B]/10", word: "In Progress", ink: "text-[#354F6B]", detail: "Complete this step to continue." },
   na: { circle: "bg-amber-100 text-amber-800", word: "Not Applicable", ink: "text-amber-700" },
   todo: { circle: "bg-slate-100 text-slate-500", word: "", ink: "text-muted-foreground" },
 };
@@ -80,7 +80,7 @@ export default function StepTracker({
                     </span>
                   )}
                 </span>
-                <span className={cn("max-w-44 text-sm font-semibold leading-tight", isActive ? "text-[#0b2447]" : "text-primary")}>
+                <span className={cn("max-w-44 text-sm font-semibold leading-tight", isActive ? "text-[#354F6B]" : "text-primary")}>
                   {one.label}
                 </span>
                 {look.word ? (

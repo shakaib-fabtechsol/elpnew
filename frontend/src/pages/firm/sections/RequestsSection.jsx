@@ -5,7 +5,7 @@ import RequestsHub from "@/pages/employees/sections/RequestsHub";
 import RequestWorkflowDialog from "@/pages/employees/sections/RequestWorkflowDialog";
 
 /**
- * Company Profile -> Requests: every employee's requests, for management.
+ * Firm Profile -> Requests: every employee's requests, for management.
  *
  * The same list employees see of their own, with the employee named on each
  * row. View Details opens the request in its own detailed screen - the one

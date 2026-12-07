@@ -16,7 +16,7 @@ export function printTable(title, columns, rows) {
     `@font-face{font-family:"SADEED Sans";font-weight:${weight};src:url("${window.location.origin}/fonts/SadeedSans-${weight}-latin.woff2") format("woff2")}`;
   page.document.write(
     `<!doctype html><html><head><meta charset="utf-8"><title>${escape(title)}</title><style>${face(400)}${face(700)}` +
-      `body{font-family:"SADEED Sans",sans-serif;color:#0b2447;padding:24px}h1{font-size:18px}` +
+      `body{font-family:"SADEED Sans",sans-serif;color:#354F6B;padding:24px}h1{font-size:18px}` +
       `table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px}th{background:#f1f5f9}</style></head><body>` +
       `<h1>${escape(title)}</h1><table><thead><tr>` +
       shown.map((column) => `<th style="text-align:${side(column)}">${escape(column.header)}</th>`).join("") +

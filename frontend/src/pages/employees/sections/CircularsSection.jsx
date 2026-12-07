@@ -79,7 +79,7 @@ import { shortName } from "@/lib/shortName";
  *
  * Only their own acknowledgement is shown. How many other people have read a
  * circular is the firm's business and not a colleague's, so the counts and
- * the read list on the Company Profile page are deliberately absent here.
+ * the read list on the Firm Profile page are deliberately absent here.
  *
  * Every circular wears this employee's standing on it:
  *   Unread        in force, and not yet acknowledged by them

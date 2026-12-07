@@ -72,7 +72,7 @@ export default function BankEdit() {
           <EmptyState>That bank account is no longer on file.</EmptyState>
           <div className="mt-4 flex justify-center">
             <Button variant="outline" onClick={goBack}>
-              Back to Company Profile
+              Back to Firm Profile
             </Button>
           </div>
         </CardContent>

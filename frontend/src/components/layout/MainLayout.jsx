@@ -17,7 +17,7 @@ export default function MainLayout() {
   return (
     <div className="min-h-screen bg-background" style={{ "--app-header": height + "px" }}>
       <Header />
-      <main className="mx-auto px-4 pb-6 pt-[calc(var(--app-header)+16px)]">
+      <main className="mx-auto px-4 pb-6 pt-[calc(var(--app-header)+20px)]">
         <Outlet />
       </main>
     </div>

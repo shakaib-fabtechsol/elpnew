@@ -9,7 +9,7 @@ import { Wallet, Gift, HandCoins, HandHeart, Percent } from "lucide-react";
  *
  * `add` is the wording of the button that opens that category's form; a
  * category without one has nothing to add here - commission is agreed on the
- * Company Profile, and only read from this side.
+ * Firm Profile, and only read from this side.
  *
  * `office` marks what belongs to whoever keeps the firm's records rather than
  * to the person the record is about: it is kept off My Profile entirely.

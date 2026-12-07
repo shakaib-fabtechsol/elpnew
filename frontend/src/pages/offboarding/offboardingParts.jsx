@@ -53,7 +53,7 @@ export function StageTracker({ steps }) {
             className={cn(
               "relative z-[1] flex size-8 items-center justify-center rounded-full border-2 text-sm font-semibold",
               step.state === "done" && "border-emerald-500 bg-emerald-500 text-white",
-              step.state === "current" && "border-[#0b2447] bg-[#0b2447] text-white",
+              step.state === "current" && "border-[#354F6B] bg-[#354F6B] text-white",
               step.state === "upcoming" && "border-slate-200 bg-white text-slate-500",
               step.state === "failed" && "border-red-500 bg-red-500 text-white"
             )}

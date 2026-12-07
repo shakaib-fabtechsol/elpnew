@@ -14,7 +14,7 @@ import RequestWorkflowDialog from "./RequestWorkflowDialog";
  *
  * The same page is an employee's Requests on their record, for management
  * (manage): there View Details opens the request in the detailed screen its
- * kind has (deciding, paying, the full workflow), as Company Profile's
+ * kind has (deciding, paying, the full workflow), as Firm Profile's
  * Requests does. On My Profile the employee asks, follows and reads.
  */
 export default function MyRequests({ employee, onBack, backLabel, manage = false }) {

@@ -59,7 +59,7 @@ export const navModules = [
       { name: "Human Resources", path: "/employees", match: ["employees", "offboarding"] },
       { name: "Clients", path: "/clients", match: ["clients"] },
       { name: "Business Partners", path: "/business-partners", match: ["business-partners"] },
-      { name: "Company Profile", path: "/settings/firm", match: ["settings/firm", "settings/bank"] },
+      { name: "Firm Profile", path: "/settings/firm", match: ["settings/firm", "settings/bank"] },
     ],
   },
 ];

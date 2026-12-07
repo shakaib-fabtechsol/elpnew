@@ -245,7 +245,7 @@ export default function OffboardingCase() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <BackButton fallback="/offboarding" />
-          <div className="rounded-xl bg-[#0b2447] p-2.5 text-white">
+          <div className="rounded-xl bg-[#354F6B] p-2.5 text-white">
             <LogOut className="size-6" aria-hidden="true" />
           </div>
           <div>
@@ -560,7 +560,7 @@ export default function OffboardingCase() {
                     <span>{money(d.amount)}</span>
                   </p>
                 ))}
-                <div className="mt-2 flex justify-between gap-3 rounded-lg bg-[#0b2447] px-3 py-2.5 text-white">
+                <div className="mt-2 flex justify-between gap-3 rounded-lg bg-[#354F6B] px-3 py-2.5 text-white">
                   <dt className="font-semibold">Net settlement</dt>
                   <dd className="font-bold">{money(settlement.net)}</dd>
                 </div>

@@ -294,7 +294,7 @@ export default function RecordSidebar({
         "hidden w-full shrink-0 self-start rounded-container border md:block",
         // Full height rather than only as tall as its links: a rail that stops
         // short reads as a box that failed to load.
-        "lg:sticky lg:top-[calc(var(--app-header)+16px)] lg:h-[calc(100vh-var(--app-header)-32px)] lg:overflow-y-auto",
+        "lg:sticky lg:top-[calc(var(--app-header)+20px)] lg:h-[calc(100vh-var(--app-header)-32px)] lg:overflow-y-auto",
         // The same background narrowed and open (the client's final
         // specification); narrowed, only the icons.
         RAIL_BG,
@@ -316,7 +316,7 @@ export default function RecordSidebar({
             <span className="sr-only">Expand navigation</span>
           </button>
           {photo && (
-            <span title={title} className="flex size-12 items-center justify-center overflow-hidden rounded-full">
+            <span title={title} className="flex size-12 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_#E2E8F0]">
               {photo}
             </span>
           )}
@@ -342,7 +342,7 @@ export default function RecordSidebar({
             Standard Profile Design), where the page gives one. */}
         {photo && !header && (
           <div className="mb-3 flex justify-center">
-            <span className="flex size-24 items-center justify-center overflow-hidden rounded-full">{photo}</span>
+            <span className="flex size-24 items-center justify-center overflow-hidden rounded-full border-[3px] border-white shadow-[0_0_0_1px_#E2E8F0]">{photo}</span>
           </div>
         )}
         <div className="flex items-start justify-between gap-2">

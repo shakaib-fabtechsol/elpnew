@@ -116,7 +116,7 @@ export default function NotificationBell() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative me-1"
+          className="relative me-1 hover:bg-white/10"
           title={
             hasUnread
               ? risky.length
@@ -128,7 +128,7 @@ export default function NotificationBell() {
           <Bell
             className={cn(
               "h-5 w-5",
-              hasUnread ? "text-red-600" : "text-primary"
+              "text-white"
             )}
           />
           {hasUnread && (

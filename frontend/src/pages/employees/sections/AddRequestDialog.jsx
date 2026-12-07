@@ -707,7 +707,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
           }}
         >
           {/* The navy bar: what this is, and the way out. */}
-          <div className="sticky top-0 z-10 flex items-center gap-3 bg-[#0b2447] px-6 py-4 text-white sm:rounded-t-lg">
+          <div className="sticky top-0 z-10 flex items-center gap-3 bg-[#354F6B] px-6 py-4 text-white sm:rounded-t-lg">
             <Plus className="size-5" aria-hidden="true" />
             <DialogTitle className="text-xl font-bold">Add Request</DialogTitle>
             <DialogDescription className="sr-only">
@@ -731,7 +731,7 @@ function ModeTabs({ mode, onSmart, onBrowse }) {
   const tab = (on) =>
     cn(
       "flex flex-1 items-center justify-center gap-2.5 rounded-lg px-4 py-2.5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      on ? "bg-[#0b2447] text-white shadow-sm" : "text-primary hover:bg-white"
+      on ? "bg-[#354F6B] text-white shadow-sm" : "text-primary hover:bg-white"
     );
   return (
     <div role="tablist" aria-label="How to add the request" className="mx-auto flex max-w-3xl gap-1 rounded-xl border border-container-border bg-blue-50/60 p-1">
@@ -769,12 +769,12 @@ function StepBar() {
           >
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0b2447] text-sm font-bold text-white"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#354F6B] text-sm font-bold text-white"
             >
               {step.state === "done" ? <Check className="size-5" /> : index + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-[#0b2447]">{step.title}</span>
+              <span className="block text-sm font-bold text-[#354F6B]">{step.title}</span>
               <span className="block text-xs text-primary/70">{step.note}</span>
             </span>
             {step.state === "done" && <span className="sr-only">(done)</span>}
@@ -911,7 +911,7 @@ function GroupTabs({ value, onChange }) {
             onClick={() => onChange(group.key)}
             className={cn(
               "relative flex min-w-max flex-1 items-center justify-center gap-2.5 rounded-lg px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              on ? "bg-[#0b2447] text-white shadow-sm" : "text-primary hover:bg-slate-50",
+              on ? "bg-[#354F6B] text-white shadow-sm" : "text-primary hover:bg-slate-50",
               // A thin rule between two tabs neither of which is chosen.
               index > 0 && !on && !before && "before:absolute before:inset-y-2.5 before:start-0 before:w-px before:bg-container-border"
             )}

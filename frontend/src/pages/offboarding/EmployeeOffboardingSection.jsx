@@ -58,7 +58,7 @@ export default function EmployeeOffboardingSection({ employee, self = false, onL
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-container-border bg-secondary/40 p-4">
-        <span className="flex size-10 items-center justify-center rounded-lg bg-[#0b2447] text-white">
+        <span className="flex size-10 items-center justify-center rounded-lg bg-[#354F6B] text-white">
           <LogOut className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">

@@ -2662,8 +2662,7 @@ export default function EmployeeForm({ self }) {
               <EmployeeAvatar
                 employee={record}
                 papers={documents}
-                className="size-full bg-menu-selected text-lg"
-                fallback={<UserCog strokeWidth={1.5} aria-hidden="true" className="size-1/2 text-primary" />}
+                className="size-full bg-menu-selected text-2xl"
               />
             ) : undefined
           }

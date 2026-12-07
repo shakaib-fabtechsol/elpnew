@@ -40,13 +40,14 @@ import { navModules, placeOf } from "@/lib/navigation";
 import NotificationBell from "./NotificationBell";
 import SmartActions from "./SmartActions";
 import logo from "@/assets/logonew.jpeg";
+import logoWhite from "@/assets/logo-white.png";
 import { shortName } from "@/lib/shortName";
 
 /** The firm's mark. Height is set; the width follows the artwork. */
-function Logo({ name, className }) {
+function Logo({ name, className, light = false }) {
   return (
     <img
-      src={logo}
+      src={light ? logoWhite : logo}
       alt={name}
       className={cn("h-[60px] w-[190px] shrink-0 object-contain", className)}
     />
@@ -91,7 +92,7 @@ const ACCOUNT_LINKS = [
   // The signed-in user's own working record: My Profile, on its Daily
   // Activities section.
   { label: "Activity Review", path: "/my-profile", state: { section: "daily" }, icon: Clock },
-  { label: "Company Profile", path: "/settings/firm", icon: Settings },
+  { label: "Firm Profile", path: "/settings/firm", icon: Settings },
   { label: "System Settings", path: "/settings/system", icon: SlidersHorizontal },
 ];
 
@@ -106,12 +107,14 @@ export default function Header() {
   const place = placeOf(pathname);
 
   return (
+    // The header row in muted navy (#354F6B), the open module a lighter
+    // navy (#506780), everything on it white; the tab row under it white.
     <header className="fixed top-0 start-0 end-0 z-50 border-b border-container-border bg-card">
-      <div className="flex h-[72px] items-center px-4 md:px-7">
+      <div className="flex h-[72px] items-center bg-[#354F6B] px-4 text-white md:px-7">
         {/* Mobile Menu: every module, with its tabs under it. */}
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="lg:hidden me-2">
+            <Button variant="ghost" size="icon" className="me-2 text-white hover:bg-white/10 hover:text-white lg:hidden">
               <Menu className="h-5 w-5" />
               <span className="sr-only">Toggle menu</span>
             </Button>
@@ -192,7 +195,7 @@ export default function Header() {
 
         {/* Logo: the way back to the Dashboard. */}
         <Link to="/" className="flex items-center" title="Dashboard">
-          <Logo name={firmInfo.nameEn} />
+          <Logo name={firmInfo.nameEn} light />
         </Link>
 
         {/* The modules. Each is a plain link to its first tab - no menus:
@@ -209,7 +212,7 @@ export default function Header() {
                 className={cn(
                   "inline-flex h-11 items-center gap-2.5 whitespace-nowrap rounded-lg px-4 text-[16px]/[20px] font-semibold transition-colors",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                  active ? "bg-primary text-white" : "text-primary hover:bg-menu-hover"
+                  active ? "bg-[#506780] text-white" : "text-white hover:bg-white/10"
                 )}
               >
                 <module.icon strokeWidth={1.75} className="size-[22px] shrink-0" aria-hidden="true" />
@@ -225,17 +228,17 @@ export default function Header() {
         {/* Smart Add and Smart Request: adding anything, from every page. */}
         <SmartActions />
 
-        <span aria-hidden="true" className="mx-3 hidden h-8 w-px bg-container-border sm:block" />
+        <span aria-hidden="true" className="mx-3 hidden h-8 w-px bg-white/25 sm:block" />
 
         {/* Search: into the open page's own search box, as Ctrl + K does. */}
         <Button
           variant="ghost"
           size="icon"
-          className="me-1"
+          className="me-1 hover:bg-white/10"
           title="Search (Ctrl + K)"
           onClick={focusPageSearch}
         >
-          <Search className="size-5 text-primary" aria-hidden="true" />
+          <Search className="size-5 text-white" aria-hidden="true" />
           <span className="sr-only">Search</span>
         </Button>
 
@@ -254,9 +257,9 @@ export default function Header() {
               type="button"
               className={cn(
                 "ms-2 flex h-[50px] items-center gap-[10px] rounded-md px-2.5 transition-colors",
-                "bg-card hover:bg-menu-hover",
+                "bg-transparent hover:bg-white/10",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                "data-[state=open]:bg-menu-hover",
+                "data-[state=open]:bg-white/10",
                 "group"
               )}
             >
@@ -265,13 +268,13 @@ export default function Header() {
               <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#DCE6EB] text-[12px]/[1] font-semibold text-primary">
                 {initials(signedInName() || "?")}
               </span>
-              <span className="hidden text-[14px]/[20px] font-semibold text-primary sm:inline-block">
+              <span className="hidden text-[14px]/[20px] font-semibold text-white sm:inline-block">
                 {shortName(signedInName())}
               </span>
               <ChevronDown
                 strokeWidth={1.5}
                 aria-hidden="true"
-                className="size-3 shrink-0 text-primary transition-transform duration-[160ms] ease-out group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+                className="size-3 shrink-0 text-white transition-transform duration-[160ms] ease-out group-data-[state=open]:rotate-180 motion-reduce:transition-none"
               />
             </button>
           </DropdownMenuTrigger>
@@ -341,7 +344,7 @@ export default function Header() {
       {place && (
         <nav
           aria-label={place.module.name}
-          className="h-12 overflow-x-auto border-t border-container-border"
+          className="h-12 overflow-x-auto bg-white"
         >
           <ul className="mx-auto flex h-full w-max items-center px-4">
             {place.module.tabs.map((tab, index) => {
@@ -355,10 +358,10 @@ export default function Header() {
                     to={tab.path}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex h-full items-center whitespace-nowrap px-6 text-[16px]/[20px] text-primary transition-colors",
+                      "relative flex h-full items-center whitespace-nowrap px-6 text-[16px]/[20px] text-[#35495A] transition-colors",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       active
-                        ? "font-bold after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary"
+                        ? "font-bold after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-[#354F6B]"
                         : "font-medium hover:bg-menu-hover"
                     )}
                   >

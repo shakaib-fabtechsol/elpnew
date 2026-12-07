@@ -161,7 +161,7 @@ export default function LawFirmProfile() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-primary sm:text-2xl">
-              Company Profile
+              Firm Profile
             </h1>
             <p className="text-xs text-primary/75 sm:text-sm">
               Manage company information, branches, accounts and documents

@@ -332,7 +332,7 @@ export default function SmartActions() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-[#0b2447] px-3.5 text-sm font-semibold text-white hover:bg-[#0b2447]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-white px-3.5 text-sm font-semibold text-[#354F6B] hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         <Plus className="size-4" aria-hidden="true" />
         <span className="hidden sm:inline">Create</span>

@@ -294,7 +294,7 @@
   --text-strong: #0f172a;   /* titles, values, table data */
   --text-label: #334155;    /* field labels, table headers */
   --text-muted-ink: #64748b; /* subtitles and helper text */
-  --accent-navy: #0b2447;   /* the rule beside a section title */
+  --accent-navy: #354F6B;   /* the rule beside a section title */
   --text-success: #15803d;
   --text-warning: #b45309;
 
@@ -307,7 +307,7 @@
   /* Striped row, and the row under the cursor: one step and two steps
      down from white, with the heading a step below them again. */
   --table-zebra: #f7f9fb;
-  --table-row-hover: #eef6ff;
+  --table-row-hover: #EDF5FC;
   --table-row-selected: #dceaf7;
   /* A paper on file, and the dash where there is none. */
   --doc-present: #64748b;
@@ -339,7 +339,7 @@
   --decision-partial: #fef3c7;
   --decision-partial-ink: #d97706;
   --decision-rejected: #fff0f0;
-  --background: #fafbfc;
+  --background: #F8FAFC;
   --foreground: oklch(0.20 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.20 0 0);
@@ -349,7 +349,7 @@
   --primary: #35495a;
   /* Everything filled - buttons, active steps and tabs, icon tiles - is the
      one navy of + Create and of the head of every window. */
-  --fill-navy: #0b2447;
+  --fill-navy: #354F6B;
   --primary-foreground: oklch(0.99 0 0);
   /* Secondary: pale tint of the same navy */
   --secondary: #f1f5f9;
@@ -976,7 +976,7 @@ th[data-col="end"] > button[class*="group/sort"] {
  * ink still reads on navy.
  */
 .dialog-header {
-  background-color: #0b2447;
+  background-color: #354F6B;
   color: #fff;
 }
 .dialog-header :is(h2, p, span, svg) {
