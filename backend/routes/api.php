@@ -78,6 +78,7 @@ Route::prefix('v1')->group(function () {
             Route::get('reconciliation', [ReconciliationController::class, 'show']);
             Route::get('reconciliation/candidates', [ReconciliationController::class, 'candidates']);
             Route::get('reconciliation/history', [ReconciliationController::class, 'history']);
+            Route::get('reconciliation/explain', [ReconciliationController::class, 'explain']);
             Route::post('reconciliation/match', [ReconciliationController::class, 'match']);
             Route::post('reconciliation/reject', [ReconciliationController::class, 'reject']);
             Route::post('reconciliation/note', [ReconciliationController::class, 'note']);

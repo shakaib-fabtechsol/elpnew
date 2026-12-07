@@ -19,6 +19,7 @@ import {
   NotebookPen,
   Plus,
   Search,
+  Sparkles,
   X,
   XCircle,
 } from "lucide-react";
@@ -418,10 +419,11 @@ function AddToSadeedDialog({ row, account, onClose, onAdd }) {
             </dl>
             {suggestion && (
               <p className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-primary">
-                <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />
+                {suggestion.ai ? <Sparkles className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" /> : <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />}
                 <span>
                   <span className="block font-semibold">
-                    Suggested: {suggestion.kind === "expense" ? "Expense" + (suggestion.category ? " – " + suggestion.category : "") : "Income (Other Receipt)"}
+                    {suggestion.ai ? "AI suggests: " : "Suggested: "}
+                    {suggestion.kind === "expense" ? "Expense" + (suggestion.category ? " – " + suggestion.category : "") : "Income (Other Receipt)"}
                   </span>
                   {suggestion.reason}
                 </span>
@@ -522,6 +524,23 @@ export default function BankTransactions({ accounts }) {
     };
   }, [statementId]);
   const data = view?.id === statementId && !view.failed ? view : null;
+
+  // The AI's reading of the rows, asked after they are shown so the table
+  // never waits for it; asked again whenever the rows change.
+  const [ai, setAi] = useState(null);
+  useEffect(() => {
+    if (!data) return undefined;
+    let live = true;
+    bankingApi
+      .explain(statementId)
+      .then((reading) => live && setAi({ for: data, ...reading }))
+      .catch(() => live && setAi({ for: data, engine: "rules", rows: {}, notes: ["The AI service could not be reached, so the system's own reading is shown."] }));
+    return () => {
+      live = false;
+    };
+  }, [data, statementId]);
+  const reading = data && ai?.for === data ? ai : null;
+  const aiRead = reading && reading.engine !== "rules" ? reading : null;
   const loading = statements.status === "loading" || (statementId && !view?.failed && !data);
 
   const choose = (id) => {
@@ -544,6 +563,16 @@ export default function BankTransactions({ accounts }) {
   const accountsWithStatements = accounts.filter((a) => processed.some((s) => s.accountId === a.id));
   const periodsOf = processed.filter((s) => s.accountId === statement?.accountId);
   const rows = (data?.rows || [])
+    .map((r) => {
+      const read = aiRead?.rows?.[r.id];
+      if (!read) return r;
+      return {
+        ...r,
+        reason: read.reason || r.reason,
+        suggestion: read.suggestion ? { ...read.suggestion, ai: true } : r.suggestion,
+        aiRead: true,
+      };
+    })
     .filter((r) => tab === "all" || (tab === "matched" ? r.status === "matched" : r.status !== "matched"))
     .filter((r) => !filters.status?.length || filters.status.includes(r.status))
     .filter((r) => !filters.source || filters.source === "all" || r.source === filters.source)
@@ -802,6 +831,21 @@ export default function BankTransactions({ accounts }) {
                   <Info className={cn("mt-0.5 size-4 shrink-0", summary.difference ? "text-red-600" : "text-emerald-700")} aria-hidden="true" />
                   {summary.explanation}
                 </p>
+              )}
+              {summary && counts.review > 0 && (
+                <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-sm text-primary lg:col-span-5">
+                  <Sparkles className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />
+                  {!reading ? (
+                    <span className="text-muted-foreground">AI is reading the statement against SADEED…</span>
+                  ) : aiRead ? (
+                    <span>
+                      <span className="block font-semibold">AI: where the statement and SADEED differ</span>
+                      {aiRead.overview}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">{reading.notes?.[0] || "The system's own reading is shown."}</span>
+                  )}
+                </div>
               )}
             </div>
 

@@ -25,6 +25,8 @@ export const bankingApi = {
   importStatement: (form) => api("banking/statements", { method: "POST", body: form }).then((j) => j.data),
 
   reconciliation: (statementId) => api("banking/reconciliation", { query: { statementId } }).then((j) => j.data),
+  /** The AI's reading: { engine, overview, rows: { [rowId]: { reason, suggestion } }, notes }. */
+  explain: (statementId) => api("banking/reconciliation/explain", { query: { statementId } }).then((j) => j.data),
   candidates: (statementId, target) =>
     api("banking/reconciliation/candidates", { query: { statementId, ...target } }).then((j) => j.data),
   history: (statementId, target) =>

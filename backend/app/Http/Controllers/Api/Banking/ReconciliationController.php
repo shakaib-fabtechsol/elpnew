@@ -8,6 +8,7 @@ use App\Models\BankReconciliationEvent;
 use App\Models\BankStatement;
 use App\Models\BankStatementLine as Line;
 use App\Models\OtherReceipt;
+use App\Services\Banking\AiDifferences;
 use App\Services\Banking\BookEntries;
 use App\Services\Banking\Differences;
 use App\Services\Banking\Reconciler;
@@ -45,6 +46,20 @@ class ReconciliationController extends Controller
             'summary' => $this->reconciler->summary($statement, $rows),
             'rows' => $rows,
         ]]);
+    }
+
+    /**
+     * The AI's reading of the statement: where it and SADEED part ways, why
+     * each row differs, and whether a line SADEED lacks is an expense or
+     * income. Asked apart from the rows, so the table never waits for it.
+     */
+    public function explain(Request $request, AiDifferences $ai): JsonResponse
+    {
+        $this->mayView();
+        $statement = $this->statement($request);
+        $rows = $this->reconciler->rows($statement);
+
+        return response()->json(['data' => $ai->explain($statement, $rows, $this->reconciler->summary($statement, $rows))]);
     }
 
     /** What a line or a SADEED record could be matched to, the likeliest first. */
