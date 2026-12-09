@@ -793,7 +793,7 @@ export default function LoansSection({
                     <p className="text-sm text-primary/75">Enter the details for your new loan request.</p>
                   </div>
                 </div>
-                <div className="grid gap-x-6 gap-y-4 md:grid-cols-3">
+                <div className="form-grid items-start">
                   <AmountField
                     id="loan-requested"
                     label="Requested Loan Amount"
@@ -809,7 +809,7 @@ export default function LoansSection({
                     onChange={(e) => set("monthly", e.target.value)}
                   />
                   {/* Worked out, not asked: how many months the loan runs. */}
-                  <div className="space-y-1.5 md:row-span-1">
+                  <div className="space-y-1.5">
                     <div className="flex items-center gap-3 rounded-lg bg-blue-50/70 px-4 py-2.5">
                       <CalendarDays className="size-6 shrink-0 text-primary" aria-hidden="true" />
                       <div>

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ViewLink from "@/components/shared/ViewLink";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -54,16 +54,15 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { initialBankAccounts } from "@/pages/firm/firmData";
 import { findType } from "./links";
 import { Rial } from "@/components/shared/Rial";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 import {
   PAYMENT_METHODS,
   VIEWER_ROLES,
   ACCOUNTANT_REVIEW_RESULTS,
-  courtFeeRequests,
   skipsAccountant,
   FINANCE_ACTIONS,
   STATUS,
   STATUS_VARIANT,
-  firstReviewFor,
   routeFor,
   visibleInvoices,
   similarRequests,
@@ -72,7 +71,6 @@ import {
   invoiceTax,
   invoiceTotal,
   amountPaid,
-  settlementStatus,
   lineTotal,
   dayOffset,
   formatDate,
@@ -80,6 +78,21 @@ import {
 } from "./expenseData";
 
 import DateField from "@/components/shared/DateField";
+import useDataset from "@/lib/api/useDataset";
+import { can } from "@/lib/access";
+import { viewDocument } from "@/lib/api/modules/documents";
+
+/**
+ * The view a signed-in person opens on: management sees everything, whoever
+ * approves at the finance manager's step sees that step, the financial
+ * department the accountant's, and everybody else their own requests.
+ */
+function defaultViewerRole() {
+  if (CURRENT_USER.role === "admin") return "admin";
+  if (can("paymentRequests.approve")) return "finance";
+  if (can("paymentRequests.pay")) return "accountant";
+  return "employee";
+}
 /**
  * The route this invoice takes, with the step it has reached marked.
  *
@@ -315,7 +328,7 @@ function AccountantReview({ invoiceId, onDecide }) {
         Accountant&apos;s Review
       </p>
 
-      <div className="grid grid-cols-1 gap-4 sm:max-w-md">
+      <div className="form-grid">
         <div data-required="true" className="form-field space-y-2">
           <Label htmlFor={"review-" + invoiceId}>Review Result</Label>
           <Select
@@ -339,7 +352,7 @@ function AccountantReview({ invoiceId, onDecide }) {
         </div>
 
         {noteRequired && (
-          <div className="form-field space-y-2">
+          <div className="form-field span-12 space-y-2">
             <Label htmlFor={"note-" + invoiceId}>Accountant&apos;s Note</Label>
             <Textarea
               required
@@ -401,7 +414,7 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
         Finance Manager Approval
       </p>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="form-grid">
         <div data-required="true" className="form-field space-y-2">
           <Label htmlFor={id("financeAction")}>Finance Manager Action</Label>
           <Select
@@ -441,7 +454,7 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
       </div>
 
       {chosen?.needsTransfer && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="form-grid">
           <div data-required="true" className="form-field space-y-2">
             <Label htmlFor={id("fromBank")}>Withdrawal Bank</Label>
             <Select
@@ -495,14 +508,14 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
             />
           </div>
 
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <Label>Bank Transfer Document</Label>
             {transfer.document ? (
               <div className="flex h-9 items-center justify-between gap-2 rounded-md bg-muted/40 px-3">
                 <span className="truncate text-sm">{transfer.document}</span>
                 <button
                   type="button"
-                  onClick={() => setTransfer({ ...transfer, document: "" })}
+                  onClick={() => setTransfer({ ...transfer, document: "", documentFile: null })}
                   className="shrink-0 text-muted-foreground hover:text-destructive"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -518,7 +531,11 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
                   className="hidden"
                   onChange={(e) =>
                     e.target.files[0] &&
-                    setTransfer({ ...transfer, document: e.target.files[0].name })
+                    setTransfer({
+                      ...transfer,
+                      document: e.target.files[0].name,
+                      documentFile: e.target.files[0],
+                    })
                   }
                 />
               </label>
@@ -687,7 +704,9 @@ function SupplierHistoryDialog({ invoice, invoices, accountFor, onOpenChange }) 
  */
 export default function GeneralInvoices({ partnersOnly = false }) {
   const navigate = useNavigate();
-  const { invoices, updateInvoice } = useExpenses();
+  const { invoices, actOnInvoice, judicialExpenses } = useExpenses();
+  // Loaded at sign-in: skeleton cards while it lands, Retry if it failed.
+  const dataset = useDataset(["payment requests"]);
   const { suppliers } = useSuppliers();
   const { leases, recordInstallment } = useLeases();
   const { branches, bankAccounts } = useFirm();
@@ -697,8 +716,19 @@ export default function GeneralInvoices({ partnersOnly = false }) {
 
   // Auth is not wired up yet, so the role is switchable here to make the
   // visibility rules visible. It becomes the signed-in user's role later.
-  const [role, setRole] = useState("admin");
-  const roleLabel = VIEWER_ROLES.find((r) => r.key === role)?.label || "";
+  // Auth is wired up now: the view opens as the signed-in person's own
+  // (the server decides what they may do), and management can still switch.
+  const [role, setRole] = useState(defaultViewerRole);
+  const switchable = CURRENT_USER.role === "admin";
+
+  // Opened from Financial Requests at one request (?request=12): brought
+  // into view and framed once it is on the page.
+  const [params] = useSearchParams();
+  const focusId = Number(params.get("request")) || null;
+  useEffect(() => {
+    if (!focusId) return;
+    document.getElementById("payment-request-" + focusId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusId, invoices.length, dataset.status]);
 
   // Clicking a stage tile narrows the list to that stage.
   const [stage, setStage] = useState(null);
@@ -726,7 +756,9 @@ export default function GeneralInvoices({ partnersOnly = false }) {
   const sumOf = (list) => list.reduce((sum, i) => sum + invoiceTotal(i), 0);
   const awaitingAccountant = atStage("accountant");
   const awaitingFinance = atStage("finance");
-  const courtFees = courtFeeRequests.reduce((sum, r) => sum + r.amount, 0);
+  // Court fee payments still waiting on the finance manager.
+  const courtFeeRequests = judicialExpenses.filter((fee) => fee.status === "Pending");
+  const courtFees = courtFeeRequests.reduce((sum, r) => sum + Number(r.amount), 0);
 
   // Reason capture for a return or rejection, and the payment dialog.
   const [reasonFor, setReasonFor] = useState(null);
@@ -741,20 +773,28 @@ export default function GeneralInvoices({ partnersOnly = false }) {
     reference: "",
   });
 
-  const record = (invoice, status, action, note = "") =>
-    updateInvoice(invoice.id, {
-      status,
-      history: [
-        ...invoice.history,
-        { at: dayOffset(0), by: roleLabel, action, reason: note },
-      ],
-    });
+  /**
+   * Every step is taken on the server, which checks the person may take it,
+   * writes who did it and when, and answers with the request as it now
+   * stands. Returns that request, or null when it was refused (the refusal is
+   * shown).
+   */
+  const record = (invoice, status, _action, note = "") =>
+    actOnInvoice(
+      invoice.id,
+      status === "returned"
+        ? "return"
+        : status === "rejected"
+        ? "reject"
+        : invoice.status === "returned"
+        ? "resubmit"
+        : "approve",
+      note ? { reason: note } : {}
+    );
 
   const approve = (invoice) => {
-    if (invoice.status === "accountant") {
-      record(invoice, "finance", "Approved by Accountant");
-    } else if (invoice.status === "finance") {
-      record(invoice, "approved", "Approved for Payment");
+    if (["accountant", "finance"].includes(invoice.status)) {
+      record(invoice, "approved", "approve");
     }
   };
 
@@ -767,65 +807,25 @@ export default function GeneralInvoices({ partnersOnly = false }) {
     if (!decision.needsTransfer) {
       return record(invoice, decision.status, decision.action, note);
     }
-
-    const outstanding = invoiceTotal(invoice) - amountPaid(invoice);
-    const payments = [
-      ...invoice.payments,
-      {
-        id: invoice.payments.length + 1,
-        date: transfer.date,
-        amount: outstanding,
-        method: "Bank Transfer",
-        reference: transfer.reference,
-        fromAccount: transfer.account
-          ? transfer.account.bankName + " - " + transfer.account.accountNumber
-          : "",
-        document: transfer.document,
-      },
-    ];
-
-    updateInvoice(invoice.id, {
-      payments,
-      status: settlementStatus({ ...invoice, payments }),
-      history: [
-        ...invoice.history,
-        {
-          at: transfer.date,
-          by: roleLabel,
-          action: decision.action + " - payment processed",
-          reason: transfer.reference ? "Transaction " + transfer.reference : "",
-        },
-      ],
+    return actOnInvoice(invoice.id, "pay", {
+      date: transfer.date,
+      accountId: transfer.account?.id,
+      reference: transfer.reference || null,
+      document: transfer.documentFile || null,
     });
   };
 
-  const savePayment = () => {
+  const savePayment = async () => {
     const amount = Number(payment.amount);
     if (!(amount > 0) || !payment.method) return;
 
-    const updated = {
-      ...payingFor,
-      payments: [
-        ...payingFor.payments,
-        { id: payingFor.payments.length + 1, ...payment, amount },
-      ],
-    };
-    updateInvoice(payingFor.id, {
-      payments: updated.payments,
-      status: settlementStatus(updated),
-      history: [
-        ...payingFor.history,
-        {
-          at: payment.date,
-          by: "Finance",
-          action:
-            settlementStatus(updated) === "paid"
-              ? "Payment recorded in full"
-              : "Part payment recorded",
-          reason: "",
-        },
-      ],
+    const saved = await actOnInvoice(payingFor.id, "payments", {
+      date: payment.date,
+      amount,
+      method: payment.method,
+      reference: payment.reference || null,
     });
+    if (!saved) return;
     setPayingFor(null);
     setPayment({ date: dayOffset(0), amount: "", method: "", reference: "" });
   };
@@ -852,7 +852,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
         <div className="flex items-center gap-2">
           {/* Only the partners open their own page, so there is nobody to
               switch to on it. */}
-          {!partnersOnly && (
+          {!partnersOnly && switchable && (
             <>
               <span className="hidden text-xs text-muted-foreground sm:inline">
                 Viewing as
@@ -911,7 +911,24 @@ export default function GeneralInvoices({ partnersOnly = false }) {
 
       {/* ------------------------------------------------------- invoices */}
       <div className="space-y-4">
-        {visible.length === 0 && dueRent.length === 0 && (
+        {dataset.status !== "ready" && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 p-6">
+              <EmptyState>
+                {dataset.status === "loading"
+                  ? "Loading payment requests..."
+                  : "The payment requests could not be loaded."}
+              </EmptyState>
+              {dataset.status === "failed" && (
+                <Button variant="outline" size="sm" onClick={dataset.retry}>
+                  Retry
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {dataset.status === "ready" && visible.length === 0 && dueRent.length === 0 && (
           <Card>
             <CardContent className="p-6">
               <EmptyState>
@@ -953,7 +970,15 @@ export default function GeneralInvoices({ partnersOnly = false }) {
             invoice.status === "returned" && (isAdmin || role === "employee");
 
           return (
-            <Card key={invoice.id} className={cn("border-2", FRAMES[position % FRAMES.length])}>
+            <Card
+              key={invoice.id}
+              id={"payment-request-" + invoice.id}
+              className={cn(
+                "scroll-mt-24 border-2",
+                FRAMES[position % FRAMES.length],
+                focusId === invoice.id && "ring-2 ring-primary ring-offset-2"
+              )}
+            >
               <CardContent className="space-y-4 p-4 sm:p-6">
                 <Route invoice={invoice} />
 
@@ -963,10 +988,18 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                     label="Request Details"
                     action={
                       invoice.invoiceFile ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-primary">
+                        <button
+                          type="button"
+                          title="Open the invoice copy"
+                          disabled={!invoice.invoiceFilePath}
+                          onClick={() =>
+                            viewDocument({ downloadPath: invoice.invoiceFilePath, fileName: invoice.invoiceFile })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-primary hover:bg-primary/10"
+                        >
                           <Paperclip className="h-3 w-3" />
                           {invoice.invoiceFile}
-                        </span>
+                        </button>
                       ) : (
                         <Badge variant="outline">No invoice copy</Badge>
                       )
@@ -1164,10 +1197,15 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                             {p.reference && " · " + p.reference}
                             {p.fromAccount && " · from " + p.fromAccount}
                             {p.document && (
-                              <span className="ms-1 inline-flex items-center gap-1 text-primary">
+                              <button
+                                type="button"
+                                disabled={!p.documentPath}
+                                onClick={() => viewDocument({ downloadPath: p.documentPath, fileName: p.document })}
+                                className="ms-1 inline-flex items-center gap-1 text-primary hover:underline"
+                              >
                                 <Paperclip className="h-3 w-3" />
                                 {p.document}
-                              </span>
+                              </button>
                             )}
                           </span>
                           <span className="font-medium text-foreground">
@@ -1276,7 +1314,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                       onClick={() =>
                         record(
                           invoice,
-                          firstReviewFor(invoice.creatorRole),
+                          "resubmit",
                           "Resubmitted after correction"
                         )
                       }
@@ -1355,8 +1393,8 @@ export default function GeneralInvoices({ partnersOnly = false }) {
             </Button>
             <Button
               disabled={!reason.trim()}
-              onClick={() => {
-                record(
+              onClick={async () => {
+                const saved = await record(
                   reasonFor.invoice,
                   reasonFor.kind,
                   reasonFor.kind === "rejected"
@@ -1364,7 +1402,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                     : "Returned for Correction",
                   reason.trim()
                 );
-                setReasonFor(null);
+                if (saved) setReasonFor(null);
               }}
             >
               Confirm
@@ -1378,7 +1416,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
         open={Boolean(payingFor)}
         onOpenChange={(open) => !open && setPayingFor(null)}
       >
-        <DialogContent>
+        <DialogContent className={FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>Record payment</DialogTitle>
             <DialogDescription>
@@ -1403,7 +1441,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
             </div>
           )}
 
-          <div className="form-grid form-grid-2">
+          <div className="form-grid">
             <div className="form-field space-y-2">
               <Label htmlFor="paymentDate">Payment Date</Label>
               <DateField

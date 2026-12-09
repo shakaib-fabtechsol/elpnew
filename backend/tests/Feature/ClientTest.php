@@ -173,7 +173,8 @@ class ClientTest extends ApiTestCase
 
         $this->as('admin')->getJson($this->api('clients/'.$id))
             ->assertJsonPath('data.invoiceTotals.paidCount', 3)
-            ->assertJsonPath('data.invoiceTotals.paidAmount', 2850)
+            // Collected: the three settled (2,850) and the 1,850 paid on the part-paid one.
+            ->assertJsonPath('data.invoiceTotals.paidAmount', 4700)
             ->assertJsonPath('data.invoiceTotals.unpaidCount', 5)
             ->assertJsonPath('data.invoiceTotals.unpaidAmount', 4200);
     }

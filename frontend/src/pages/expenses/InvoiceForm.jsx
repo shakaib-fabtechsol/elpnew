@@ -76,6 +76,9 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
   const [category, setCategory] = useState(forSupplier?.category || "");
   const [supplier, setSupplier] = useState(forSupplier?.name || "");
   const [invoiceFile, setInvoiceFile] = useState("");
+  // The copy itself, uploaded with the request.
+  const [invoiceUpload, setInvoiceUpload] = useState(null);
+  const [sending, setSending] = useState(false);
   // Whether a copy of the supplier invoice is coming, decided here rather than
   // deferred: a request with no invoice behind it has to say so up front.
   const [invoiceCopy, setInvoiceCopy] = useState("upload");
@@ -130,7 +133,8 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
   const tax = lines.reduce((sum, l) => sum + (Number(l.taxAmount) || 0), 0);
   const total = net + tax;
 
-  const submit = () => {
+  const submit = async () => {
+    if (sending) return;
     if (!invoiceNumber.trim()) return setError("Enter the invoice number.");
     if (!supplier) return setError("Select the business partner.");
     if (!noInvoice && !invoiceFile)
@@ -140,11 +144,14 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
         "Every row needs a full classification and an amount before VAT. Other Expenses also needs a description."
       );
 
-    onSubmit({
+    setError("");
+    setSending(true);
+    await onSubmit({
       invoiceDate,
       invoiceNumber,
       supplier,
       invoiceFile: noInvoice ? "" : invoiceFile,
+      invoiceUpload: noInvoice ? null : invoiceUpload,
       noInvoice,
       lines: lines.map((l) => ({
         ...l,
@@ -152,20 +159,14 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
         taxAmount: Number(l.taxAmount) || 0,
       })),
     });
+    setSending(false);
   };
 
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* ------------------------------------------------------ Invoice Data */}
       <FormSection icon={ReceiptText} title="Invoice Data">
-        <div
-          className={cn(
-            "form-grid",
-            // Two fields when the supplier is already known, four when the
-            // row has to ask who it is.
-            supplierKnown && "form-grid-2"
-          )}
-        >
+        <div className="form-grid">
           <div className="form-field space-y-2">
             <Label htmlFor="invoiceDate">Invoice Date</Label>
             <DateField
@@ -210,6 +211,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
                     if (!e.target.files[0]) return;
                     setInvoiceCopy("upload");
                     setInvoiceFile(e.target.files[0].name);
+                    setInvoiceUpload(e.target.files[0]);
                   }}
                 />
               </label>
@@ -221,6 +223,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
                 onClick={() => {
                   setInvoiceCopy("none");
                   setInvoiceFile("");
+                  setInvoiceUpload(null);
                 }}
               >
                 <FileX className="h-3.5 w-3.5" />
@@ -233,7 +236,10 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
                 <span className="truncate text-xs">{invoiceFile}</span>
                 <button
                   type="button"
-                  onClick={() => setInvoiceFile("")}
+                  onClick={() => {
+                    setInvoiceFile("");
+                    setInvoiceUpload(null);
+                  }}
                   className="shrink-0 text-muted-foreground hover:text-destructive"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -435,7 +441,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
       {/* ------------------------------------------------------------ Totals */}
       {invoiceDataComplete && (
         <FormSection icon={CreditCard} title="Total Amount">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+          <div className="form-grid">
             <div className="space-y-2">
               <Label htmlFor="netTotal">Amount Before VAT (<Rial />)</Label>
               <Input
@@ -479,7 +485,7 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
           Cancel
         </Button>
         {invoiceDataComplete && (
-          <Button variant="navy" onClick={submit}>
+          <Button variant="navy" onClick={submit} disabled={sending}>
             Submit Request &mdash; {money(total)}
           </Button>
         )}

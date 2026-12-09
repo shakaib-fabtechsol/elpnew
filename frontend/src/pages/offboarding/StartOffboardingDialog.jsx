@@ -21,6 +21,7 @@ import {
 import SearchableSelect from "@/components/shared/SearchableSelect";
 import DateField from "@/components/shared/DateField";
 import { cn } from "@/lib/utils";
+import { FormGrid, FormCell, FORM_DIALOG } from "@/components/shared/formFields";
 import { UserMinus, LogOut, Briefcase, Clock3 } from "lucide-react";
 import { employeeRecords } from "@/pages/employees/employeeData";
 import {
@@ -158,7 +159,7 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className={cn("max-h-[90vh] overflow-y-auto", FORM_DIALOG)}>
         <DialogHeader>
           <DialogTitle>{resign ? "Submit Resignation" : "Start Offboarding"}</DialogTitle>
           <DialogDescription>
@@ -169,59 +170,63 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
         </DialogHeader>
 
         <div className="space-y-5">
-          {!fixed && (
-            <div className="space-y-2">
-              <Label htmlFor="off-employee">Employee</Label>
-              <SearchableSelect
-                id="off-employee"
-                value={draft.employeeId}
-                onValueChange={(value) => set("employeeId", value)}
-                options={candidates}
-                placeholder="Choose an employee"
-                searchPlaceholder="Search employees..."
-              />
-              {err("employeeId")}
-            </div>
-          )}
-          {fixed && (
-            <p className="rounded-lg border border-container-border bg-secondary/60 px-3 py-2 text-sm text-primary">
-              <span className="font-semibold">{fixed.name}</span>
-              {fixed.empNo && <span className="text-muted-foreground"> · {fixed.empNo}</span>}
-              {err("employeeId")}
-            </p>
-          )}
+          <FormGrid>
+            {!fixed && (
+              <div className="space-y-2">
+                <Label htmlFor="off-employee">Employee</Label>
+                <SearchableSelect
+                  id="off-employee"
+                  value={draft.employeeId}
+                  onValueChange={(value) => set("employeeId", value)}
+                  options={candidates}
+                  placeholder="Choose an employee"
+                  searchPlaceholder="Search employees..."
+                />
+                {err("employeeId")}
+              </div>
+            )}
+            {fixed && (
+              <FormCell span={4}>
+                <p className="rounded-lg border border-container-border bg-secondary/60 px-3 py-2 text-sm text-primary">
+                  <span className="font-semibold">{fixed.name}</span>
+                  {fixed.empNo && <span className="text-muted-foreground"> · {fixed.empNo}</span>}
+                  {err("employeeId")}
+                </p>
+              </FormCell>
+            )}
 
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium text-primary">Type of departure</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {types.map((type) => {
-                const Icon = TYPE_NOTES[type].icon;
-                const chosen = draft.type === type;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    aria-pressed={chosen}
-                    onClick={() => set("type", type)}
-                    className={cn(
-                      "flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      chosen
-                        ? "border-primary bg-blue-50/70 ring-1 ring-primary"
-                        : "border-container-border hover:bg-menu-hover"
-                    )}
-                  >
-                    <Icon className="size-5 text-primary" aria-hidden="true" />
-                    <span className="text-sm font-semibold text-primary">{type}</span>
-                    <span className="text-xs text-muted-foreground">{TYPE_NOTES[type].note}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {err("type")}
-          </fieldset>
+            <FormCell span={4}>
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium text-primary">Type of departure</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {types.map((type) => {
+                    const Icon = TYPE_NOTES[type].icon;
+                    const chosen = draft.type === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={chosen}
+                        onClick={() => set("type", type)}
+                        className={cn(
+                          "flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          chosen
+                            ? "border-primary bg-blue-50/70 ring-1 ring-primary"
+                            : "border-container-border hover:bg-menu-hover"
+                        )}
+                      >
+                        <Icon className="size-5 text-primary" aria-hidden="true" />
+                        <span className="text-sm font-semibold text-primary">{type}</span>
+                        <span className="text-xs text-muted-foreground">{TYPE_NOTES[type].note}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {err("type")}
+              </fieldset>
+            </FormCell>
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="off-reason">Reason</Label>
               <Select
@@ -274,7 +279,7 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
               />
               {err("noticeDays")}
             </div>
-            <div className="space-y-2 sm:col-span-2">
+            <div className="space-y-2">
               <Label htmlFor="off-lwd">Last working day</Label>
               <DateField
                 id="off-lwd"
@@ -283,7 +288,7 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
               />
               {err("lastWorkingDate")}
             </div>
-            <div className="space-y-2 sm:col-span-2">
+            <FormCell span={4} className="space-y-2">
               <Label htmlFor="off-details">Details</Label>
               <Textarea
                 id="off-details"
@@ -292,8 +297,8 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
                 onChange={(e) => set("details", e.target.value)}
                 placeholder={resign ? "Anything you would like management to know" : "What happened, and anything agreed with the employee"}
               />
-            </div>
-          </div>
+            </FormCell>
+          </FormGrid>
           {errors.form && <p className="text-sm font-medium text-destructive">{errors.form}</p>}
         </div>
 

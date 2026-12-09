@@ -310,7 +310,7 @@ export default function SystemPermissionsSection({ employee }) {
           </div>
         ) : canEdit ? (
           <div className="grid items-end gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="form-field space-y-2 lg:col-span-2">
+            <div className="form-field space-y-2">
               <Label htmlFor="account-email">
                 Sign-In Email<span className="ms-0.5 text-destructive">*</span>
               </Label>
@@ -399,7 +399,7 @@ export default function SystemPermissionsSection({ employee }) {
             );
           })}
         </div>
-        <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-field space-y-2">
             <Label htmlFor="perm-scope">Record Access</Label>
             <Select value={draft.scope} onValueChange={(scope) => change({ scope })} disabled={locked}>

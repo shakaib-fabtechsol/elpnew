@@ -20,8 +20,8 @@ export default function FinancialSection({
   const vatinRequired = clientType !== "Individual";
 
   return (
-    // Three to a row, the width every form in the system is laid out on.
-    <div className="form-grid form-grid-3">
+    // Four to a row, the width every form in the system is laid out on.
+    <div className="form-grid">
       {/* VATIN No. */}
       <div className="space-y-2">
         <Label htmlFor="vatinNo">VATIN No.{vatinRequired && " *"}</Label>

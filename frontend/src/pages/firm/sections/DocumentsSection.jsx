@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import { useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ import {
   branchLabel,
   formatDate,
 } from "../firmData";
-import { checkRequired } from "@/components/shared/formFields";
+import { checkRequired, FORM_DIALOG } from "@/components/shared/formFields";
 
 import DateField from "@/components/shared/DateField";
 /**
@@ -222,26 +223,9 @@ export default function DocumentsSection({ canEdit }) {
                       </span>
                     </Button>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="shrink-0"
-                      title="Upload document"
-                      asChild
-                    >
-                      <label className="cursor-pointer">
-                        <UploadIcon className="h-4 w-4" />
-                        <span className="sr-only">Upload document</span>
-                        <Input
-                          type="file"
-                          className="hidden"
-                          onChange={(e) =>
-                            e.target.files[0] && setFile(e.target.files[0])
-                          }
-                        />
-                      </label>
-                    </Button>
+                    <UploadIconButton label="Upload document" onFile={setFile}>
+                      <UploadIcon className="h-4 w-4" />
+                    </UploadIconButton>
                   )}
                 </div>
               </div>
@@ -363,14 +347,14 @@ export default function DocumentsSection({ canEdit }) {
         open={Boolean(editing)}
         onOpenChange={(next) => !next && setEditing(null)}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className={FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>{editing?.docId}</DialogTitle>
             <DialogDescription>{editing?.fileName}</DialogDescription>
           </DialogHeader>
 
           {editing && (
-            <div className="form-grid form-grid-2">
+            <div className="form-grid">
               <div className="space-y-2">
                 <Label htmlFor="editBranch">Branch</Label>
                 <Select
@@ -442,7 +426,7 @@ export default function DocumentsSection({ canEdit }) {
                 </button>
               </div>
 
-              <div className="space-y-2 sm:col-span-2">
+              <div className="span-12 space-y-2">
                 <Label htmlFor="editNotes">Notes</Label>
                 <Textarea
                   id="editNotes"

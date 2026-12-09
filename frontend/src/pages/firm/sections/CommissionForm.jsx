@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -343,34 +344,14 @@ function CommissionPayment({
                   onChange={(e) => onChange("reference", e.target.value)}
                   placeholder="TRX-0000-00000"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  asChild
-                  title={
-                    receipt ? receipt.name + " attached" : "Attach transfer receipt"
-                  }
-                  className={cn(
-                    "shrink-0",
-                    receipt && "border-green-600 text-green-600"
-                  )}
+                <UploadIconButton
+                  label="Attach transfer receipt"
+                  title={receipt ? receipt.name + " attached" : "Attach transfer receipt"}
+                  onFile={onReceipt}
+                  className={cn(receipt && "border-green-600 text-green-600")}
                 >
-                  <label htmlFor="payReceipt" className="cursor-pointer">
-                    {receipt ? (
-                      <FileCheck className="h-4 w-4" />
-                    ) : (
-                      <UploadIcon className="h-4 w-4" />
-                    )}
-                    <span className="sr-only">Attach transfer receipt</span>
-                  </label>
-                </Button>
-                <Input
-                  id="payReceipt"
-                  type="file"
-                  className="hidden"
-                  onChange={(e) => e.target.files[0] && onReceipt(e.target.files[0])}
-                />
+                  {receipt ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
+                </UploadIconButton>
               </div>
             </Field>
 
@@ -829,7 +810,7 @@ export default function CommissionForm({
         <>
         {/* What is being asked for, before anything about the money. */}
         <SheetCard title="Commission Request Details">
-          <Row cols={2}>
+          <Row>
 
             {/* Opened from an employee's record, that employee is filled in to
                 start with - but only to start with. Commission is earned by
@@ -890,7 +871,7 @@ export default function CommissionForm({
           }
         >
           {/* Whose fees the commission runs on. */}
-          <Row cols={3}>
+          <Row>
             <Field error={asked.errorFor("commissionClientType")} id="commissionClientType" label="Client Type" required>
               <Select value={draft.clientType} onValueChange={chooseClientType}>
                 <SelectTrigger id="commissionClientType">
@@ -1000,7 +981,7 @@ export default function CommissionForm({
           {isInvoiceLinked && (
             <>
             {/* Facts about the invoice, read back rather than asked for. */}
-            <Row cols={3}>
+            <Row>
               <Locked
                 id="commissionInvoiceDate"
                 label="Invoice Date"
@@ -1028,7 +1009,7 @@ export default function CommissionForm({
 
           {/* The whole calculation on one row, so the amount is never read
               apart from the two numbers it came from. */}
-          <Row cols={3}>
+          <Row>
             {/* A fixed commission does not show the fees it runs on: they are
                 every invoice paid inside the period rather than one named
                 sum, so a single figure beside the dates would read as a total

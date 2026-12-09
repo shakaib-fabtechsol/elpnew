@@ -4,18 +4,18 @@ import { Button } from "@/components/ui/button";
 import BackButton from "@/components/shared/BackButton";
 import { ReceiptText, ArrowLeft } from "lucide-react";
 import { useExpenses } from "@/lib/expenses/context";
-import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import InvoiceForm from "./InvoiceForm";
-import { submittedRequest } from "./expenseData";
 
 export default function NewInvoice() {
   const navigate = useNavigate();
   const goBack = useGoBack("/expense-requests");
   const { addInvoice } = useExpenses();
 
-  const handleSubmit = (invoice) => {
-    addInvoice(submittedRequest(invoice, CURRENT_USER));
-    navigate("/expense-requests");
+  // Saved on the server, which numbers the request and sends it to its first
+  // review by who raised it; a refusal is shown and the form stays as typed.
+  const handleSubmit = async (invoice) => {
+    const saved = await addInvoice(invoice);
+    if (saved) navigate("/expense-requests");
   };
 
   return (

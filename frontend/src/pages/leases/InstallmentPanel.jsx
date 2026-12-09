@@ -154,7 +154,7 @@ export default function InstallmentPanel({ id, className, row, lease, branchName
           <WalletCards className="h-4 w-4 shrink-0" aria-hidden="true" />
           Expense Entry
         </p>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+        <div className="form-grid">
           <ExpenseClassificationPicker
             value={booking}
             onChange={(next) => {
@@ -166,15 +166,8 @@ export default function InstallmentPanel({ id, className, row, lease, branchName
         </div>
       </div>
 
-      <div
-        className={cn(
-          "grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6",
-          // The last column is the pair of fields to fill in, so it takes the room of two.
-          byCheque
-            ? "lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2.6fr)]"
-            : "lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,2.4fr)]"
-        )}
-      >
+      {/* Four equal fields to a row: the pair to fill in takes two cells. */}
+      <div className="form-grid">
         <Worked id={fieldId("installmentNo")} label="Installment No." value={"Installment " + row.no} />
         <Worked id={fieldId("installmentDue")} label="Due Date" value={shortDate(row.due)} />
         {byCheque && (
@@ -186,7 +179,7 @@ export default function InstallmentPanel({ id, className, row, lease, branchName
             a tinted box that sets them apart from the grey figures beside them.
             On a wide screen the box's top and bottom padding is taken back out
             of its margin, so its labels and inputs still line up with the row. */}
-        <div className="grid grid-cols-1 gap-4 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-6 lg:col-span-1 lg:-my-3 [&_label]:font-semibold [&_label]:text-primary">
+        <div className="span-6 grid grid-cols-1 gap-4 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:grid-cols-2 sm:gap-x-[19px] lg:-my-3 [&_label]:font-semibold [&_label]:text-primary">
           <Field>
             <FieldLabel htmlFor={fieldId("installmentPaidOn")}>Payment Date</FieldLabel>
             <DateField

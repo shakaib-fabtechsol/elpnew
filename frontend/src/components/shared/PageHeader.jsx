@@ -51,20 +51,21 @@ export default function PageHeader({
           <span aria-hidden="true" className="px-2 text-primary/40">
             /
           </span>
-          {crumb ? (
-            <>
-              <span className="text-primary/60">{trail.page}</span>
-              <span aria-hidden="true" className="px-2 text-primary/40">
-                /
+          {/* The tab, then the page inside it where the tab holds several
+              (Finance / Taxes / VAT), then the page opened from a list. */}
+          {[trail.page, trail.subPage, crumb].filter(Boolean).map((name, index, names) =>
+            index < names.length - 1 ? (
+              <span key={index}>
+                <span className="text-primary/60">{name}</span>
+                <span aria-hidden="true" className="px-2 text-primary/40">
+                  /
+                </span>
               </span>
-              <span className="font-semibold text-primary" aria-current="page">
-                {crumb}
+            ) : (
+              <span key={index} className="font-semibold text-primary" aria-current="page">
+                {name}
               </span>
-            </>
-          ) : (
-            <span className="font-semibold text-primary" aria-current="page">
-              {trail.page}
-            </span>
+            )
           )}
         </nav>
       )}

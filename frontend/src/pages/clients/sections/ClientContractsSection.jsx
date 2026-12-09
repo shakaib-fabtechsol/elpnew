@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import {
   useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
@@ -30,11 +31,10 @@ import { FileText,
   Plus,
   FileSignature,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { CONTRACT_TYPES } from "@/lib/constants";
 import { formatDate, dayOffset } from "@/pages/firm/firmData";
 import { clientContracts, clientLinkedCases } from "../clientMockData";
-import { checkRequired } from "@/components/shared/formFields";
+import { checkRequired, FORM_DIALOG } from "@/components/shared/formFields";
 
 import DateField from "@/components/shared/DateField";
 /**
@@ -272,26 +272,9 @@ export default function ClientContractsSection() {
                     </span>
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="shrink-0"
-                    title="Upload contract"
-                    asChild
-                  >
-                    <label className="cursor-pointer">
-                      <UploadIcon className="h-4 w-4" />
-                      <span className="sr-only">Upload contract</span>
-                      <Input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) =>
-                          e.target.files[0] && setFile(e.target.files[0])
-                        }
-                      />
-                    </label>
-                  </Button>
+                  <UploadIconButton label="Upload contract" onFile={setFile}>
+                    <UploadIcon className="h-4 w-4" />
+                  </UploadIconButton>
                 )}
               </div>
             </div>
@@ -389,7 +372,7 @@ export default function ClientContractsSection() {
         open={Boolean(editing)}
         onOpenChange={(open) => !open && setEditing(null)}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className={FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>Contract {editing?.serial}</DialogTitle>
             <DialogDescription>
@@ -400,15 +383,8 @@ export default function ClientContractsSection() {
           </DialogHeader>
 
           {editing && (
-            <div className="form-grid form-grid-2">
-              {/* The case file only exists for a specific contract, so the type
-                  takes the whole row when there is nothing to sit beside it. */}
-              <div
-                className={cn(
-                  "space-y-2",
-                  editing.contractType !== "Specific" && "sm:col-span-2"
-                )}
-              >
+            <div className="form-grid">
+              <div className="space-y-2">
                 <Label htmlFor="editType">Contract Type</Label>
                 <Select
                   value={editing.contractType}
@@ -474,7 +450,7 @@ export default function ClientContractsSection() {
                 />
               </div>
 
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="editTitle">Contract</Label>
                 <Input
                   id="editTitle"
@@ -485,7 +461,7 @@ export default function ClientContractsSection() {
                 />
               </div>
 
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="editNotes">Note</Label>
                 <Input
                   id="editNotes"
@@ -496,7 +472,7 @@ export default function ClientContractsSection() {
                 />
               </div>
 
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label>Contract Document</Label>
                 <button
                   type="button"

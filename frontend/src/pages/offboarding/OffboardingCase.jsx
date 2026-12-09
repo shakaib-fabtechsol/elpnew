@@ -56,6 +56,7 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { offboardingApi, REASONS_BY_TYPE } from "@/lib/api/modules/offboarding";
 import { employeeAssetsApi } from "@/lib/api/modules/employeeAssets";
 import { OffboardingStatus, StageTracker } from "./offboardingParts";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 
 /**
  * One End of Service case, from notice to the day the person leaves.
@@ -712,19 +713,19 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={["interview", "return", "dispose"].includes(kind) ? FORM_DIALOG : "max-w-lg"}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
         {(kind === "return" || kind === "dispose") && (
-          <div className="space-y-4">
+          <div className="form-grid">
             <div className="space-y-2">
               <Label htmlFor="asset-date">{kind === "return" ? "Return date" : "Write-off date"}</Label>
               <DateField id="asset-date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
-            <div className="space-y-2">
+            <div className="span-12 space-y-2">
               <Label htmlFor="asset-notes">Condition / notes</Label>
               <Textarea id="asset-notes" rows={2} value={text} onChange={(e) => setText(e.target.value)} />
             </div>
@@ -739,7 +740,7 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
         )}
 
         {kind === "interview" && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="form-grid">
             <div className="space-y-2">
               <Label htmlFor="ei-date">Date</Label>
               <DateField id="ei-date" value={interview.date} onChange={(e) => setI("date", e.target.value)} />
@@ -787,7 +788,7 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2 sm:col-span-2">
+            <div className="span-12 space-y-2">
               <Label htmlFor="ei-comments">Comments</Label>
               <Textarea id="ei-comments" rows={3} value={interview.comments || ""} onChange={(e) => setI("comments", e.target.value)} />
             </div>

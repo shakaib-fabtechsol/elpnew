@@ -10,7 +10,7 @@ import DateField from "@/components/shared/DateField";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
-import { Attach, checkRequired, Field } from "@/components/shared/formFields";
+import { Attach, checkRequired, Field, FORM_DIALOG } from "@/components/shared/formFields";
 import { bankingApi } from "@/lib/api/modules/banking";
 import { attempt, notify } from "@/lib/api/notice";
 import { filterChips, withoutChip } from "@/lib/filterChips";
@@ -134,13 +134,13 @@ export default function OtherReceipts({ accounts, reloadAccounts }) {
       </Card>
 
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="max-w-3xl p-0">
+        <DialogContent className={"p-0 " + FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>Add Other Receipt</DialogTitle>
             <DialogDescription>Money received that is not a client paying an invoice.</DialogDescription>
           </DialogHeader>
           <div className="space-y-5 px-6 pb-6">
-            <div className="form-grid form-grid-2">
+            <div className="form-grid">
               <Field id="receiptDate" label="Receipt Date" required>
                 <DateField id="receiptDate" required value={draft.receiptDate} max={todayIso()} onChange={(e) => set("receiptDate", e.target.value)} />
               </Field>

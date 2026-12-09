@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             RequestSeeder::class,
             AssetSeeder::class,
             BankingSeeder::class,
+            ExpenseRequestSeeder::class,
         ]);
     }
 }

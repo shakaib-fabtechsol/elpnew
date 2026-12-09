@@ -82,12 +82,16 @@ class AiInvoiceReader implements InvoiceReader
             'travel' => 'a work-travel invoice (hotel, meals away)',
             'airTicket' => 'a flight ticket or its receipt',
             'transport' => 'a local transport receipt (fuel, taxi)',
+            'expense' => "a business partner's (supplier's) invoice billed to the firm",
         ][$kind] ?? 'an invoice';
         $today = now()->format('Y-m-d');
+        $who = $kind === 'expense'
+            ? 'invoices that business partners (suppliers) send to a law firm in Oman, entered as the firm\'s expense requests'
+            : 'invoices and receipts submitted by employees of a law firm in Oman for reimbursement';
 
         return <<<TEXT
-        You read invoices and receipts submitted by employees of a law firm in Oman for reimbursement. Today is {$today}. Amounts are in Omani rials (OMR), which have three decimals.
-        The employee says this document is {$expected}.
+        You read {$who}. Today is {$today}. Amounts are in Omani rials (OMR), which have three decimals.
+        The person uploading it says this document is {$expected}.
 
         Rules:
         - Copy exactly what is printed. Never invent or correct a number, a date or a name. If something is not printed, return null for it.

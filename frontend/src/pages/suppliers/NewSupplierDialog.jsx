@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { useSuppliers } from "@/lib/suppliers/context";
 import SupplierFields from "./SupplierFields";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 import {
   canSaveSupplier,
   emptySupplier,
@@ -45,7 +46,7 @@ export default function NewSupplierDialog({ open, onOpenChange, onCreated }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className={"max-h-[85vh] overflow-y-auto " + FORM_DIALOG}>
         <DialogHeader>
           <DialogTitle>Add business partner</DialogTitle>
           <DialogDescription>
@@ -54,7 +55,7 @@ export default function NewSupplierDialog({ open, onOpenChange, onCreated }) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="form-grid form-grid-2">
+        <div className="form-grid">
           <SupplierFields
             draft={draft}
             set={set}

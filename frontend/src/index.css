@@ -658,6 +658,14 @@
     .span-6 {
       grid-column: span 6 / span 6;
     }
+
+    /* A field that takes the whole row on a desktop - a text box, an upload
+       card, a row of choice cards - takes the whole row here too, rather
+       than being squeezed back into half of it by the rule above. */
+    .form-grid > .span-12,
+    .form-grid-1 > * {
+      grid-column: span 12 / span 12;
+    }
   }
 
   @media (max-width: 639px) {

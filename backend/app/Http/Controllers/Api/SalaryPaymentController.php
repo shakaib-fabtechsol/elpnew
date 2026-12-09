@@ -8,6 +8,8 @@ use App\Http\Requests\Workflow\PaymentRequest;
 use App\Http\Resources\SalaryPaymentResource;
 use App\Models\Employee;
 use App\Models\Loan;
+use App\Models\Payroll;
+use App\Models\PayrollLine;
 use App\Models\SalaryPayment;
 use App\Services\RequestWorkflow;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,6 +67,14 @@ class SalaryPaymentController extends Controller
             ->whereIn('status', [SalaryPayment::PENDING, SalaryPayment::TRANSFERRED])->first();
         if ($already) {
             throw ValidationException::withMessages(['month' => 'The salary for this month is already '.($already->status === SalaryPayment::PENDING ? 'waiting as '.$already->request_no : 'paid as '.$already->salary_no).'.']);
+        }
+
+        // A month approved in Finance > Payroll is paid from there, once.
+        $inPayroll = PayrollLine::where('employee_id', $employee->id)->whereNull('separate_salary_id')
+            ->whereHas('payroll', fn (Builder $q) => $q->where('month', sprintf('%04d-%02d', $data['year'], $data['month']))->whereIn('status', [Payroll::APPROVED, Payroll::PAID]))
+            ->with('payroll')->first();
+        if ($inPayroll) {
+            throw ValidationException::withMessages(['month' => 'This month\'s salary is in the '.strtolower($inPayroll->payroll->status).' payroll for the month, and is paid from there.']);
         }
 
         $payment = SalaryPayment::create([

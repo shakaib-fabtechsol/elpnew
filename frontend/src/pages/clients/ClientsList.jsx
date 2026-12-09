@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Banknote,
   Building2,
   CalendarDays,
   CircleCheck,
-  Clock,
   FileText,
   FolderOpen,
   Gavel,
@@ -395,9 +393,12 @@ export default function ClientsList() {
       ),
     },
     {
-      // One column for both (the design's Unified Invoices Column): how many
-      // are paid and for how much, how many unpaid and for how much. Counted
-      // from Billing once it keeps its invoices here.
+      // One column for paid and unpaid (the client's merged Invoices
+      // column): what was actually collected - every payment received,
+      // part payments on unpaid invoices included - beside the count of
+      // invoices fully paid; then what is still owed, part-paid invoices'
+      // balances included, beside the count of invoices not settled. Each
+      // opens the client's invoices window on its own tab.
       key: "invoiceTotals",
       header: "Invoices",
       width: "14%",
@@ -407,40 +408,18 @@ export default function ClientsList() {
         " / Unpaid (" + (row.invoiceTotals?.unpaidCount || 0) + "): " + amountValue(row.invoiceTotals?.unpaidAmount),
       align: "start",
       render: (totals, row) => (
-        <div className="space-y-1 text-sm">
-          <p className="flex items-center gap-1.5 whitespace-nowrap text-emerald-700">
-            <FileText className="size-4 shrink-0" aria-hidden="true" />
-            <span>Paid ({totals?.paidCount || 0}):</span>
-            <span className="numeric-value ms-auto font-bold">{amountValue(totals?.paidAmount)}</span>
+        <div className="min-w-44 text-sm">
+          <p className="flex items-baseline gap-3 whitespace-nowrap">
+            <span className="numeric-value font-bold text-emerald-700">{amountValue(totals?.paidAmount)}</span>
+            <span className="ms-auto text-primary/75">Paid ({totals?.paidCount || 0})</span>
           </p>
-          <p className="flex items-center gap-1.5 whitespace-nowrap text-red-700">
-            <Clock className="size-4 shrink-0" aria-hidden="true" />
-            <span>Unpaid ({totals?.unpaidCount || 0}):</span>
-            <span className="numeric-value ms-auto font-bold">{amountValue(totals?.unpaidAmount)}</span>
+          <LinkRow onClick={() => setListing({ client: row, kind: "invoices", tab: "paid" })}>View Payments</LinkRow>
+          <hr className="my-2 border-container-border" />
+          <p className="flex items-baseline gap-3 whitespace-nowrap">
+            <span className="numeric-value font-bold text-red-700">{amountValue(totals?.unpaidAmount)}</span>
+            <span className="ms-auto text-primary/75">Unpaid ({totals?.unpaidCount || 0})</span>
           </p>
-          <p className="text-end">
-            <LinkRow onClick={() => setListing({ client: row, kind: "invoices" })}>View Invoices</LinkRow>
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: "payments",
-      header: "Collected Payments",
-      width: "10%",
-      sort: false,
-      hidden: true,
-      exportValue: () => "0.000",
-      align: "end",
-      render: (value, row) => (
-        <div className="space-y-1">
-          <p className="flex items-center justify-end gap-1.5 font-bold text-emerald-700">
-            <Banknote className="size-5" aria-hidden="true" />
-            <span className="numeric-value leading-tight">
-              0.000 OMR
-            </span>
-          </p>
-          <LinkRow onClick={() => open(row, "billing")}>View Payments</LinkRow>
+          <LinkRow onClick={() => setListing({ client: row, kind: "invoices", tab: "unpaid" })}>View Unpaid Invoices</LinkRow>
         </div>
       ),
     },
@@ -587,7 +566,14 @@ export default function ClientsList() {
 
       {listing && WINDOWS[listing.kind] && (() => {
         const Window = WINDOWS[listing.kind];
-        return <Window key={listing.client.id + listing.kind} client={listing.client} onClose={() => setListing(null)} />;
+        return (
+          <Window
+            key={listing.client.id + listing.kind + (listing.tab || "")}
+            client={listing.client}
+            initialTab={listing.tab}
+            onClose={() => setListing(null)}
+          />
+        );
       })()}
     </div>
   );

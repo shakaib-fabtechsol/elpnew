@@ -74,7 +74,8 @@ final class PermissionCatalog
             'generalRequests' => ['Administrative Requests', 'General requests, grievances and complaints', ['view', 'create', 'approve', 'reject']],
         ]],
         'finance' => ['Finance', 'The firm\'s money', [
-            'salaries' => ['Payroll Run', 'Monthly salary payments and transfers', ['view', 'create', 'approve', 'reject', 'pay']],
+            // Finance > Payroll: view the month, create (calculate) its draft, approve it, pay (mark it paid).
+            'salaries' => ['Payroll Run', 'Monthly payroll (calculate, approve, mark paid) and salary transfers', ['view', 'create', 'approve', 'reject', 'pay']],
             'expenses' => ['Expenses', 'General invoices and expense classification', self::MONEY],
             'paymentRequests' => ['Payment Requests', 'Requests for payment raised to finance', ['view', 'create', 'approve', 'reject', 'pay']],
             'taxes' => ['Taxes', 'VAT and tax records', ['view', 'create', 'edit']],

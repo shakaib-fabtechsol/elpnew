@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormGrid, FORM_DIALOG } from "@/components/shared/formFields";
 
 /**
  * Views or edits one record without needing a page of its own.
@@ -37,18 +38,24 @@ export default function RecordDialog({
     setLoadedId(record.id);
     setDraft(record);
   }
+  // And each time it opens: changes not saved are not kept once it closes.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDraft(record || {});
+  }
 
   if (!record) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={FORM_DIALOG}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
-        <div className="form-grid form-grid-2">
+        <FormGrid>
           {fields.map((field) => (
             <div key={field.key} className="space-y-2">
               <Label htmlFor={"record-" + field.key}>{field.label}</Label>
@@ -62,7 +69,7 @@ export default function RecordDialog({
               />
             </div>
           ))}
-        </div>
+        </FormGrid>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

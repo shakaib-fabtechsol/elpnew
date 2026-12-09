@@ -282,12 +282,7 @@ export default function LeaveForm({
               </div>
               )}
 
-              <div
-                className={cn(
-                  "space-y-2 sm:col-span-2",
-                  finalising ? "lg:col-span-3" : "lg:col-span-4"
-                )}
-              >
+              <div className="span-12 space-y-2">
                 <FieldLabel htmlFor="leave-review-comments">
                   {finalising ? "Management Comments" : "Department Comments"}
                 </FieldLabel>
@@ -498,7 +493,7 @@ export default function LeaveForm({
             </Select>
           </div>
 
-          <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+          <div className="span-12 space-y-2">
             <FieldLabel htmlFor="leave-reason" required>
               Reason / Notes
             </FieldLabel>

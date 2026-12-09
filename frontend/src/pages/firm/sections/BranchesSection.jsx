@@ -30,6 +30,7 @@ import { IdStatusDot } from "@/components/shared/panels";
 import { useFirm } from "@/lib/firm/context";
 import { useLanguage, inLanguage } from "@/lib/language/context";
 import { nextBranchNumber, firmStaff } from "../firmData";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 
 const emptyBranch = {
   name: "",
@@ -333,7 +334,7 @@ export default function BranchesSection({ canEdit }) {
         open={Boolean(editing)}
         onOpenChange={(next) => !next && setEditing(null)}
       >
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className={FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>Branch {editing?.branchNumber}</DialogTitle>
             <DialogDescription>
@@ -342,7 +343,7 @@ export default function BranchesSection({ canEdit }) {
           </DialogHeader>
 
           {editing && (
-            <div className="form-grid form-grid-2">
+            <div className="form-grid">
               <BranchFields
                 draft={editing}
                 set={setEdit}

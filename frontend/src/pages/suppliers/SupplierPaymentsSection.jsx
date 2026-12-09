@@ -1,19 +1,13 @@
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import DataTable from "@/components/shared/DataTable";
-import { Plus } from "lucide-react";
 import { useExpenses } from "@/lib/expenses/context";
 import { useSuppliers } from "@/lib/suppliers/context";
 import useDataset from "@/lib/api/useDataset";
-import {
-  expenseRecords,
-  submittedRequest,
-} from "@/pages/expenses/expenseData";
+import { expenseRecords } from "@/pages/expenses/expenseData";
 import { expenseColumns } from "@/pages/expenses/expenseColumns";
-import InvoiceForm from "@/pages/expenses/InvoiceForm";
-import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import AddExpenseRequestDialog from "./AddExpenseRequestDialog";
 // Amounts here are read against invoices, so they carry the currency and fils.
 import { money as omr } from "@/lib/money";
 
@@ -26,27 +20,22 @@ import { money as omr } from "@/lib/money";
  * so a supplier's ledger cannot drift from the firm's.
  */
 export default function SupplierPaymentsSection({ supplier }) {
-  const { expenses, invoices, addInvoice } = useExpenses();
+  const { expenses, invoices } = useExpenses();
   const { suppliers } = useSuppliers();
-  // The expenses are kept in the browser, but each row's account is read off
-  // the supplier directory loaded at sign-in: skeletons until it lands.
-  // The rows live in the browser; only one column reads "suppliers" from the
-  // API. Followed so that column refreshes when it loads, but not passed to
-  // the table: a failed load must not hide records that are all here.
+  // The approved payment requests come from the server (loaded at sign-in):
+  // skeleton rows while they land, Retry if they failed. Each row's account is
+  // read off the supplier directory, followed so that column refreshes.
+  const dataset = useDataset(["payment requests"]);
   useDataset(["suppliers"]);
 
-  // The expense is raised here rather than on the Expenses page: the
-  // expenses are read and managed here, so sending someone away to add one
-  // loses both the supplier and the place they were reading.
+  // The expense is raised here, in a window over this page, rather than on
+  // a page of its own: sending someone away to add one loses both the
+  // business partner and the place they were reading. The window files the
+  // request on the server (AddExpenseRequestDialog), and the list below is
+  // read from the same store, so it is current the moment the window closes.
   const [adding, setAdding] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-
-  const submit = (invoice) => {
-    addInvoice(submittedRequest(invoice, CURRENT_USER));
-    setAdding(false);
-    setCurrentPage(1);
-  };
 
   const accountFor = (name) => suppliers.find((s) => s.name === name) || null;
 
@@ -64,48 +53,43 @@ export default function SupplierPaymentsSection({ supplier }) {
     <div className="space-y-6">
       {/* The count and the total sit with the title: a total on its own cannot
           tell one large expense from twenty small ones. */}
-      {/* One heading at a time: this row gives way to the form's own heading
-          while a request is being written. */}
-      {!adding && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">
-              Supplier Payments
-            </h2>
-            <span className="text-sm text-muted-foreground">
-              {rows.length} {rows.length === 1 ? "expense" : "expenses"}
-            </span>
-            <span className="text-sm font-bold text-primary">{omr(total)}</span>
-          </div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">
+            Business Partner Payments
+          </h2>
+          <span className="text-sm text-muted-foreground">
+            {rows.length} {rows.length === 1 ? "expense" : "expenses"}
+          </span>
+          <span className="text-sm font-bold text-primary">{omr(total)}</span>
         </div>
-      )}
+      </div>
 
       {/* No card of the supplier's details here: they are on Supplier
           Information, one click away, and repeating them only pushed the
           payments down the page. What is shown is the payments and the way to
           add one. */}
 
-      {/* Raised above the list rather than on a page of its own: the list is
-          what the request is judged against, and the supplier is already
-          named by the page, so the form does not ask for them again. */}
-      {adding && (
-        <InvoiceForm
-          forSupplier={supplier}
-          onCancel={() => setAdding(false)}
-          onSubmit={submit}
-        />
-      )}
+      {/* The business partner is named by the page, so the window does not
+          ask for them again. */}
+      <AddExpenseRequestDialog
+        open={adding}
+        partner={supplier}
+        onClose={() => setAdding(false)}
+        onSubmitted={() => setCurrentPage(1)}
+      />
 
       <Card>
         <CardContent className="p-4 sm:p-6">
           <DataTable
+            dataset={dataset}
             columns={columns}
             itemLabel="expenses"
             data={rows}
             searchPlaceholder="Ask about this business partner's expenses..."
             exportFileName="business-partner-expenses.csv"
             enableColumnSearch={false}
-            onAdd={adding ? null : () => setAdding(true)}
+            onAdd={() => setAdding(true)}
             addLabel="Add Expense Request"
             currentPage={currentPage}
             pageSize={pageSize}

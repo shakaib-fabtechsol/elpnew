@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   Building,
   Clock,
   Contact,
@@ -65,7 +66,8 @@ const DETAILS = {
   "/clients": { description: "Manage client information", icon: Contact, tone: "purple", category: "Clients", featured: 2 },
   "/business-partners": { description: "Suppliers and external firms", icon: Handshake, tone: "green", category: "Administration", featured: 3 },
   "/settings/firm": { description: "Organization details", icon: Building, tone: "orange", category: "Administration", featured: 4 },
-  "/expense-requests": { description: "Expenses and approvals", icon: ReceiptText, tone: "green", category: "Finance", featured: 5 },
+  "/financial-requests": { description: "Requests, approvals and payments", icon: ReceiptText, tone: "green", category: "Finance", featured: 5 },
+  "/expense-requests": { description: "Expenses and approvals", icon: ReceiptText, tone: "green", category: "Finance" },
   "/reports": { description: "Analytics and insights", icon: BarChart3, tone: "indigo", category: "General", featured: 6 },
   "/litigation": { title: "Litigation", description: "Cases and follow-ups", icon: Scale, tone: "blue", category: "Legal Services", featured: 8 },
   "/corporate": { title: "Legal Services", description: "Advisory matters", icon: FileText, tone: "orange", category: "Legal Services", featured: 9 },
@@ -76,6 +78,9 @@ const DETAILS = {
   "/taxes/income-tax": { description: "Income tax returns", icon: Percent, tone: "orange", category: "Finance" },
   "/taxes/vat": { description: "VAT returns", icon: Percent, tone: "purple", category: "Finance" },
   "/finance": { description: "Client invoices", icon: Files, tone: "blue", category: "Finance" },
+  "/payroll": { description: "Monthly salaries", icon: Wallet, tone: "blue", category: "Finance" },
+  "/taxes": { description: "Income tax and VAT returns", icon: Percent, tone: "orange", category: "Finance" },
+  "/accounting": { description: "Banking, commissions and expenses", icon: BookOpen, tone: "indigo", category: "Finance" },
   "/banking": { description: "The firm's bank accounts", icon: Landmark, tone: "green", category: "Finance" },
   "/commissions": { description: "Commissions owed and paid", icon: HandCoins, tone: "orange", category: "Finance" },
 };
@@ -88,23 +93,28 @@ const MODULE_CATEGORY = {
   administration: "Administration",
 };
 
+const itemOf = (module, tab, holder) => {
+  const details = DETAILS[tab.path] || {};
+  return {
+    key: tab.path,
+    title: details.title || tab.name,
+    description: details.description || module.name,
+    icon: details.icon || module.icon,
+    tone: details.tone || "slate",
+    category: details.category || MODULE_CATEGORY[module.key] || "General",
+    featured: details.featured || 0,
+    path: tab.path,
+    match: tab.match,
+    // Found by the tab's own name too, where the tile is called otherwise,
+    // and by the tab it sits in.
+    keywords: [tab.name, holder?.name, module.name].filter(Boolean).join(" "),
+  };
+};
+
+// Every tab, and the pages inside a tab that holds several (Taxes > VAT):
+// a page that left the tab row is still one search away.
 const tabItems = navModules.flatMap((module) =>
-  module.tabs.map((tab) => {
-    const details = DETAILS[tab.path] || {};
-    return {
-      key: tab.path,
-      title: details.title || tab.name,
-      description: details.description || module.name,
-      icon: details.icon || module.icon,
-      tone: details.tone || "slate",
-      category: details.category || MODULE_CATEGORY[module.key] || "General",
-      featured: details.featured || 0,
-      path: tab.path,
-      match: tab.match,
-      // Found by the tab's own name too, where the tile is called otherwise.
-      keywords: [tab.name, module.name].join(" "),
-    };
-  })
+  module.tabs.flatMap((tab) => [itemOf(module, tab), ...(tab.pages || []).map((page) => itemOf(module, page, tab))])
 );
 
 // The pages outside the modules: the Dashboard and the account menu's.
@@ -130,7 +140,10 @@ export function pageAt(pathname) {
   let bestLength = 0;
   for (const item of PAGES) {
     for (const key of item.match) {
-      if (isUnder(pathname, key) && key.length > bestLength) {
+      // A tie goes to the later item: a page inside a tab is listed after
+      // the tab, and names the address more exactly (Banking, not
+      // Accounting Records).
+      if (isUnder(pathname, key) && key.length >= bestLength) {
         best = item;
         bestLength = key.length;
       }

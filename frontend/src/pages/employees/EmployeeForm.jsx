@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import { Children, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -385,9 +386,10 @@ function Required({ show }) {
 const OWN_MENU = [
   { key: "dashboard", link: true, label: "Dashboard", icon: House },
   { key: "information", link: true, label: "Employee Information", icon: User },
-  { key: "offboarding", link: true, label: "Offboarding", icon: OffboardingIcon },
   { key: "requests", link: true, label: "Requests", icon: ClipboardList },
   { key: "circulars", link: true, label: "Circulars", icon: Newspaper },
+  // Last: the final stage of the employment lifecycle.
+  { key: "offboarding", link: true, label: "Offboarding", icon: OffboardingIcon },
 ];
 
 /** Initials for a name, where there is no photo: first and last name's. */
@@ -437,7 +439,8 @@ function OwnProfileHeader({ photo, name, empNo, status, jobTitle, department }) 
  * Their papers are Employee Information's first tab, every request is under
  * Requests, and End of Service is asked for in Smart Request.
  */
-const SIDEBAR = ["management", "profile", "offboarding", "requests", "circulars", "permissions"];
+// Offboarding last: the final stage of the employment lifecycle.
+const SIDEBAR = ["management", "profile", "requests", "circulars", "permissions", "offboarding"];
 
 /** What Employee Management opens, each its mark, its name and what it holds. */
 const MANAGEMENT_ITEMS = [
@@ -1551,10 +1554,11 @@ export default function EmployeeForm({ self }) {
   }, [intake.docs, record?.id, isAdding]);
 
   /*
-   * The draft of a new employee, kept in this browser as it is filled in, so
-   * leaving the page - or the browser closing - loses nothing typed. Read
-   * back when Add Employee is opened again; Cancel and Create Employee clear
-   * it. Uploaded files are not kept in it: a browser cannot hold them.
+   * The draft of a new employee, kept in this browser only when Save Draft
+   * is pressed (SADEED's rule: nothing typed is kept otherwise - leaving the
+   * page or closing the browser lets it go). Read back when Add Employee is
+   * opened again; Cancel and Create Employee clear it. Uploaded files are
+   * not kept in it: a browser cannot hold them.
    */
   const DRAFT_KEY = "sadeed:add-employee-draft";
   const [draftSavedAt, setDraftSavedAt] = useState(null);
@@ -3789,7 +3793,7 @@ export default function EmployeeForm({ self }) {
                     {/* Asked for only once the status says somebody has left */}
                     {!self && hasLeft && (
                       <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-                        <div className="form-grid form-grid-2">
+                        <div className="form-grid">
                           <div className="space-y-2">
                             <Label htmlFor="reasonForLeaving">
                               Reason for Leaving
@@ -3853,7 +3857,7 @@ export default function EmployeeForm({ self }) {
                         {formData.status !== "Inactive" && (
                           <div
                             className={cn(
-                              "form-grid form-grid-3 gap-y-6 border-b pb-6",
+                              "form-grid gap-y-6 border-b pb-6",
                               // A thin rule between the three, as the sheet draws them.
                               "lg:[&>*:not(:last-child)]:border-e lg:[&>*:not(:last-child)]:border-container-border lg:[&>*:not(:last-child)]:pe-6"
                             )}
@@ -4106,7 +4110,7 @@ export default function EmployeeForm({ self }) {
                             not there. */}
                         <div
                           className={cn(
-                            "form-grid form-grid-2 mt-6 gap-y-6",
+                            "form-grid mt-6 gap-y-6",
                             // Leave and notice in one outlined box, a rule between them, as on the sheet.
                             "rounded-xl border border-container-border p-4 lg:[&>*:first-child]:border-e lg:[&>*:first-child]:border-container-border lg:[&>*:first-child]:pe-6"
                           )}
@@ -4468,44 +4472,24 @@ export default function EmployeeForm({ self }) {
                                   </Select>
                                   {/* Open only once there is a type, and only
                                       when its details are on file. */}
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="shrink-0 text-primary [&_svg]:size-6"
+                                  <FileDrop
                                     disabled={!docDraft.type}
+                                    label="Upload document"
                                     title="Upload document"
-                                    asChild={Boolean(docDraft.type)}
+                                    onFiles={([file]) => {
+                                      if (!file) return;
+                                      setDocFile(file);
+                                      // Started from the expiry the record
+                                      // already holds for this paper.
+                                      setDocDraft((prev) => ({
+                                        ...prev,
+                                        expiry: prev.expiry || relatedExpiry(prev.type, filedDetails),
+                                      }));
+                                    }}
+                                    className="flex size-[42px] shrink-0 items-center justify-center rounded-md text-primary [&_svg]:size-6"
                                   >
-                                    {docDraft.type ? (
-                                      <label className="cursor-pointer">
-                                        <CloudUpload aria-hidden="true" />
-                                        <span className="sr-only">Upload document</span>
-                                        <input
-                                          type="file"
-                                          className="hidden"
-                                          onChange={(e) => {
-                                            const file = e.target.files[0];
-                                            if (!file) return;
-                                            setDocFile(file);
-                                            // Started from the expiry the record
-                                            // already holds for this paper.
-                                            setDocDraft((prev) => ({
-                                              ...prev,
-                                              expiry:
-                                                prev.expiry ||
-                                                relatedExpiry(prev.type, filedDetails),
-                                            }));
-                                          }}
-                                        />
-                                      </label>
-                                    ) : (
-                                      <span>
-                                        <CloudUpload aria-hidden="true" />
-                                        <span className="sr-only">Upload document</span>
-                                      </span>
-                                    )}
-                                  </Button>
+                                    <CloudUpload aria-hidden="true" />
+                                  </FileDrop>
                                 </div>
                                 {docFile && (
                                   <span className="inline-flex max-w-full items-center gap-2 rounded-md border border-green-200 bg-green-50 px-2.5 py-1.5 text-sm text-primary">

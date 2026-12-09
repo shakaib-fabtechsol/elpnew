@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { signOut } from "@/lib/api/session";
@@ -104,6 +104,53 @@ export default function Header() {
   // or on the reader's own pages.
   const place = placeOf(pathname);
 
+  /*
+   * The tab row starts directly under the open module: its first tab's left
+   * edge (right edge, right to left) on the module button's, so the row
+   * moves as Litigation, Legal Services, Finance or Administration is
+   * chosen. Where that would run the row off the far side it moves back just
+   * enough, never past the page's own margin; only when the row is wider
+   * than the screen does it scroll. Without the module buttons (a narrow
+   * screen) the row is centred, as before.
+   */
+  const moduleLinks = useRef({});
+  const tabNav = useRef(null);
+  const tabList = useRef(null);
+  const [tabStart, setTabStart] = useState(null);
+  const activeKey = place?.module?.key;
+  useLayoutEffect(() => {
+    const nav = tabNav.current;
+    const list = tabList.current;
+    if (!nav || !list) return undefined;
+    const PAD = 16; // the row's own margin, px-4
+    const measure = () => {
+      const link = moduleLinks.current[activeKey];
+      // Hidden below lg: nothing to line up with.
+      if (!link || !link.offsetParent) {
+        setTabStart(null);
+        return;
+      }
+      const rtl = getComputedStyle(nav).direction === "rtl";
+      const navBox = nav.getBoundingClientRect();
+      const linkBox = link.getBoundingClientRect();
+      const wanted = rtl ? navBox.right - linkBox.right : linkBox.left - navBox.left;
+      // The list's width includes its own end margin (pe-4).
+      const room = nav.clientWidth - list.offsetWidth;
+      setTabStart(Math.round(Math.max(PAD, Math.min(wanted, room))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    observer.observe(list);
+    const link = moduleLinks.current[activeKey];
+    if (link) observer.observe(link);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [activeKey]);
+
   return (
     // The header row in muted navy (#354F6B), the open module a lighter
     // navy (#506780), everything on it white; the tab row under it white.
@@ -205,6 +252,9 @@ export default function Header() {
             return (
               <Link
                 key={module.key}
+                ref={(node) => {
+                  moduleLinks.current[module.key] = node;
+                }}
                 to={module.tabs[0].path}
                 aria-current={active ? "page" : undefined}
                 className={cn(
@@ -338,14 +388,21 @@ export default function Header() {
         </DropdownMenu>
       </div>
 
-      {/* The selected module's pages, as tabs under the header: centred,
-          a thin rule between them, the open one in navy and underlined. */}
+      {/* The selected module's pages, as tabs under the header: starting
+          under the open module (see tabStart above), a thin rule between
+          them, the open one in navy and underlined. The white runs the full
+          width of the page. */}
       {place && (
         <nav
+          ref={tabNav}
           aria-label={place.module.name}
-          className="h-12 overflow-x-auto bg-white"
+          className="h-12 w-full overflow-x-auto bg-white"
         >
-          <ul className="mx-auto flex h-full w-max items-center px-4">
+          <ul
+            ref={tabList}
+            className={cn("flex h-full w-max items-center", tabStart === null ? "mx-auto px-4" : "pe-4")}
+            style={tabStart === null ? undefined : { marginInlineStart: tabStart }}
+          >
             {place.module.tabs.map((tab, index) => {
               const active = place.tab === tab;
               return (

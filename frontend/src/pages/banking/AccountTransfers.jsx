@@ -138,7 +138,7 @@ export default function AccountTransfers({ accounts, reloadAccounts }) {
         <Card>
           <CardContent ref={formRef} className="space-y-5 p-4 sm:p-6">
             <p className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">Transfer Between Accounts</p>
-            <div className="form-grid form-grid-3">
+            <div className="form-grid">
               <Field id="transferDate" label="Transfer Date" required>
                 <DateField id="transferDate" required value={draft.transferDate} max={todayIso()} onChange={(e) => set("transferDate", e.target.value)} />
               </Field>

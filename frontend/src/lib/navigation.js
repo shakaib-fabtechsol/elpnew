@@ -39,19 +39,43 @@ export const navModules = [
     name: "Finance",
     key: "finance",
     icon: Layers,
+    // The client's five, in their order. The pages that were tabs here
+    // before live on inside them: a tab stays open on each of them (its
+    // `pages` name them, for the trail and the browser tab).
     tabs: [
-      { name: "Payment Request", path: "/expense-requests", match: ["expense-requests"] },
-      // Expenses, and the pages that were under it.
-      { name: "Pending Disbursements", path: "/partner-disbursements", match: ["partner-disbursements"] },
-      { name: "Court Fee Payment", path: "/court-fee-payments", match: ["court-fee-payments"] },
-      { name: "Expense Reports", path: "/expenses", match: ["expenses"] },
-      // Taxes.
-      { name: "Income Tax", path: "/taxes/income-tax", match: ["taxes/income-tax"] },
-      { name: "Value Added Tax (VAT)", path: "/taxes/vat", match: ["taxes/vat"] },
+      {
+        name: "Financial Requests",
+        path: "/financial-requests",
+        match: ["financial-requests", "expense-requests", "partner-disbursements", "court-fee-payments"],
+        pages: [
+          { name: "Payment Request", path: "/expense-requests", match: ["expense-requests"] },
+          { name: "Pending Disbursements", path: "/partner-disbursements", match: ["partner-disbursements"] },
+          { name: "Court Fee Payment", path: "/court-fee-payments", match: ["court-fee-payments"] },
+        ],
+      },
       { name: "Invoices", path: "/finance", match: ["finance"] },
-      // The firm's own money, moved here from the Firm Profile.
-      { name: "Banking", path: "/banking", match: ["banking", "settings/bank"] },
-      { name: "Commissions", path: "/commissions", match: ["commissions"] },
+      { name: "Payroll", path: "/payroll", match: ["payroll"] },
+      {
+        name: "Taxes",
+        path: "/taxes",
+        match: ["taxes"],
+        pages: [
+          { name: "Income Tax", path: "/taxes/income-tax", match: ["taxes/income-tax"] },
+          { name: "Value Added Tax (VAT)", path: "/taxes/vat", match: ["taxes/vat"] },
+        ],
+      },
+      {
+        // The firm's own books: Banking (moved here from the Firm Profile),
+        // Commissions and the Expense Reports, each with its own pages.
+        name: "Accounting Records",
+        path: "/accounting",
+        match: ["accounting", "banking", "settings/bank", "commissions", "expenses"],
+        pages: [
+          { name: "Banking", path: "/banking", match: ["banking", "settings/bank"] },
+          { name: "Commissions", path: "/commissions", match: ["commissions"] },
+          { name: "Expense Reports", path: "/expenses", match: ["expenses"] },
+        ],
+      },
     ],
   },
   {
@@ -79,8 +103,17 @@ export function placeOf(pathname) {
   return null;
 }
 
-/** The module a path sits under, and the page inside it - for a page's breadcrumb. */
+/** The page inside a tab an address is, where the tab holds several (Taxes > VAT) - or null. */
+export function subPageOf(pathname, tab) {
+  return tab?.pages?.find((one) => one.match.some((key) => isUnder(pathname, key))) || null;
+}
+
+/**
+ * The module a path sits under, the tab inside it, and the page inside that
+ * tab where it holds several - for a page's breadcrumb.
+ */
 export function trailFor(pathname) {
   const place = placeOf(pathname);
-  return place ? { section: place.module.name, page: place.tab.name } : null;
+  if (!place) return null;
+  return { section: place.module.name, page: place.tab.name, subPage: subPageOf(pathname, place.tab)?.name || null };
 }

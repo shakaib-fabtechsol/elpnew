@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import { Input } from "@/components/ui/input";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { Label } from "@/components/ui/label";
@@ -51,20 +52,13 @@ function NumberWithCopy({
           className="min-w-0 flex-1"
           required
         />
-        <label
+        <UploadIconButton
+          label="Upload copy"
           title={file ? "Replace copy" : "Upload copy"}
-          className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border text-muted-foreground hover:bg-muted/50"
+          onFile={(chosen) => onFileChange(chosen.name)}
         >
           <UploadIcon className="h-4 w-4" />
-          <span className="sr-only">Upload copy</span>
-          <Input
-            type="file"
-            className="hidden"
-            onChange={(e) =>
-              e.target.files[0] && onFileChange(e.target.files[0].name)
-            }
-          />
-        </label>
+        </UploadIconButton>
       </div>
 
       {file && (
@@ -107,8 +101,8 @@ export default function BasicSection({
     : [...MANUAL_CLIENT_STATUSES, status];
 
   return (
-    // Three to a row, the width every form in the system is laid out on.
-    <div className="form-grid form-grid-3">
+    // Four to a row, the width every form in the system is laid out on.
+    <div className="form-grid">
       {/* Date of Registration - stamped by the system on creation.
           The day a client came on to the books is a record of what happened,
           not a choice, so it is shown rather than asked for. */}
@@ -256,10 +250,7 @@ export default function BasicSection({
             />
           </div>
 
-          {/* Given the width of two fields because it is a sentence
-              rather than a value, but the height of one so the row stays
-              level with the fields beside it. */}
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <Label htmlFor="deactivationReason">Deactivation Reason</Label>
             <Input
               id="deactivationReason"

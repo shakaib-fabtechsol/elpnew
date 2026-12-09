@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
  * - VAT that does not add up to 0% or Oman's 5%                  -> high risk
  * - An invoice more than 90 days old                             -> high risk
  * - A supplier the firm has not registered -> noted; registered on submit
+ *   (not for kind "expense": the business partner is the page's own)
  *
  * "high" shows red to management, "low" green.
  */
@@ -22,7 +23,7 @@ final class InvoiceRiskChecker
 {
     public const MAX_AGE_DAYS = 90;
 
-    public function check(array $invoice, string $kind, int $employeeId, ?int $exceptId = null): array
+    public function check(array $invoice, string $kind, ?int $employeeId, ?int $exceptId = null): array
     {
         $reasons = [];
         $notes = [];
@@ -76,7 +77,7 @@ final class InvoiceRiskChecker
         }
 
         $supplier = Supplier::matching($invoice['supplierVat'] ?? null, $invoice['supplierName']);
-        if (! $supplier) {
+        if (! $supplier && $kind !== 'expense') {
             $notes[] = 'New business partner - will be registered automatically with its VAT number.';
         }
 

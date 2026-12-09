@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -155,10 +156,11 @@ function FileField({ id, label, value, onChange }) {
   return (
     <div className="space-y-2">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <label
-        htmlFor={id}
+      <FileDrop
+        id={id}
+        onFiles={([file]) => file && onChange(file)}
         className={cn(
-          "flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm",
+          "flex h-[42px] w-full items-center gap-2 rounded-md border px-3 text-start text-sm",
           value ? "border-green-600 text-green-700" : "text-muted-foreground"
         )}
       >
@@ -168,13 +170,7 @@ function FileField({ id, label, value, onChange }) {
           <UploadIcon className="h-4 w-4 shrink-0 text-primary" />
         )}
         <span className="truncate">{value || "Choose file to upload"}</span>
-      </label>
-      <Input
-        id={id}
-        type="file"
-        className="hidden"
-        onChange={(e) => e.target.files[0] && onChange(e.target.files[0])}
-      />
+      </FileDrop>
     </div>
   );
 }
@@ -452,7 +448,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
             id="violation-description"
             label="Violation Description"
             required
-            className="sm:col-span-2 lg:col-span-3"
+            className="span-12"
             value={draft.description}
             onChange={(v) => set("description", v)}
             placeholder="Enter a detailed description of the violation"
@@ -476,7 +472,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
             id="violation-response"
             label="Employee Response"
             required
-            className="sm:col-span-2 lg:col-span-3"
+            className="span-12"
             value={draft.response}
             onChange={(v) => set("response", v)}
             placeholder="Enter the employee's response to the violation"
@@ -535,7 +531,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
             id="violation-reasons"
             label="Decision Reasons"
             required
-            className="sm:col-span-2 lg:col-span-3"
+            className="span-12"
             value={draft.decisionReasons}
             onChange={(v) => set("decisionReasons", v)}
             placeholder="Enter the reasons for the decision"
@@ -574,7 +570,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
             id="violation-appeal"
             label="Appeal Grounds"
             required
-            className="sm:col-span-2 lg:col-span-3"
+            className="span-12"
             value={draft.appealGrounds}
             onChange={(v) => set("appealGrounds", v)}
             placeholder="Enter the detailed grounds for appealing the decision"
@@ -657,7 +653,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
             id="violation-outcome-reasons"
             label="Reasons for Appeal Outcome"
             required
-            className="sm:col-span-2 lg:col-span-3"
+            className="span-12"
             value={draft.outcomeReasons}
             onChange={(v) => set("outcomeReasons", v)}
             placeholder="Enter the detailed reasons for the appeal outcome"

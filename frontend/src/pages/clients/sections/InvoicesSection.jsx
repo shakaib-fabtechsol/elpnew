@@ -14,6 +14,7 @@ import SummaryStrip from "@/components/shared/SummaryStrip";
 import { INVOICE_STATUS_DOT } from "@/lib/constants";
 import { withRial } from "@/lib/money";
 import { formatDate } from "@/pages/firm/firmData";
+import { FormGrid, FormCell, FORM_DIALOG } from "@/components/shared/formFields";
 import {
   clientInvoices,
   caseByFileNo,
@@ -335,7 +336,7 @@ export default function InvoicesSection({ clientNo }) {
         open={Boolean(openInvoice)}
         onOpenChange={(next) => !next && setOpenInvoice(null)}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className={FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>{openInvoice?.invoiceNo}</DialogTitle>
             <DialogDescription>
@@ -345,7 +346,7 @@ export default function InvoicesSection({ clientNo }) {
           </DialogHeader>
 
           {openInvoice && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <FormGrid>
               <Fact label="Invoice Date">{shortDate(openInvoice.date)}</Fact>
               <Fact label="Due Date">{shortDate(openInvoice.dueDate)}</Fact>
               <Fact label="Status">
@@ -370,14 +371,14 @@ export default function InvoicesSection({ clientNo }) {
                 {money(openInvoice.amount - openInvoice.paidAmount)}
               </Fact>
 
-              <div className="sm:col-span-3">
+              <FormCell span={4}>
                 <Fact label="Notes">
                   <span className="font-normal text-muted-foreground">
                     {openInvoice.notes || "-"}
                   </span>
                 </Fact>
-              </div>
-            </div>
+              </FormCell>
+            </FormGrid>
           )}
 
           <DialogFooter>

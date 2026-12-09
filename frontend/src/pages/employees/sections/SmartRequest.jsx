@@ -215,13 +215,6 @@ export default function SmartRequest({ employee }) {
   const needsInvoice = (draft?.missing || []).includes("invoice");
   const canSubmit = draft?.type && !missing.length && !needsInvoice && !busy;
 
-  // The last short field takes whatever is left of its row, so no row ends
-  // on a single box with empty space beside it. The type's own box counts.
-  const short = fields.filter((field) => field.kind !== "longText");
-  const lastShort = short.at(-1)?.key;
-  const boxes = short.length + 1;
-  const lastShortSpan = cn(boxes % 2 === 1 && "sm:col-span-2", ["lg:col-span-1", "lg:col-span-3", "lg:col-span-2"][boxes % 3]);
-
   const submit = async () => {
     if (!canSubmit) return;
     setBusy("sending");
@@ -425,7 +418,7 @@ export default function SmartRequest({ employee }) {
               {/* The type and its fields in one grid, so they fill their rows
                   together. Rows stand further apart than usual: a field's
                   message hangs below it, and here most fields can have one. */}
-              <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="form-field space-y-2">
                   <Label htmlFor="smart-request-type">Request Type</Label>
                   <TypeSelect id="smart-request-type" value={draft.type} options={typeOptions} onChange={changeType} disabled={Boolean(busy)} />
@@ -438,7 +431,6 @@ export default function SmartRequest({ employee }) {
                     onChange={(value) => set(field.key, value)}
                     error={errors[field.key] || (field.required && empty(field) ? "Required field" : "")}
                     disabled={Boolean(busy)}
-                    className={field.key === lastShort ? lastShortSpan : ""}
                   />
                 ))}
               </div>
@@ -681,7 +673,7 @@ function SmartField({ field, value, onChange, error, disabled, className }) {
           : null;
 
   return (
-    <div className={cn("form-field space-y-2", wide && "sm:col-span-2 lg:col-span-3", className)}>
+    <div className={cn("form-field space-y-2", wide && "sm:col-span-2 lg:col-span-4", className)}>
       <Label htmlFor={id}>
         {field.label}
         {field.required && <span className="ms-0.5 text-destructive">*</span>}

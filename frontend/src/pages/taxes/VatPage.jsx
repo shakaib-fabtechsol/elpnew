@@ -68,7 +68,7 @@ function VatFilingForm({ vatReturn, onCancel, onSave }) {
         />
 
         {/* The return's figures, from the invoices - shown, not typed. */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+        <div className="form-grid">
           {/* No unit in the labels: each figure arrives with the currency. */}
           <Worked id="vatFilingOutput" label="Output VAT" value={omr(vatReturn.output)} />
           <Worked id="vatFilingInput" label="Input VAT" value={omr(vatReturn.input)} />

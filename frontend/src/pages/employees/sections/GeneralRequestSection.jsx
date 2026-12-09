@@ -355,7 +355,7 @@ export default function GeneralRequestSection({
 
           {stage === "request" && !open ? (
             <SheetCard title={sort.title + " Details"}>
-              <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              <div className="form-grid items-start">
                 {/* What it is about, with the paper that backs it beside it.
                     Each sits in a cell of its own - the form's fields bring
                     their twelve-column spans, which mean nothing here. */}
@@ -388,7 +388,7 @@ export default function GeneralRequestSection({
                     </div>
                   </Field>
                 </div>
-                <div>
+                <div className="span-12">
                   <Field
                     id="grComment"
                     label="Employee Comment"
@@ -419,13 +419,13 @@ export default function GeneralRequestSection({
             <>
               {/* What was raised, read back rather than asked for again. */}
               <SheetCard title={sort.title + " Details"}>
-                <Row cols={3}>
+                <Row>
                   <Locked
                     id="grType"
                     label={sort.typeLabel}
                     value={open?.requestType || draft.requestType}
                   />
-                  <Field id="grCommentSaid" label="Employee Comment" span={6}>
+                  <Field id="grCommentSaid" label="Employee Comment" span={12}>
                     <p className="rounded-md bg-locked px-3 py-2 text-sm text-muted-foreground">
                       {open?.comment || draft.comment || "-"}
                     </p>
@@ -444,7 +444,7 @@ export default function GeneralRequestSection({
                   reads as broken, so once decided it stops being a box. */}
               <SheetCard title="Management Decision">
                 {settled ? (
-                  <Row cols={3}>
+                  <Row>
                     <Locked
                       id="grAnswer"
                       label="Decision"
@@ -458,6 +458,7 @@ export default function GeneralRequestSection({
                     />
                     <Field
                       id="grRemarks"
+                      span={12}
                       label={
                         open.status === REJECTED
                           ? "Reason for Rejection"
@@ -500,16 +501,15 @@ export default function GeneralRequestSection({
                       )}
                     </div>
 
-                    <Row cols={3}>
+                    <Row>
                       <Locked
                         id="grDecisionDate"
                         label="Decision Date"
                         value={shortDate(todayIso())}
                       />
 
-                      {/* The rest of the row: this grid has twelve columns,
-                          so the date's four leave eight. */}
-                      <div className="col-span-12 lg:col-span-8">
+                      {/* A comment box takes a row of its own. */}
+                      <div className="span-12">
                         <Field
                           id="grRemarks"
                           label={

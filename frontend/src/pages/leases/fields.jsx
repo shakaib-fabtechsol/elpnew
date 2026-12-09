@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -116,24 +117,14 @@ export function TextField({ id, label, required, value, onChange, placeholder, t
  */
 export function Attach({ id, file, onFile, what }) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon"
-      asChild
+    <UploadIconButton
+      id={id}
+      label={"Upload " + what}
       title={file ? file + " attached" : "Upload " + what}
-      className={cn("shrink-0", file && "border-green-600 text-green-600")}
+      onFile={(chosen) => onFile(chosen.name)}
+      className={cn(file && "border-green-600 text-green-600")}
     >
-      <label className="cursor-pointer">
-        {file ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
-        <span className="sr-only">Upload {what}</span>
-        <Input
-          id={id}
-          type="file"
-          className="hidden"
-          onChange={(e) => e.target.files[0] && onFile(e.target.files[0].name)}
-        />
-      </label>
-    </Button>
+      {file ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
+    </UploadIconButton>
   );
 }

@@ -27,6 +27,7 @@ import { useAdvances } from "@/lib/advances/context";
 import { useBonuses } from "@/lib/bonuses/context";
 import { useLeaves } from "@/lib/leaves/context";
 import { cn } from "@/lib/utils";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 import {
   REQUEST_DATASETS,
   REQUEST_GROUPS,
@@ -399,7 +400,7 @@ export function RequestDetailsDialog({ request, onClose }) {
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="max-h-[90vh] w-[min(760px,95vw)] max-w-none gap-0 overflow-y-auto p-0"
+        className={cn("max-h-[90vh] gap-0 overflow-y-auto p-0", FORM_DIALOG)}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           opener.current = document.activeElement;
@@ -447,7 +448,7 @@ export function RequestDetailsDialog({ request, onClose }) {
               {facts.length > 0 && (
                 <section aria-label="Request details">
                   <h3 className="mb-3 text-sm font-bold text-primary">Request Details</h3>
-                  <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                     {facts.map(([label, value]) => (
                       <Fact key={label} label={label} wide={String(value).length > 60}>
                         {value}
@@ -517,7 +518,7 @@ function History({ title, events }) {
 
 function Fact({ label, wide, children }) {
   return (
-    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
+    <div className={cn("min-w-0", wide && "sm:col-span-2 lg:col-span-4")}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 break-words text-sm font-semibold text-primary">{children}</dd>
     </div>

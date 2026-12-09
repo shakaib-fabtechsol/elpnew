@@ -273,7 +273,7 @@ export default function PermissionsStep({ value, onChange, stepNumber = 5, stepC
 
       <section
         aria-label="Access Scope"
-        className="grid items-start gap-4 rounded-xl border border-container-border bg-slate-50/60 p-4 md:grid-cols-[1fr_1fr_1fr]"
+        className="grid items-start gap-4 rounded-xl border border-container-border bg-slate-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div>
           <h3 className="font-semibold text-primary">Access Scope</h3>

@@ -40,6 +40,7 @@ import { notify } from "@/lib/api/notice";
 import { NATIONALITIES } from "@/lib/constants";
 import { useFirm } from "@/lib/firm/context";
 import { cn } from "@/lib/utils";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 
 /**
  * Setting up or editing the Firm Profile - the client's Company File sheets
@@ -565,14 +566,14 @@ export default function FirmSetupWizard({ onClose }) {
 
       {/* ------------------------------------------------ add / edit a partner */}
       <Dialog open={Boolean(partnerDraft)} onOpenChange={(open) => !open && setPartnerDraft(null)}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className={FORM_DIALOG}>
           {partnerDraft && (
             <>
               <DialogHeader>
                 <DialogTitle>{(partnerDraft.index === undefined ? "Add " : "Edit ") + person}</DialogTitle>
                 <DialogDescription>{owner ? "The owner of the law firm and their share." : "A partner of the company and their share of the capital."}</DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="form-grid">
                 <DialogField id="partner-name" label={person + " Name"} required error={partnerDraft.tried && !partnerDraft.name.trim() && "Enter the name."}>
                   <Input id="partner-name" value={partnerDraft.name} onChange={(e) => setPartnerDraft({ ...partnerDraft, name: e.target.value })} />
                 </DialogField>
@@ -625,14 +626,14 @@ export default function FirmSetupWizard({ onClose }) {
 
       {/* ------------------------------------------------ add / edit a branch */}
       <Dialog open={Boolean(branchDraft)} onOpenChange={(open) => !open && setBranchDraft(null)}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className={FORM_DIALOG}>
           {branchDraft && (
             <>
               <DialogHeader>
                 <DialogTitle>{branchDraft.index === undefined ? "Add Branch" : "Edit Branch"}</DialogTitle>
                 <DialogDescription>One of the offices the firm works from.</DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="form-grid">
                 <DialogField id="branch-name" label="Branch Name" required error={branchDraft.tried && !branchDraft.name.trim() && "Enter the branch name."}>
                   <Input id="branch-name" value={branchDraft.name} onChange={(e) => setBranchDraft({ ...branchDraft, name: e.target.value })} />
                 </DialogField>

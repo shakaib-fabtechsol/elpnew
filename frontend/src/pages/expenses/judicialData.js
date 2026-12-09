@@ -41,6 +41,7 @@ export const COURT_LEVELS = [
 
 export const JUDICIAL_STATUSES = ["Approved", "Pending"];
 
+/** Court fee payments, filled from the server at sign-in (lib/api/modules/expenses.js). */
 export const initialJudicialExpenses = [];
 
 /** What each tile above the table counts, in the order they are shown. */

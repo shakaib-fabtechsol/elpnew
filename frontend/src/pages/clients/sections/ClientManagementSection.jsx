@@ -153,7 +153,7 @@ export default function ClientManagementSection() {
                     (editingBranch ? branchName(editingBranch) : "")}
             />
 
-            <div className="form-grid form-grid-3">
+            <div className="form-grid">
               <div className="space-y-2">
                 <Label htmlFor="managementBranch">
                   Branch Name

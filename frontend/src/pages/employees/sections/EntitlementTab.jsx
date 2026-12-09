@@ -1,3 +1,4 @@
+import FileDrop, { UploadIconButton } from "@/components/shared/FileDrop";
 import useFocusRecord from "@/lib/useFocusRecord";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -1199,12 +1200,7 @@ export default function EntitlementTab({
         </>
       )}
 
-      <div
-        className={cn(
-          "form-field flex h-full flex-col justify-end gap-2",
-          refusing ? "span-12" : "span-3"
-        )}
-      >
+      <div className="form-field span-12 flex h-full flex-col justify-end gap-2">
         <FieldLabel htmlFor="ent-comment">
           {returning
             ? "What is Missing"
@@ -1368,22 +1364,18 @@ export default function EntitlementTab({
                   onChange={(e) => setPay("reference", e.target.value)}
                   placeholder="TRX-0000-00000"
                 />
-                <label
-                  className="shrink-0 cursor-pointer text-primary hover:text-primary/70"
+                <FileDrop
+                  onFiles={([file]) => file && setReceipt(file)}
+                  label="Upload transfer receipt"
                   title={receipt ? receipt.name + " attached" : "Upload transfer receipt"}
+                  className="shrink-0 rounded p-1 text-primary hover:text-primary/70"
                 >
                   {receipt ? (
                     <FileCheck className="h-5 w-5 text-green-600" />
                   ) : (
                     <UploadCloud className="h-5 w-5" />
                   )}
-                  <span className="sr-only">Upload transfer receipt</span>
-                  <input
-                    type="file"
-                    className="hidden"
-                    onChange={(e) => e.target.files[0] && setReceipt(e.target.files[0])}
-                  />
-                </label>
+                </FileDrop>
               </div>
             </div>
             <Settled
@@ -1731,7 +1723,7 @@ export default function EntitlementTab({
                     disabled={settled}
                   />
                 </div>
-                <div className="form-field span-9 flex h-full flex-col justify-end gap-2">
+                <div className="form-field flex h-full flex-col justify-end gap-2">
                   <FieldLabel htmlFor="ent-update">Update</FieldLabel>
                   <Textarea
                     required
@@ -1825,26 +1817,18 @@ export default function EntitlementTab({
                       onChange={(e) => setPay("reference", e.target.value)}
                       placeholder="TRX-0000-00000"
                     />
-                    <label
-                      className="shrink-0 cursor-pointer text-primary hover:text-primary/70"
-                      title={
-                        receipt ? receipt.name + " attached" : "Upload transfer receipt"
-                      }
+                    <FileDrop
+                      onFiles={([file]) => file && setReceipt(file)}
+                      label="Upload transfer receipt"
+                      title={receipt ? receipt.name + " attached" : "Upload transfer receipt"}
+                      className="shrink-0 rounded p-1 text-primary hover:text-primary/70"
                     >
                       {receipt ? (
                         <FileCheck className="h-5 w-5 text-green-600" />
                       ) : (
                         <UploadCloud className="h-5 w-5" />
                       )}
-                      <span className="sr-only">Upload transfer receipt</span>
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) =>
-                          e.target.files[0] && setReceipt(e.target.files[0])
-                        }
-                      />
-                    </label>
+                    </FileDrop>
                   </div>
                 </div>
               </div>
@@ -1976,7 +1960,7 @@ export default function EntitlementTab({
       ) : kind === "leaveEncashment" ? (
         <section className="space-y-4 rounded-xl border p-4 sm:p-5">
           <h3 className={HEADING}>Leave Request Details</h3>
-          <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="form-grid items-start">
             <div>
               <Field id="ent-year" label="Year" required>
                 <Select value={draft.year} onValueChange={(value) => value && set("year", value)}>
@@ -2066,7 +2050,7 @@ export default function EntitlementTab({
       ) : overtiming ? (
         <section className="space-y-4 rounded-xl border p-4 sm:p-5">
           <h3 className={HEADING}>Overtime Details</h3>
-          <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="form-grid items-start">
             <div>
               <Field id="ent-month" label="Period" required>
                 <MonthPicker
@@ -2154,7 +2138,7 @@ export default function EntitlementTab({
 
           {/* Each field sits in a cell of its own - the form's fields bring
               their twelve-column spans, which mean nothing outside that grid. */}
-          <div className="grid items-start gap-4 md:grid-cols-3">
+          <div className="form-grid items-start">
             {ownDate && !invoiceKind && (
               <div>
                 <Field id="ent-request-date" label="Request Date" required>
@@ -2311,34 +2295,14 @@ export default function EntitlementTab({
                   />
                   {kind !== "transport" && (
                     <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        asChild
-                        title={
-                          receipt ? receipt.name + " attached" : "Upload a supporting document"
-                        }
-                        className={cn(
-                          "shrink-0",
-                          receipt && "border-green-600 text-green-600"
-                        )}
+                      <UploadIconButton
+                        label="Upload a supporting document"
+                        title={receipt ? receipt.name + " attached" : "Upload a supporting document"}
+                        onFile={setReceipt}
+                        className={cn(receipt && "border-green-600 text-green-600")}
                       >
-                        <label htmlFor="ent-request-file" className="cursor-pointer">
-                          {receipt ? (
-                            <FileCheck className="h-4 w-4" />
-                          ) : (
-                            <UploadIcon className="h-4 w-4" />
-                          )}
-                          <span className="sr-only">Upload a supporting document</span>
-                        </label>
-                      </Button>
-                      <Input
-                        id="ent-request-file"
-                        type="file"
-                        className="hidden"
-                        onChange={(e) => e.target.files[0] && setReceipt(e.target.files[0])}
-                      />
+                        {receipt ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
+                      </UploadIconButton>
                     </>
                   )}
                   {/* Hung below the box, so the row's boxes stay in line. */}
@@ -2592,7 +2556,7 @@ export default function EntitlementTab({
                 When General is selected, only Requested Amount is shown.
               </p>
 
-              <div className="form-grid form-grid-3">
+              <div className="form-grid">
                 {courtLinked && (
                   <>
                     <div className="form-field flex h-full flex-col justify-end gap-2">

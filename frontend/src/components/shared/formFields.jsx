@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import {
   createContext,
   useCallback,
@@ -167,24 +168,9 @@ export function Attach({ file, onPick, label }) {
   }
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon"
-      className="shrink-0"
-      title={"Upload " + label}
-      asChild
-    >
-      <label className="cursor-pointer">
-        <UploadIcon className="h-4 w-4" />
-        <span className="sr-only">Upload {label}</span>
-        <Input
-          type="file"
-          className="hidden"
-          onChange={(e) => e.target.files[0] && onPick(e.target.files[0])}
-        />
-      </label>
-    </Button>
+    <UploadIconButton label={"Upload " + label} onFile={onPick}>
+      <UploadIcon className="h-4 w-4" />
+    </UploadIconButton>
   );
 }
 
@@ -238,6 +224,51 @@ export function Row({ cols = 4, children }) {
     </RowWidth.Provider>
   );
 }
+
+/**
+ * The SADEED standard form layout: four equally sized fields to a row.
+ *
+ * Every form and every pop-up window lays its fields out in this, whatever
+ * the reference design it was drawn from showed - four to a row on a desktop,
+ * two on a tablet, one on a phone, with the spacing of Standard 03. Each
+ * child is one cell, in the order written (left to right, then down).
+ *
+ * Only a genuinely wide input takes more than one cell, and says so by
+ * sitting in a `FormCell`: a multi-line text box, a file upload card or a
+ * group of choice cards takes the whole row (`span={4}`). Nothing takes two
+ * cells merely because a drawing did.
+ *
+ * A dialog holding one wants to be wide enough for four fields
+ * (`FORM_DIALOG`), so the window grows sideways rather than scrolling.
+ */
+export function FormGrid({ className, children, ...props }) {
+  return (
+    <RowWidth.Provider value={4}>
+      <div className={cn("form-grid", className)} {...props}>
+        {children}
+      </div>
+    </RowWidth.Provider>
+  );
+}
+
+/** Field counts a cell may take in a FormGrid, onto the twelve columns. */
+const CELL_SPAN = { 1: "span-3", 2: "span-6", 4: "span-12" };
+
+/**
+ * One cell of a FormGrid that is wider than a single field: `span={4}` for
+ * the whole row (text areas, upload cards, choice-card groups), `span={2}`
+ * for half of it. A plain field needs no FormCell at all.
+ */
+export function FormCell({ span = 1, className, children, ...props }) {
+  return (
+    <div className={cn("min-w-0", CELL_SPAN[span] || CELL_SPAN[1], className)} {...props}>
+      {children}
+    </div>
+  );
+}
+
+/** The width of a pop-up window that holds a four-to-a-row form. */
+export const FORM_DIALOG = "w-[95vw] max-w-5xl";
 
 /** The columns one field takes: what it asked for, or its row's even share. */
 function useSpan(span) {

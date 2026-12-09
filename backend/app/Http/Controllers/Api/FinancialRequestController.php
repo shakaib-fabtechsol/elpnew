@@ -1,0 +1,399 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\RequestStatus;
+use App\Http\Controllers\Controller;
+use App\Models\AssistanceRequest;
+use App\Models\Bonus;
+use App\Models\CourtFee;
+use App\Models\EntitlementRequest;
+use App\Models\Loan;
+use App\Models\PaymentRequest;
+use App\Models\SalaryAdvance;
+use App\Models\User;
+use App\Services\Permissions\Access;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+
+/**
+ * Finance > Financial Requests: every request for money on the SADEED
+ * workflow, of every kind, in one list - and the four figures above it.
+ *
+ *   GET /financial-requests   ?stage=administration|accounting|approved|rejected|processed
+ *                             ?court=court|courtFee|litigation   (court payments only)
+ *                             ?search=   (number, employee, type, description)
+ *
+ * Each request stays its own module's record (salary advances, loans,
+ * financial assistance, allowances and entitlements, bonuses, payment
+ * requests to business partners, court fee payments); this only reads them
+ * together. Payment requests and court payments are listed for whoever may
+ * view those modules, as far as each module's own list reaches. Nobody sees more than their record access reaches,
+ * exactly as on each module's own list. A withdrawn request is not listed.
+ *
+ * Stages, as the page names them:
+ *   administration  waiting on management (Pending, or Returned to the employee)
+ *   accounting      approved, waiting on the financial department to pay
+ *   approved        paid out
+ *   rejected        refused
+ */
+class FinancialRequestController extends Controller
+{
+    public const STAGES = ['administration', 'accounting', 'approved', 'rejected'];
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $rows = collect();
+
+        $sources = [
+            SalaryAdvance::class => 'requested_on',
+            Loan::class => 'requested_on',
+            AssistanceRequest::class => 'request_date',
+            EntitlementRequest::class => 'request_date',
+            Bonus::class => 'recorded_on',
+        ];
+
+        foreach ($sources as $model => $dateColumn) {
+            $model::query()
+                ->visibleTo($user)
+                ->where('status', '!=', RequestStatus::Cancelled->value)
+                // A loan words its status from what has been repaid.
+                ->with($model === Loan::class ? ['employee', 'decider', 'payments'] : ['employee', 'decider'])
+                ->orderByDesc($dateColumn)
+                ->get()
+                ->each(fn (Model $record) => $rows->push($this->row($record)));
+        }
+
+        $this->paymentRequestRows($user)->each(fn (array $row) => $rows->push($row));
+        $this->courtFeeRows($user)->each(fn (array $row) => $rows->push($row));
+
+        $rows = $rows->sortByDesc(fn (array $row) => $row['requestDate'].'|'.str_pad((string) $row['recordId'], 10, '0', STR_PAD_LEFT))->values();
+
+        // The figures are the whole list the reader may see, whatever is filtered below.
+        $totals = $this->totals($rows);
+
+        $stage = $request->string('stage')->toString();
+        if ($stage === 'processed') {
+            $rows = $rows->whereIn('stage', ['approved', 'rejected'])->values();
+        } elseif (in_array($stage, self::STAGES, true)) {
+            $rows = $rows->where('stage', $stage)->values();
+        }
+
+        $court = $request->string('court')->toString();
+        if (in_array($court, ['court', 'courtFee', 'litigation'], true)) {
+            $rows = $rows->filter(fn (array $row) => $row['source'] === 'court' && ($court === 'court' || $row['court']['kind'] === $court))->values();
+        }
+
+        $term = mb_strtolower(trim($request->string('search')->toString()));
+        if ($term !== '') {
+            $rows = $rows->filter(fn (array $row) => str_contains(mb_strtolower(implode(' ', [
+                $row['number'], $row['typeLabel'], $row['description'], $row['beneficiary'],
+                $row['employee']['empNo'] ?? '', $row['employee']['name'] ?? '',
+            ])), $term))->values();
+        }
+
+        return response()->json(['data' => $rows->all(), 'totals' => $totals]);
+    }
+
+    /** Payment requests to business partners, once submitted. */
+    private function paymentRequestRows(User $user): Collection
+    {
+        if (! Access::allows($user, 'paymentRequests.view')) {
+            return collect();
+        }
+
+        return PaymentRequest::query()
+            ->visibleTo($user)
+            ->where('status', '!=', 'draft')
+            ->with(['lines', 'payments.account', 'events', 'creator.employee'])
+            ->get()
+            ->map(function (PaymentRequest $one): array {
+                $stage = match ($one->status) {
+                    'approved', 'partiallyPaid' => 'accounting',
+                    'paid' => 'approved',
+                    'rejected' => 'rejected',
+                    default => 'administration',
+                };
+                $decided = $stage !== 'administration';
+                $last = $one->events->last();
+                $first = $one->events->first();
+                $total = $one->total();
+                $employee = $one->creator?->employee;
+                $payment = $one->payments->last();
+
+                return [
+                    'key' => 'invoice-'.$one->id,
+                    'source' => 'invoice',
+                    'recordId' => $one->id,
+                    'number' => $one->request_no ?: $one->reference,
+                    'type' => 'paymentRequest',
+                    'typeLabel' => 'Payment Request',
+                    'description' => $one->lines->pluck('description')->filter()->implode(', ') ?: $one->invoice_number,
+                    'beneficiary' => $one->supplier_name,
+                    'employee' => [
+                        'id' => $employee?->id,
+                        'empNo' => $employee?->emp_no ?? '',
+                        'name' => $one->created_by_name ?? '',
+                        'department' => $employee?->department ?? '',
+                    ],
+                    'branch' => $one->branch ?: $employee?->branch,
+                    'requestDate' => $this->day($first?->happened_on ?? $one->invoice_date),
+                    'requestedAmount' => $total,
+                    'approvedAmount' => $decided && $stage !== 'rejected' ? $total : null,
+                    'status' => $one->status,
+                    'statusLabel' => PaymentRequest::STATUS_LABELS[$one->status] ?? $one->status,
+                    'stage' => $stage,
+                    'approvedBy' => $decided ? $last?->by_name : null,
+                    'approvedAt' => $decided ? $this->day($last?->happened_on) : null,
+                    'caseFileNo' => null,
+                    'disbursement' => $payment ? [
+                        'method' => $payment->method,
+                        'bank' => $payment->account?->bank_name ?? $payment->from_account,
+                        'accountNo' => $payment->account?->account_number,
+                        'bankAccount' => $payment->from_account,
+                        'date' => $this->day($payment->paid_on),
+                        'reference' => $payment->reference,
+                        'hasReceipt' => (bool) $payment->document_path,
+                    ] : null,
+                    // Once approved it is an expense, read on Expenses; until then on its request page, opened at it.
+                    'link' => in_array($one->status, ['approved', 'partiallyPaid', 'paid'], true)
+                        ? '/expenses'
+                        : ($one->skipsAccountant() ? '/partner-disbursements' : '/expense-requests').'?request='.$one->id,
+                ];
+            });
+    }
+
+    /**
+     * Court payments: what the court itself charges (Court Fees) and what the
+     * case costs besides (Litigation Expenses - expert, translation and
+     * document expenses). Approved is paid: the payment is recorded with it.
+     */
+    private function courtFeeRows(User $user): Collection
+    {
+        if (! Access::allows($user, 'courtFees.view')) {
+            return collect();
+        }
+
+        return CourtFee::query()
+            ->visibleTo($user)
+            ->with('client')
+            ->get()
+            ->map(function (CourtFee $fee): array {
+                $stage = match ($fee->status) {
+                    'Approved' => 'approved',
+                    'Rejected' => 'rejected',
+                    default => 'administration',
+                };
+                $kind = $fee->kind();
+
+                return [
+                    'key' => 'court-'.$fee->id,
+                    'source' => 'court',
+                    'recordId' => $fee->id,
+                    'number' => $fee->fee_no,
+                    'type' => $kind,
+                    'typeLabel' => $kind === 'litigation' ? 'Litigation Expense' : 'Court Fee',
+                    'description' => implode(' · ', array_filter([$fee->expense_type, $fee->case_no ? 'Case '.$fee->case_no : null])),
+                    'beneficiary' => $fee->court ?? '',
+                    'feeKind' => $fee->subcategory ?: $fee->expense_type,
+                    'employee' => ['id' => null, 'empNo' => '', 'name' => $fee->submitted_by_name ?? '', 'department' => ''],
+                    'branch' => $fee->branch,
+                    'requestDate' => $this->day($fee->submitted_at?->timezone(config('app.timezone'))),
+                    'requestedAmount' => (float) $fee->amount,
+                    'approvedAmount' => $stage === 'approved' ? (float) $fee->amount : null,
+                    'status' => $fee->status,
+                    'statusLabel' => $fee->status,
+                    'stage' => $stage,
+                    'approvedBy' => $stage === 'approved' ? $fee->finance_approved_by_name : ($stage === 'rejected' ? $fee->rejected_by_name : null),
+                    'approvedAt' => $stage === 'approved'
+                        ? $this->day($fee->finance_approved_at?->timezone(config('app.timezone')))
+                        : ($stage === 'rejected' ? $this->day($fee->rejected_at?->timezone(config('app.timezone'))) : null),
+                    'caseFileNo' => $fee->case_no,
+                    'court' => [
+                        'kind' => $kind,
+                        'level' => $fee->level ?? '',
+                        'fileNo' => $fee->case_no,
+                        'client' => $fee->client?->displayName() ?: $fee->client_name,
+                        'clientId' => $fee->client_id,
+                        'opponent' => $fee->opponent ?? '',
+                    ],
+                    'disbursement' => $stage === 'approved' ? [
+                        'method' => $fee->payment_method ?? '',
+                        'bank' => $fee->bank ?? '',
+                        'accountNo' => $fee->account_no ?? '',
+                        'date' => $this->day($fee->finance_approved_at?->timezone(config('app.timezone'))),
+                        'reference' => null,
+                        'hasReceipt' => (bool) $fee->receipt_path,
+                    ] : null,
+                    'link' => '/court-fee-payments/'.$fee->id,
+                ];
+            });
+    }
+
+    /** One request, read the same way whatever module it came from. */
+    private function row(Model $record): array
+    {
+        [$source, $type, $typeLabel, $description, $date] = $this->describe($record);
+        $employee = $record->employee;
+        $requested = round($record->requestedAmount(), 3);
+        $granted = $record->status->isGranted() ? round($record->grantedAmount(), 3) : null;
+        $paid = $record->status === RequestStatus::Paid;
+
+        return [
+            'key' => $source.'-'.$record->id,
+            'source' => $source,
+            'recordId' => $record->id,
+            'number' => $record->request_no,
+            'type' => $type,
+            'typeLabel' => $typeLabel,
+            'description' => $description,
+            'beneficiary' => $record instanceof AssistanceRequest && $record->beneficiary && $record->beneficiary !== 'Employee (Self)'
+                ? $record->beneficiary
+                : $employee?->name,
+            'employee' => $employee ? [
+                'id' => $employee->id,
+                'empNo' => $employee->emp_no,
+                'name' => $employee->name,
+                'department' => $employee->department,
+            ] : null,
+            'branch' => $employee?->branch,
+            'requestDate' => $this->day($date),
+            'requestedAmount' => $requested,
+            'approvedAmount' => $granted,
+            'status' => $record->status->value,
+            'statusLabel' => $record->statusLabel(),
+            'stage' => $this->stage($record->status),
+            'approvedBy' => $record->decider?->name,
+            'approvedAt' => $this->day($record->decided_at),
+            'caseFileNo' => $record instanceof EntitlementRequest ? $record->case_file_no : null,
+            'disbursement' => $paid ? [
+                'method' => $record->payment_method,
+                'bankAccount' => $record->bank_account,
+                'date' => $this->day($record->payment_date),
+                'reference' => $record->payment_reference,
+                'hasReceipt' => (bool) $record->payment_receipt,
+            ] : null,
+        ];
+    }
+
+    /** [source, type, type label, description, request date] for one record. */
+    private function describe(Model $record): array
+    {
+        return match (true) {
+            $record instanceof SalaryAdvance => [
+                'advance', 'salaryAdvance', 'Salary Advance',
+                $this->firstOf($record->reason, $record->purpose_other, $record->purpose !== SalaryAdvance::OTHER_PURPOSE ? $record->purpose : null)
+                    ?? 'Advance for '.$record->deduct_month.' '.$record->deduct_year.'.',
+                $record->requested_on,
+            ],
+            $record instanceof Loan => [
+                'loan', 'loan', 'Loan Request',
+                $this->firstOf($record->comment) ?? $record->kind,
+                $record->requested_on,
+            ],
+            $record instanceof AssistanceRequest => [
+                'assistance', 'assistance', 'Financial Assistance',
+                $this->firstOf($record->purpose, $record->notes) ?? $record->assistance_type,
+                $record->request_date,
+            ],
+            $record instanceof EntitlementRequest => [
+                'entitlement', $record->kind, $this->entitlementLabel($record->kind),
+                $this->entitlementDescription($record),
+                $record->request_date,
+            ],
+            $record instanceof Bonus => [
+                'bonus', 'bonus', 'Bonus',
+                $this->firstOf($record->notes, $record->bonus_type) ?? $record->bonus_subcategory,
+                $record->recorded_on,
+            ],
+        };
+    }
+
+    private function entitlementLabel(string $kind): string
+    {
+        return [
+            'leaveEncashment' => 'Leave Encashment',
+            'overtime' => 'Overtime',
+            'medical' => 'Medical Reimbursement',
+            'transport' => 'Transport Allowance',
+            'travel' => 'Travel Allowance',
+            'airTicket' => 'Air Ticket Allowance',
+            'notice' => 'Notice Pay',
+            'endOfService' => 'End of Service',
+        ][$kind] ?? 'Entitlement';
+    }
+
+    private function entitlementDescription(EntitlementRequest $record): string
+    {
+        $hours = rtrim(rtrim(number_format((float) $record->hours, 2, '.', ''), '0'), '.');
+        $days = rtrim(rtrim(number_format((float) $record->days, 2, '.', ''), '0'), '.');
+
+        return match ($record->kind) {
+            'overtime' => $this->firstOf($record->reason) ?? $hours.' overtime hours'.($record->period ? ' ('.$record->period.')' : '').'.',
+            'leaveEncashment' => $this->firstOf($record->reason) ?? $days.' leave days encashed'.($record->year ? ' ('.$record->year.')' : '').'.',
+            default => $this->firstOf($record->reason, $record->invoice['purpose'] ?? null, $record->invoice['supplierName'] ?? null)
+                ?? $this->entitlementLabel($record->kind),
+        };
+    }
+
+    private function stage(RequestStatus $status): string
+    {
+        return match ($status) {
+            RequestStatus::Approved => 'accounting',
+            RequestStatus::Paid => 'approved',
+            RequestStatus::Rejected => 'rejected',
+            default => 'administration',
+        };
+    }
+
+    /**
+     * The cards: how many requests stand at each stage and what they come to -
+     * what was asked for while it waits or was refused, what was granted once
+     * management approved it.
+     */
+    private function totals(Collection $rows): array
+    {
+        $sum = fn (Collection $set, string $field) => round((float) $set->sum(fn (array $row) => $row[$field] ?? $row['requestedAmount']), 3);
+        $figure = function (string $stage, string $field) use ($rows, $sum): array {
+            $set = $rows->where('stage', $stage);
+
+            return ['count' => $set->count(), 'amount' => $sum($set, $field)];
+        };
+
+        // Court Expenses: the court payments alone, whatever their stage, split into their two kinds.
+        $court = $rows->where('source', 'court');
+        $courtFigure = fn (Collection $set): array => ['count' => $set->count(), 'amount' => round((float) $set->sum('requestedAmount'), 3)];
+
+        return [
+            'administration' => $figure('administration', 'requestedAmount'),
+            'accounting' => $figure('accounting', 'approvedAmount'),
+            'approved' => $figure('approved', 'approvedAmount'),
+            'rejected' => $figure('rejected', 'requestedAmount'),
+            'court' => [
+                ...$courtFigure($court),
+                'courtFee' => $courtFigure($court->filter(fn (array $row) => $row['court']['kind'] === 'courtFee')),
+                'litigation' => $courtFigure($court->filter(fn (array $row) => $row['court']['kind'] === 'litigation')),
+            ],
+        ];
+    }
+
+    private function firstOf(?string ...$values): ?string
+    {
+        foreach ($values as $value) {
+            if ($value !== null && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return null;
+    }
+
+    private function day(mixed $value): ?string
+    {
+        return $value instanceof CarbonInterface ? $value->toDateString() : ($value ? substr((string) $value, 0, 10) : null);
+    }
+}

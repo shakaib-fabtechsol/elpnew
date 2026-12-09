@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import {
   useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
@@ -287,42 +288,14 @@ export default function CircularsSection({ canEdit }) {
                     filed under. An icon rather than a field of its own: the
                     file name lives in the tooltip, so the control stays the
                     size of a button whether or not anything is attached. */}
-                <Button
-                  variant="outline"
-                  size="icon"
-            className="h-[42px] w-[42px] [&_svg]:size-6"
-                  asChild
-                  title={
-                    attachedName
-                      ? attachedName + " attached - click to replace"
-                      : "Upload the written circular"
-                  }
-                  className={cn(
-                    "shrink-0",
-                    attachedName && "border-green-600 text-green-600"
-                  )}
+                <UploadIconButton
+                  label={attachedName ? attachedName + " attached. Choose another." : "Upload the written circular"}
+                  title={attachedName ? attachedName + " attached - click to replace" : "Upload the written circular"}
+                  onFile={setFile}
+                  className={cn(attachedName && "border-green-600 text-green-600")}
                 >
-                  <label htmlFor="circularFile" className="cursor-pointer">
-                    {attachedName ? (
-                      <FileCheck className="h-4 w-4" />
-                    ) : (
-                      <UploadIcon className="h-4 w-4" />
-                    )}
-                    <span className="sr-only">
-                      {attachedName
-                        ? attachedName + " attached. Choose another."
-                        : "Upload the written circular"}
-                    </span>
-                  </label>
-                </Button>
-                <Input
-                  id="circularFile"
-                  type="file"
-                  className="hidden"
-                  onChange={(e) =>
-                    e.target.files[0] && setFile(e.target.files[0])
-                  }
-                />
+                  {attachedName ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
+                </UploadIconButton>
               </div>
 
               {attachedName && (

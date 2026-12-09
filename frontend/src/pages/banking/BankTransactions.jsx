@@ -30,7 +30,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field } from "@/components/shared/formFields";
+import { Field, FORM_DIALOG } from "@/components/shared/formFields";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
@@ -390,14 +390,14 @@ function AddToSadeedDialog({ row, account, onClose, onAdd }) {
 
   return (
     <Dialog open={Boolean(row)} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-xl p-0">
+      <DialogContent className={"p-0 " + FORM_DIALOG}>
         <DialogHeader>
           <DialogTitle>Add to SADEED</DialogTitle>
           <DialogDescription>Record this bank transaction in SADEED. No money moves: the bank has already moved it.</DialogDescription>
         </DialogHeader>
         {row && (
           <div className="space-y-4 px-6 pb-6 text-sm">
-            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-container-border p-3">
+            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-container-border p-3 lg:grid-cols-4">
               <div>
                 <dt className="text-xs text-muted-foreground">Date</dt>
                 <dd className="font-semibold text-primary">{longDate(row.date)}</dd>
@@ -429,7 +429,7 @@ function AddToSadeedDialog({ row, account, onClose, onAdd }) {
                 </span>
               </p>
             )}
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="form-grid">
               <Field id="addDescription" label="Description" required>
                 <Input id="addDescription" maxLength={160} value={current.description} onChange={(e) => set("description", e.target.value)} />
               </Field>

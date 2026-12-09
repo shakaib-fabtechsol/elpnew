@@ -1,5 +1,6 @@
 import { useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
+import FileDrop from "@/components/shared/FileDrop";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGoBack } from "@/lib/useGoBack";
 import { Card, CardContent } from "@/components/ui/card";
@@ -178,7 +179,7 @@ export default function PostJudgement() {
                 />
               </div>
 
-              <div className="space-y-2 sm:col-span-2 lg:col-span-4">
+              <div className="space-y-2">
                 <Label htmlFor="judgement_summary">Judgement Summary</Label>
                 <Input
                   id="judgement_summary"
@@ -193,23 +194,21 @@ export default function PostJudgement() {
             {/* Document Upload Section */}
             <div className="border-t pt-6">
               <h3 className="font-semibold text-primary mb-4">Judgement Documents</h3>
-              <div className="border-2 border-dashed rounded-lg p-6 text-center">
-                <UploadIcon className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+              <FileDrop
+                as="div"
+                accept=".pdf,.doc,.docx"
+                onFiles={([picked]) => setJudgementFile(picked)}
+                label="Upload judgement documents"
+                className="rounded-lg border-2 border-dashed p-6 text-center"
+              >
+                <UploadIcon className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
                   Drag and drop judgement documents here, or click to browse
                 </p>
-                <label className="mt-2 inline-flex cursor-pointer items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">
-                  <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    className="hidden"
-                    onChange={(e) =>
-                      e.target.files[0] && setJudgementFile(e.target.files[0])
-                    }
-                  />
+                <span className="mt-2 inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium shadow-sm">
                   {judgementFile ? judgementFile.name : "Browse Files"}
-                </label>
-              </div>
+                </span>
+              </FileDrop>
             </div>
 
             <div className="flex justify-end gap-3">

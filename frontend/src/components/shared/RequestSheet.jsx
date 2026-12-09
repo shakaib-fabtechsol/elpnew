@@ -1,3 +1,4 @@
+import FileDrop from "./FileDrop";
 import { useState } from "react";
 import { Check, ChevronRight, CloudUpload, Copy, History, X } from "lucide-react";
 import {
@@ -147,22 +148,14 @@ export function SheetCard({ title, children }) {
 /** The supporting document, as a button beside the field it supports. */
 export function UploadButton({ file, onPick, label = "Upload supporting document" }) {
   return (
-    <label
-      className="flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-lg border bg-blue-50/60 text-primary transition-colors hover:bg-blue-50 focus-within:ring-2 focus-within:ring-ring"
+    <FileDrop
+      accept=".pdf,.jpg,.jpeg,.png"
+      onFiles={([picked]) => picked && onPick(picked)}
+      label={label}
       title={file ? file.name : label}
+      className="flex size-[42px] shrink-0 items-center justify-center rounded-lg border bg-blue-50/60 text-primary"
     >
       <CloudUpload className="size-6" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-      <input
-        type="file"
-        className="sr-only"
-        accept=".pdf,.jpg,.jpeg,.png"
-        onChange={(e) => {
-          const picked = e.target.files?.[0];
-          e.target.value = "";
-          if (picked) onPick(picked);
-        }}
-      />
-    </label>
+    </FileDrop>
   );
 }

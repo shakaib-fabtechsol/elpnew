@@ -189,7 +189,7 @@ export default function MergeSection({ client }) {
         <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
           {/* The day it is booked, who is coming in, and - underneath - the
               name the two carry afterwards. */}
-          <div className="form-grid form-grid-3">
+          <div className="form-grid">
             <div className="space-y-2">
               <FieldLabel htmlFor="mergeDate" required>
                 Merge Date

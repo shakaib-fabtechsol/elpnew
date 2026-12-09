@@ -73,6 +73,10 @@ import OffboardingCase from "@/pages/offboarding/OffboardingCase";
 // Finance Module
 import InvoicesList from "@/pages/finance/InvoicesList";
 import BankingPage from "@/pages/banking/BankingPage";
+import FinancialRequests from "@/pages/finance/FinancialRequests";
+import AccountingSection, { AccountingHome } from "@/pages/finance/AccountingSection";
+import TaxesSection, { TaxesHome } from "@/pages/finance/TaxesSection";
+import PayrollPage from "@/pages/payroll/PayrollPage";
 import CommissionsPage from "@/pages/firm/CommissionsPage";
 
 // Litigation Module
@@ -137,10 +141,12 @@ function App() {
               <Route path="assets" element={<AssetsPage />} />
               <Route path="assets/:id" element={<AssetDetails />} />
 
-              {/* Taxes */}
-              <Route path="taxes/income-tax" element={<IncomeTaxPage />} />
-              <Route path="taxes/vat" element={<VatPage />} />
-              <Route path="expenses" element={<ExpensesPage />} />
+              {/* Finance > Taxes: Income Tax and VAT under the tab's side menu. */}
+              <Route path="taxes" element={<TaxesSection />}>
+                <Route index element={<TaxesHome />} />
+                <Route path="income-tax" element={<IncomeTaxPage />} />
+                <Route path="vat" element={<VatPage />} />
+              </Route>
               <Route path="expenses/create" element={<ExpenseForm />} />
               <Route path="expense-requests" element={<GeneralInvoices />} />
               <Route
@@ -195,9 +201,20 @@ function App() {
               <Route path="offboarding/:id" element={<OffboardingCase />} />
 
               {/* Finance Module */}
+              {/* Financial Requests: every request for money in one list. Payment
+                  Request, Pending Disbursements and Court Fee Payment (above)
+                  keep their own pages under it. */}
+              <Route path="financial-requests" element={<FinancialRequests />} />
               <Route path="finance" element={<InvoicesList />} />
-              <Route path="banking/*" element={<BankingPage />} />
-              <Route path="commissions" element={<CommissionsPage />} />
+              <Route path="payroll/*" element={<PayrollPage />} />
+              {/* Accounting Records: the firm's books under the tab's side menu,
+                  each at the address it always had. */}
+              <Route element={<AccountingSection />}>
+                <Route path="accounting" element={<AccountingHome />} />
+                <Route path="banking/*" element={<BankingPage />} />
+                <Route path="commissions" element={<CommissionsPage />} />
+                <Route path="expenses" element={<ExpensesPage />} />
+              </Route>
 
               {/* Litigation Module */}
               <Route path="litigation" element={<LitigationList />} />

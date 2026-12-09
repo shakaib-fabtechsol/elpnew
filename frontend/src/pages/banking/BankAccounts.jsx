@@ -15,6 +15,7 @@ import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import BankAccountFields from "./BankAccountFields";
 import { arabicName, BankMark, mayCreate } from "./shared";
+import { FORM_DIALOG } from "@/components/shared/formFields";
 
 const FIELDS = [
   {
@@ -188,7 +189,7 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
       </Card>
 
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="max-w-4xl p-0">
+        <DialogContent className={"p-0 " + FORM_DIALOG}>
           <DialogHeader>
             <DialogTitle>Add Bank Account</DialogTitle>
             <DialogDescription>A new account of the firm. Its book balance starts at the opening balance.</DialogDescription>

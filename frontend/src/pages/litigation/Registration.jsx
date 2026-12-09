@@ -172,7 +172,7 @@ export default function Registration() {
                 />
               </div>
 
-              <div className="form-field space-y-2 sm:col-span-2">
+              <div className="form-field space-y-2">
                 <Label htmlFor="subject">Case Subject</Label>
                 <Input
                   id="subject"

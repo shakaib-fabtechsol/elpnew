@@ -702,14 +702,18 @@ const ageOf = (row) => {
   return AGES.find((age) => months >= age.months)?.key || "";
 };
 
-/** Paid and unpaid: a part-paid invoice is unpaid, for what is still owed. */
+/**
+ * Paid and unpaid: a part-paid invoice is unpaid, for what is still owed.
+ * What was paid is every payment actually received, part payments on unpaid
+ * invoices included - as the Clients list's Invoices column says it.
+ */
 const invoiceTotals = (rows) => {
   const unpaid = rows.filter((row) => Number(row.unpaid) > 0);
   const paid = rows.filter((row) => !(Number(row.unpaid) > 0));
   return {
     paid,
     unpaid,
-    paidAmount: paid.reduce((sum, row) => sum + Number(row.amount || 0), 0),
+    paidAmount: rows.reduce((sum, row) => sum + Number(row.amount || 0) - Number(row.unpaid || 0), 0),
     unpaidAmount: unpaid.reduce((sum, row) => sum + Number(row.unpaid || 0), 0),
   };
 };
@@ -754,9 +758,9 @@ const invoiceColumns = (unpaid) => [
   },
 ];
 
-export function InvoicesWindow({ client, onClose }) {
+export function InvoicesWindow({ client, onClose, initialTab = "unpaid" }) {
   const invoices = useClientRecords(clientsApi.invoices, client.id);
-  const [tab, setTab] = useState("unpaid");
+  const [tab, setTab] = useState(initialTab === "paid" ? "paid" : "unpaid");
   const [filters, setFilters] = useState({});
   const totals = invoiceTotals(invoices.rows);
   const rows = (tab === "unpaid" ? totals.unpaid : totals.paid).map((row) => ({ ...row, age: ageOf(row) }));

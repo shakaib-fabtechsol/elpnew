@@ -373,7 +373,7 @@ export default function AssetsPage() {
             <FormHeading title="Add New Asset" icon={Box} />
 
             <Panel title="Invoice Data" icon={ReceiptText}>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
+              <div className="form-grid">
                 <Field>
                   <FieldLabel htmlFor="assetInvoiceDate">Invoice Date</FieldLabel>
                   <DateField
@@ -454,7 +454,7 @@ export default function AssetsPage() {
             </Panel>
 
             <Panel title="Expense Details" icon={FileText}>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+              <div className="form-grid">
                 <IconSelect
                   id="assetExpenseType"
                   label="Type of Expense"

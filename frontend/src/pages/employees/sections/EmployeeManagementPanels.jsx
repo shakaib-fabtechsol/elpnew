@@ -449,7 +449,7 @@ export function EvaluationsPanel({ employee }) {
 
       {form && (
         <div className="space-y-5 rounded-lg border border-container-border p-4">
-          <div className="grid gap-x-4 gap-y-7 sm:grid-cols-3">
+          <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
             <div className="form-field space-y-2">
               <Label htmlFor="eval-period">
                 Period<span className="ms-0.5 text-destructive">*</span>
@@ -507,7 +507,7 @@ export function EvaluationsPanel({ employee }) {
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4">
             {[
               ["strengths", "Strengths"],
               ["improvements", "Areas to Improve"],
@@ -705,7 +705,7 @@ export function DevelopmentPlan({ employee }) {
       {form && (
         <div className="space-y-5 rounded-lg border border-container-border p-4">
           <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="form-field space-y-2 lg:col-span-2">
+            <div className="form-field space-y-2">
               <Label htmlFor="action-title">
                 Action<span className="ms-0.5 text-destructive">*</span>
               </Label>

@@ -30,7 +30,7 @@ import FileDrop from "@/components/shared/FileDrop";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
-import { Field } from "@/components/shared/formFields";
+import { Field, FormGrid, FormCell, FORM_DIALOG } from "@/components/shared/formFields";
 import { bankingApi } from "@/lib/api/modules/banking";
 import { downloadDocument } from "@/lib/api/modules/documents";
 import { notify, notifyError } from "@/lib/api/notice";
@@ -130,52 +130,54 @@ function ImportDialog({ open, onOpenChange, accounts, onImported }) {
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-2xl p-0">
+      <DialogContent className={cn("p-0", FORM_DIALOG)}>
         <DialogHeader>
           <DialogTitle>Import Bank Statement</DialogTitle>
           <DialogDescription>Upload the bank&apos;s statement (PDF or Excel). Its transactions are extracted and matched automatically.</DialogDescription>
         </DialogHeader>
         <div className="space-y-5 px-6 pb-6">
-          <Field id="importAccount" label="Bank Account" required>
-            <Select value={accountId} onValueChange={setAccountId}>
-              <SelectTrigger id="importAccount">
-                <SelectValue placeholder="Select bank account" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={String(a.id)}>
-                    {a.bankName} – {a.accountNumber}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          <FormGrid>
+            <Field id="importAccount" label="Bank Account" required>
+              <Select value={accountId} onValueChange={setAccountId}>
+                <SelectTrigger id="importAccount">
+                  <SelectValue placeholder="Select bank account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      {a.bankName} – {a.accountNumber}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
 
-          <FileDrop
-            accept=".pdf,.xlsx,.csv"
-            onFiles={([picked]) => setFile(picked)}
-            label="Choose the statement file"
-            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-container-border bg-[#F8FAFC] px-4 py-8 text-center transition-colors hover:border-primary/50"
-          >
-            <CloudUpload className="size-8 text-primary" aria-hidden="true" />
-            {file ? (
-              <span className="font-semibold text-primary">
-                {file.name} <span className="font-normal text-muted-foreground">({fileSize(file.size)})</span>
-              </span>
-            ) : (
-              <span className="font-semibold text-primary">Drop the statement here, or click to choose</span>
-            )}
-            <span className="text-xs text-muted-foreground">PDF, Excel (.xlsx) or CSV, up to 20 MB</span>
-          </FileDrop>
+            <FormCell span={4}>
+              <FileDrop
+                accept=".pdf,.xlsx,.csv"
+                onFiles={([picked]) => setFile(picked)}
+                label="Choose the statement file"
+                className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-container-border bg-[#F8FAFC] px-4 py-8 text-center transition-colors hover:border-primary/50"
+              >
+                <CloudUpload className="size-8 text-primary" aria-hidden="true" />
+                {file ? (
+                  <span className="font-semibold text-primary">
+                    {file.name} <span className="font-normal text-muted-foreground">({fileSize(file.size)})</span>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-primary">Drop the statement here, or click to choose</span>
+                )}
+                <span className="text-xs text-muted-foreground">PDF, Excel (.xlsx) or CSV, up to 20 MB</span>
+              </FileDrop>
+            </FormCell>
 
-          <div className="form-grid form-grid-2">
             <Field id="importFrom" label="Statement Period From" note="Leave empty to read it from the statement">
               <DateField id="importFrom" value={periodFrom} onChange={(e) => setPeriodFrom(e.target.value)} />
             </Field>
             <Field id="importTo" label="Statement Period To">
               <DateField id="importTo" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} />
             </Field>
-          </div>
+          </FormGrid>
 
           {error && (
             <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

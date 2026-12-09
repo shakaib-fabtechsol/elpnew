@@ -731,7 +731,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
               Conflict of Interest Check
             </h3>
             <div className="space-y-2 rounded-xl border border-container-border p-4">
-              <div className="grid items-end gap-4 md:grid-cols-[1fr_1fr_1fr_auto]">
+              <div className="form-grid items-end">
                 <Field label="Client Name (Arabic)">
                   <Input dir="rtl" value={values.nameAr} onChange={(e) => set("nameAr", e.target.value)} placeholder="أدخل الاسم بالعربية" />
                 </Field>
@@ -741,7 +741,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
                 <Field label="Reference Number">
                   <Input value={values.referenceNo} onChange={(e) => set("referenceNo", e.target.value)} placeholder="CR No. or Civil ID" className="numeric-value" />
                 </Field>
-                <Button type="button" onClick={runCheck} disabled={conflict?.checking} className="h-9 min-w-32">
+                <Button type="button" onClick={runCheck} disabled={conflict?.checking} className="h-9 min-w-32 justify-self-start">
                   {conflict?.checking ? <Loader size={16} label="Checking" /> : <Search aria-hidden="true" />}
                   Check
                 </Button>
@@ -1023,7 +1023,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
           <div className="space-y-5">
             <StepHead icon={IdCard} title="Client Information" note="Enter the client's core details, contact information, and communication preferences." />
             <Block title="Basic Information">
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="form-grid">
                 <Field label="Date of Registration">
                   <DateField value={values.registrationDate || ""} onChange={(e) => set("registrationDate", e.target.value)} />
                 </Field>
@@ -1065,7 +1065,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
               </div>
             </Block>
             <Block title="Communication Details">
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="form-grid">
                 <Field label="Communication Language(s)" required error={errorOf("information", "languages")}>
                   <ChipsField values={values.languages} onChange={(v) => set("languages", v)} options={LANGUAGES} placeholder="Select languages" invalid={Boolean(errorOf("information", "languages"))} />
                 </Field>
@@ -1102,7 +1102,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
                   onChange={(v) => set("vatRegistered", v)}
                   error={errorOf("billing", "vatRegistered")}
                 />
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="form-grid">
                   {values.vatRegistered === true && (
                     <>
                       <Field label="VAT Registration Number" required error={errorOf("billing", "vatNo")}>
@@ -1123,7 +1123,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
               </div>
             </Block>
             <Block title="Our Receiving Bank Account (for Invoice Payments)" note="This is the firm's bank account that will appear on client invoices for payment." icon={Landmark}>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+              <div className="form-grid">
                 <Field label="Bank Name" required error={errorOf("billing", "firmBankAccountId")}>
                   <Choose
                     value={values.firmBankAccountId}
@@ -1147,7 +1147,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
               </div>
             </Block>
             <Block title="Client's Bank Account Details" note="Enter the client's bank account for refunds, settlements, or other payments (if applicable)." icon={FilePen}>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+              <div className="form-grid">
                 <Field label="Bank Name (Client)" required error={errorOf("billing", "bankName")}>
                   <Choose value={values.bankName} onChange={(v) => set("bankName", v)} options={RECEIVING_BANKS} placeholder="Select bank" />
                 </Field>
@@ -1182,7 +1182,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
             />
             {values.contractType && values.contractType !== "No Contract Currently" && (
               <Block title="Contract Details" icon={FileText}>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="form-grid">
                   <Field label="Contract Name" required={!editing} error={errorOf("contracts", "contract.name")}>
                     <Input value={values.contract.name} onChange={(e) => setContract("name", e.target.value)} placeholder="Enter contract name" />
                   </Field>
@@ -1290,7 +1290,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
             />
             {values.poaStatus === "Available" && (
               <Block title="Power of Attorney Details" icon={FileText}>
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="form-grid">
                   <Field label={<>POA No.{fromPaper("poaNo")}</>} required error={errorOf("poa", "poaNo")}>
                     <div className="flex gap-2">
                       <Input value={values.poaNo} onChange={(e) => set("poaNo", e.target.value)} placeholder="Enter POA number" className="numeric-value" />

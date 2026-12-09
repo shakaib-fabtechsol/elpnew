@@ -820,7 +820,7 @@ export function AdvanceSalaryForm({
             <Figure label="Remaining Salary After Deduction" value={afterDeduction} />
           </div>
 
-          <div className="grid gap-6 md:gap-x-0 *:min-w-0 border-t pt-6 md:grid-cols-[1fr_2fr] md:divide-x md:divide-container-border md:[&>*:last-child]:ps-6 md:[&>*:first-child]:pe-6">
+          <div className="form-grid items-start border-t pt-6">
             <div className="form-field space-y-2" data-required="true">
               <Label htmlFor="advance-purpose" className="font-semibold text-primary">
                 Purpose
@@ -842,7 +842,7 @@ export function AdvanceSalaryForm({
 
             {/* Optional, except where the purpose is "Other": then this is
                 where it is said. */}
-            <div className="form-field space-y-2">
+            <div className="form-field span-12 space-y-2">
               <Label htmlFor="advance-reason" className="font-semibold text-primary">
                 {specifying ? (
                   <>
@@ -1036,15 +1036,9 @@ export function AdvanceSalaryForm({
                 );
               })}
             </div>
-            {/* A partial approval says how much beside its comment, on one
-                row: the amount narrow, the comment the rest. */}
-            <div
-              className={cn(
-                "grid gap-4",
-                amending &&
-                  "md:grid-cols-[1fr_3fr] md:gap-x-0 md:divide-x md:divide-container-border md:*:min-w-0 md:[&>*:first-child]:pe-6 md:[&>*:last-child]:ps-6"
-              )}
-            >
+            {/* A partial approval says how much, then its comment on a row
+                of its own. */}
+            <div className="form-grid items-start">
               {amending && (
                 <div className="form-field space-y-2">
                   <label htmlFor="advance-approved" className="block text-sm font-semibold text-primary">
@@ -1068,7 +1062,7 @@ export function AdvanceSalaryForm({
                   )}
                 </div>
               )}
-              <div className="space-y-2">
+              <div className="span-12 space-y-2">
                 <label htmlFor="advance-comment" className="block text-sm font-semibold text-primary">
                   Management Comment
                 </label>

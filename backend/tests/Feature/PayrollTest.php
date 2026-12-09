@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Employee;
+use App\Models\Leave;
+use App\Models\Loan;
+use App\Models\SalaryAdvance;
+use App\Models\SalaryPayment;
+use App\Models\Violation;
+
+/**
+ * Finance > Payroll: October 2026 on the demo data (the tests run on
+ * 9 October 2026). In it: Mohammed's three loans each have an installment
+ * due (700 + 1,000 + 850), Ahmed and Aisha each have a 300 advance to be
+ * deducted, and Ahmed's sick leave is within his 21 full-pay days.
+ */
+class PayrollTest extends ApiTestCase
+{
+    private function month(string $who = 'admin', string $month = '2026-10'): array
+    {
+        return $this->as($who)->getJson($this->api('payroll?month='.$month))->assertOk()->json('data');
+    }
+
+    private function line(array $payroll, int $employeeId): ?array
+    {
+        return collect($payroll['lines'])->firstWhere('employeeId', $employeeId);
+    }
+
+    public function test_everybody_employed_and_paid_is_in_the_month_with_their_pay(): void
+    {
+        $data = $this->month();
+
+        $this->assertSame('Not Calculated', $data['status']);
+        // 25 on file, three of whom left before October.
+        $this->assertSame(22, $data['totals']['employees']);
+        $this->assertNull($this->line($data, 5));
+
+        $sarah = $this->line($data, 4);
+        $this->assertEqualsWithDelta(650, $sarah['basic'], 0.001);
+        $this->assertEqualsWithDelta(78, $sarah['housing'], 0.001);
+        $this->assertEqualsWithDelta(33, $sarah['transport'], 0.001);
+        $this->assertEqualsWithDelta(19, $sarah['special'], 0.001);
+        $this->assertEqualsWithDelta(780, $sarah['gross'], 0.001);
+        $this->assertEqualsWithDelta(780, $sarah['net'], 0.001);
+
+        foreach ($data['lines'] as $line) {
+            $this->assertEqualsWithDelta($line['basic'] + $line['allowances'], $line['gross'], 0.001);
+            $this->assertEqualsWithDelta($line['loan'] + $line['advance'] + $line['sickLeave'] + $line['unpaidLeave'] + $line['penalties'] + $line['otherDeduction'], $line['deductions'], 0.001);
+            $this->assertEqualsWithDelta($line['gross'] - $line['deductions'], $line['net'], 0.001);
+        }
+        $this->assertEqualsWithDelta(collect($data['lines'])->sum('net'), $data['totals']['net'], 0.001);
+    }
+
+    public function test_loan_installments_and_advances_due_in_the_month_come_off(): void
+    {
+        $data = $this->month();
+
+        $mohammed = $this->line($data, 1);
+        $this->assertEqualsWithDelta(2550, $mohammed['loan'], 0.001);
+        $this->assertCount(3, $mohammed['details']['loans']);
+        $this->assertEqualsWithDelta(3000 - 2550, $mohammed['net'], 0.001);
+
+        $this->assertEqualsWithDelta(300, $this->line($data, 3)['advance'], 0.001); // Ahmed, granted 300 of 400
+        $this->assertEqualsWithDelta(300, $this->line($data, 7)['advance'], 0.001); // Aisha
+        $this->assertEqualsWithDelta(0, $this->line($data, 3)['sickLeave'], 0.001); // within the full-pay days
+    }
+
+    public function test_sick_leave_past_the_full_pay_days_is_paid_in_bands(): void
+    {
+        $layla = Employee::find(9); // gross 720
+        foreach ([['2026-01-01', '2026-01-30'], ['2026-10-01', '2026-10-10']] as [$from, $to]) {
+            Leave::create(['employee_id' => $layla->id, 'category' => 'Regular Leave', 'type' => 'Sick Leave', 'starts_on' => $from, 'ends_on' => $to, 'year' => 2026, 'status' => 'Approved', 'stage' => 'management']);
+        }
+
+        $line = $this->line($this->month(), 9);
+        // October's days are the year's 31st to 40th: 5 at 75%, 5 at 50%.
+        $daily = 720 / 31;
+        $this->assertEqualsWithDelta(round(5 * $daily * 0.25, 3) + round(5 * $daily * 0.5, 3), $line['sickLeave'], 0.002);
+        $this->assertSame([75, 50], array_column($line['details']['sickLeave'][0]['bands'], 'payPercent'));
+    }
+
+    public function test_unpaid_leave_and_financial_penalties_come_off(): void
+    {
+        Leave::create(['employee_id' => 15, 'category' => 'Regular Leave', 'type' => 'Unpaid Leave', 'starts_on' => '2026-10-12', 'ends_on' => '2026-10-14', 'year' => 2026, 'status' => 'Approved', 'stage' => 'management']);
+        Leave::create(['employee_id' => 15, 'category' => 'Regular Leave', 'type' => 'Unpaid Leave', 'starts_on' => '2026-10-20', 'ends_on' => '2026-10-21', 'year' => 2026, 'status' => 'Pending', 'stage' => 'department']);
+
+        $violation = ['employee_id' => 21, 'type' => 'Attendance', 'date' => '2026-10-02', 'description' => 'Late.', 'penalty_type' => Violation::DEDUCTION_PENALTY, 'penalty_date' => '2026-10-05'];
+        Violation::create([...$violation, 'deduction_amount' => 40, 'modified_penalty_type' => Violation::DEDUCTION_PENALTY, 'modified_deduction_amount' => 15, 'status' => 'Closed']);
+        Violation::create([...$violation, 'deduction_amount' => 30, 'status' => 'Cancelled']);
+        Violation::create([...$violation, 'deduction_amount' => 20, 'status' => 'Closed']);
+
+        $data = $this->month();
+        $this->assertEqualsWithDelta(round(3 * 660 / 31, 3), $this->line($data, 15)['unpaidLeave'], 0.001);
+        $sumaya = $this->line($data, 21);
+        $this->assertEqualsWithDelta(35, $sumaya['penalties'], 0.001);
+        $this->assertEqualsWithDelta($sumaya['gross'] - 35, $sumaya['net'], 0.001);
+    }
+
+    public function test_a_joiner_is_paid_for_the_days_employed(): void
+    {
+        $joiner = Employee::create(['name' => 'New Joiner', 'status' => 'Active', 'date_of_joining' => '2026-10-11', 'salary' => 3100, 'housing' => 310, 'department' => 'Judicial', 'branch' => 'Muscat']);
+
+        $line = $this->line($this->month(), $joiner->id);
+        $this->assertSame(21, $line['daysWorked']);
+        $this->assertEqualsWithDelta(2100, $line['basic'], 0.001);
+        $this->assertEqualsWithDelta(210, $line['housing'], 0.001);
+        $this->assertNull($this->line($this->month('admin', '2026-09'), $joiner->id));
+    }
+
+    public function test_draft_approved_paid_and_the_figures_lock(): void
+    {
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertUnprocessable();
+
+        $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk()
+            ->assertJsonPath('data.status', 'Draft')->assertJsonPath('data.calculatedBy', fn ($name) => filled($name));
+        // A draft recalculates, and picks up what changed.
+        Employee::find(4)->update(['housing' => 100]);
+        $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->assertEqualsWithDelta(802, $this->line($this->month(), 4)['gross'], 0.001);
+
+        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertUnprocessable();
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()
+            ->assertJsonPath('data.status', 'Approved')->assertJsonPath('data.approvedAt', fn ($at) => filled($at));
+
+        // Locked: a change to the record no longer moves the month.
+        Employee::find(4)->update(['housing' => 500]);
+        $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertUnprocessable();
+        $this->assertEqualsWithDelta(802, $this->line($this->month(), 4)['gross'], 0.001);
+        // And the month is no longer prepared employee by employee.
+        $this->as('admin')->postJson($this->api('salaries'), ['employeeId' => 4, 'month' => 10, 'year' => 2026])->assertUnprocessable();
+
+        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-20'])->assertUnprocessable();
+        $paid = $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertOk()
+            ->assertJsonPath('data.status', 'Paid')->assertJsonPath('data.paidOn', '2026-10-09')->json('data');
+        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertUnprocessable();
+
+        // Each line became the employee's salary for the month.
+        $this->assertSame(22, SalaryPayment::where('year', 2026)->where('month', 10)->where('status', SalaryPayment::TRANSFERRED)->count());
+        $salary = SalaryPayment::where('employee_id', 1)->where('year', 2026)->where('month', 10)->first();
+        $this->assertNotNull($salary->salary_no);
+        $this->assertEqualsWithDelta($this->line($paid, 1)['net'], $salary->net(), 0.001);
+        $this->assertSame($salary->salary_no, $this->line($paid, 1)['salaryNo']);
+        // The loan installment is repaid, and the advance deducted.
+        $this->assertEqualsWithDelta(700, Loan::where('request_no', 'LNR-001')->first()->payments()->where('due_date', '2026-10-31')->value('amount'), 0.001);
+        $aishaSalary = SalaryPayment::where('employee_id', 7)->where('month', 10)->first();
+        $this->assertSame($aishaSalary->id, SalaryAdvance::where('request_no', 'SA-2026-00013')->value('salary_payment_id'));
+    }
+
+    public function test_a_salary_already_paid_on_its_own_is_shown_and_not_paid_again(): void
+    {
+        // Mohammed's September salary was transferred as SAL-006.
+        $line = $this->line($this->month('admin', '2026-09'), 1);
+        $this->assertSame('SAL-006', $line['separateSalary']['reference']);
+
+        $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-09'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-09'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-09', 'paidOn' => '2026-09-30'])->assertOk();
+        $this->assertSame(1, SalaryPayment::where('employee_id', 1)->where('year', 2026)->where('month', 9)->count());
+    }
+
+    public function test_payroll_permissions(): void
+    {
+        // A lawyer has no payroll.
+        $this->as('aisha')->getJson($this->api('payroll?month=2026-10'))->assertForbidden();
+        $this->as('aisha')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertForbidden();
+
+        // Accounting views, calculates and pays, but does not approve.
+        $this->as('accounts')->getJson($this->api('payroll?month=2026-10'))->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertForbidden();
+
+        // Management approves.
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertOk()
+            ->assertJsonPath('data.paidBy', fn ($name) => filled($name));
+
+        $this->as('admin')->getJson($this->api('payroll?month=2026-13'))->assertUnprocessable();
+    }
+}

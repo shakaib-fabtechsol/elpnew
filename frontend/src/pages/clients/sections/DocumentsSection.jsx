@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import { closeSquareClass } from "@/components/ui/dialog";
 import { useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
@@ -167,11 +168,6 @@ export default function DocumentsSection({ formData, onChange }) {
   const setField = (name, value) =>
     setDraft((prev) => ({ ...prev, [name]: value }));
 
-  const handleFileChange = (e) => {
-    const chosen = e.target.files[0];
-    if (chosen) setFile(chosen);
-  };
-
   const closeForm = () => {
     setAdding(false);
     setFile(null);
@@ -339,24 +335,9 @@ export default function DocumentsSection({ formData, onChange }) {
                       </span>
                     </Button>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="shrink-0"
-                      title="Upload file"
-                      asChild
-                    >
-                      <label className="cursor-pointer">
-                        <UploadIcon className="h-4 w-4" />
-                        <span className="sr-only">Upload file</span>
-                        <Input
-                          type="file"
-                          onChange={handleFileChange}
-                          className="hidden"
-                        />
-                      </label>
-                    </Button>
+                    <UploadIconButton label="Upload file" onFile={setFile}>
+                      <UploadIcon className="h-4 w-4" />
+                    </UploadIconButton>
                   )}
                 </div>
               </div>

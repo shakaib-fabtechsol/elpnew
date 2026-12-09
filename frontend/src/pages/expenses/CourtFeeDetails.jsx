@@ -17,6 +17,8 @@ import { ArrowLeft,
   Activity,
 } from "lucide-react";
 import { useExpenses } from "@/lib/expenses/context";
+import { viewDocument } from "@/lib/api/modules/documents";
+import useDataset from "@/lib/api/useDataset";
 import { formatDate, money } from "./expenseData";
 
 /** One labelled fact. */
@@ -41,19 +43,25 @@ function Panel({ title, children, className }) {
   );
 }
 
-/** A document the request carries. Nothing is uploaded yet, so it is held. */
-function DocumentLink({ file, children }) {
-  if (!file) return <span className="text-muted-foreground">Not attached</span>;
+/**
+ * A document the row carries, opened from the server with the signed-in
+ * person's token. One that was never uploaded says so.
+ */
+function DocumentLink({ file, path, children }) {
+  if (!file) {
+    return <span className="block text-muted-foreground">Not attached</span>;
+  }
   return (
-    <a
-      href={file}
-      onClick={(event) => event.preventDefault()}
+    <button
+      type="button"
+      disabled={!path}
+      onClick={() => viewDocument({ downloadPath: path, fileName: file })}
       title={file}
-      className="inline-flex items-center gap-1.5 rounded text-sm text-primary focus:outline-none focus:ring-2 focus:ring-ring"
+      className="inline-flex items-center gap-1.5 rounded text-sm text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
     >
       <FileText className="h-3.5 w-3.5 shrink-0" />
       {children}
-    </a>
+    </button>
   );
 }
 
@@ -82,7 +90,25 @@ export default function CourtFeeDetails() {
   const { id } = useParams();
   const { judicialExpenses } = useExpenses();
 
+  const dataset = useDataset(["court fees"]);
   const expense = judicialExpenses.find((e) => e.id === Number(id));
+
+  if (!expense && dataset.status !== "ready") {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-6 text-center">
+          <EmptyState>
+            {dataset.status === "loading" ? "Loading the court payment..." : "The court payments could not be loaded."}
+          </EmptyState>
+          {dataset.status === "failed" && (
+            <Button variant="outline" onClick={dataset.retry}>
+              Retry
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!expense) {
     return (
@@ -161,7 +187,7 @@ export default function CourtFeeDetails() {
                 <Fact label="Account No.">{expense.accountNo}</Fact>
               </div>
               <div className="mt-4 border-t pt-3">
-                <DocumentLink file={expense.receipt}>
+                <DocumentLink file={expense.receipt} path={expense.receiptPath}>
                   View Payment Receipt
                 </DocumentLink>
               </div>
@@ -195,11 +221,16 @@ export default function CourtFeeDetails() {
                     "text-sm font-semibold",
                     expense.status === "Approved"
                       ? "text-green-600"
+                      : expense.status === "Rejected"
+                      ? "text-red-600"
                       : "text-amber-600"
                   )}
                 >
                   {expense.status}
                 </p>
+                {expense.rejectionReason && (
+                  <p className="mt-1 text-xs text-muted-foreground">{expense.rejectionReason}</p>
+                )}
               </div>
             </div>
           </Panel>

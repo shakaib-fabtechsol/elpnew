@@ -38,6 +38,15 @@ class DemoInvoiceReader implements InvoiceReader
             ['supplier' => ['Shell Oman Marketing', 'OM1100300300', '1300300', '+968 2457 0100', 'Other'], 'invoiceNo' => 'SHL-4418-0921', 'invoiceDate' => '2026-10-01', 'purpose' => 'Fuel for court and client visits', 'vatRate' => self::VAT_RATE,
                 'items' => [['Fuel - M91', 1, 22]]],
         ],
+        // A business partner's invoice to the firm (Add Expense Request).
+        'expense' => [
+            ['supplier' => ['Omantel', 'OM1100011223', '1011223', '+968 2463 1111', 'Telecommunications'], 'invoiceNo' => 'OT-B-2026-104455', 'invoiceDate' => '2026-10-01', 'purpose' => 'Office internet and phone lines - September', 'vatRate' => self::VAT_RATE,
+                'items' => [['Business fibre 500 Mbps', 1, 45], ['Office phone lines', 3, 8.5]]],
+            ['supplier' => ['Al Maha Office Supplies LLC', 'OM1100556677', '1556677', '+968 2470 2020', 'Other'], 'invoiceNo' => 'AMS-INV-8812', 'invoiceDate' => '2026-09-28', 'purpose' => 'Stationery and printer toner', 'vatRate' => self::VAT_RATE,
+                'items' => [['A4 copy paper (box of 5 reams)', 4, 9.5], ['HP 26A toner cartridge', 2, 31]]],
+            ['supplier' => ['Nama Electricity Supply', 'OM1100900900', '1900900', '+968 8007 0008', 'Utilities'], 'invoiceNo' => 'NES-55120934', 'invoiceDate' => '2026-10-03', 'purpose' => 'Office electricity - September', 'vatRate' => self::VAT_RATE,
+                'items' => [['Electricity consumption 1,840 kWh', 1, 46]]],
+        ],
     ];
 
     public function read(UploadedFile $file, string $kind, ?array $previous = null): array

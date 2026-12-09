@@ -10,9 +10,8 @@ import SearchableSelect from "@/components/shared/SearchableSelect";
 import { RECEIVING_BANKS } from "@/lib/constants";
 import { initialBranches } from "@/pages/firm/firmData";
 import { useExpenses } from "@/lib/expenses/context";
-import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { Rial } from "@/components/shared/Rial";
-import { dayOffset, PAYMENT_METHODS } from "./expenseData";
+import { PAYMENT_METHODS } from "./expenseData";
 import {
   CASE_KINDS,
   COURT_LEVELS,
@@ -55,20 +54,15 @@ const empty = {
 
 const options = (values) => values.map((v) => ({ value: v, label: v }));
 
-/** The time of day a record is stamped with, in the format the table reads. */
-const nowTime = () =>
-  new Date().toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-
 export default function JudicialExpenseForm() {
   const navigate = useNavigate();
   const { addJudicialExpense } = useExpenses();
 
   const [draft, setDraft] = useState(empty);
   const [error, setError] = useState("");
+  // The receipt itself, uploaded with the payment.
+  const [receiptUpload, setReceiptUpload] = useState(null);
+  const [sending, setSending] = useState(false);
 
   const set = (name, value) => setDraft((prev) => ({ ...prev, [name]: value }));
   const onChange = (e) => set(e.target.name, e.target.value);
@@ -80,29 +74,27 @@ export default function JudicialExpenseForm() {
     draft.expenseType &&
     Number(draft.amount) > 0;
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    if (sending) return;
     if (!canSave) {
       setError(
         "A court payment needs a branch, the client, the case number, what it was for, and the amount."
       );
       return;
     }
-    addJudicialExpense({
+    setError("");
+    setSending(true);
+    // Saved on the server, which numbers it (CF-2026-00001), stamps who
+    // submitted it and when, and holds it Pending for the finance manager.
+    const saved = await addJudicialExpense({
       ...draft,
       amount: Number(draft.amount),
       category: JUDICIAL_CATEGORY,
-      receipt: draft.receipt || "",
-      // Raised now, and waiting on the finance manager until they say otherwise.
-      submittedBy: CURRENT_USER.name,
-      submittedAt: dayOffset(0),
-      submittedTime: nowTime(),
-      approvedBy: "",
-      approvedAt: "",
-      approvedTime: "",
-      status: "Pending",
+      receiptUpload,
     });
-    navigate("/court-fee-payments");
+    setSending(false);
+    if (saved) navigate("/court-fee-payments");
   };
 
   return (
@@ -123,7 +115,7 @@ export default function JudicialExpenseForm() {
             </p>
           </div>
         </div>
-        <Button type="submit" form="judicial-form">
+        <Button type="submit" form="judicial-form" disabled={sending}>
           <Save className="me-2 h-4 w-4" />
           Save Expense
         </Button>
@@ -255,7 +247,7 @@ export default function JudicialExpenseForm() {
               name="amount"
               type="number"
               min="0"
-              step="0.01"
+              step="0.001"
               value={draft.amount}
               onChange={onChange}
               placeholder="0"
@@ -305,7 +297,10 @@ export default function JudicialExpenseForm() {
                 <span className="truncate text-sm">{draft.receipt}</span>
                 <button
                   type="button"
-                  onClick={() => set("receipt", "")}
+                  onClick={() => {
+                    set("receipt", "");
+                    setReceiptUpload(null);
+                  }}
                   className="shrink-0 text-muted-foreground hover:text-destructive"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -319,9 +314,11 @@ export default function JudicialExpenseForm() {
                 <Input
                   type="file"
                   className="hidden"
-                  onChange={(e) =>
-                    e.target.files[0] && set("receipt", e.target.files[0].name)
-                  }
+                  onChange={(e) => {
+                    if (!e.target.files[0]) return;
+                    set("receipt", e.target.files[0].name);
+                    setReceiptUpload(e.target.files[0]);
+                  }}
                 />
               </label>
             )}

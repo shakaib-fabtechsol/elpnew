@@ -51,8 +51,8 @@ function NotificationToggle({ id, icon, label, value, onChange }) {
 
 export default function ContactSection({ formData, onChange, onSelectChange }) {
   return (
-    // Three to a row, the width every form in the system is laid out on.
-    <div className="form-grid form-grid-3">
+    // Four to a row, the width every form in the system is laid out on.
+    <div className="form-grid">
       {/* Mobile - the country code is picked, not typed into the number */}
       <div className="form-field space-y-2">
         <Label htmlFor="mobile">Mobile Number</Label>
@@ -82,7 +82,7 @@ export default function ContactSection({ formData, onChange, onSelectChange }) {
       </div>
 
       {/* Communication Methods */}
-      <div className="space-y-2 sm:col-span-2 lg:col-span-4">
+      <div className="span-12 space-y-2">
         <p className="text-sm font-semibold text-primary">
           Communication Methods
         </p>

@@ -43,7 +43,12 @@ class ClientResource extends ApiResource
         return $extra;
     }
 
-    /** Paid and unpaid, as the Invoices column shows them: a part-paid invoice counts as unpaid, for its balance. */
+    /**
+     * Paid and unpaid, as the Invoices column shows them. The paid count is
+     * the invoices settled in full; the paid amount is every payment actually
+     * collected, part payments on unpaid invoices included. A part-paid
+     * invoice counts as unpaid, for its balance.
+     */
     private function invoiceTotals(): array
     {
         $invoices = $this->relationLoaded('invoices') ? $this->invoices : $this->invoices()->get();
@@ -52,7 +57,7 @@ class ClientResource extends ApiResource
 
         return [
             'paidCount' => $paid->count(),
-            'paidAmount' => round($paid->sum(fn (ClientInvoice $invoice) => (float) $invoice->amount), 3),
+            'paidAmount' => round($invoices->sum(fn (ClientInvoice $invoice) => min((float) $invoice->paid_amount, (float) $invoice->amount)), 3),
             'unpaidCount' => $unpaid->count(),
             'unpaidAmount' => round($unpaid->sum(fn (ClientInvoice $invoice) => $invoice->unpaid()), 3),
         ];

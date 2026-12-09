@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import useFocusRecord from "@/lib/useFocusRecord";
 import { useState } from "react";
 import { PayeeFacts } from "@/components/shared/RequestSheet";
@@ -466,7 +467,7 @@ export default function BonusSection({
             }}
           />
 
-          <div className={cn("grid gap-4", amending && "md:grid-cols-[1fr_3fr]")}>
+          <div className="form-grid items-start">
             {amending && (
               <div className="form-field space-y-2">
                 <FieldLabel htmlFor="bonus-approved" required>
@@ -488,7 +489,7 @@ export default function BonusSection({
                 )}
               </div>
             )}
-            <div className="space-y-2">
+            <div className="span-12 space-y-2">
               <FieldLabel htmlFor="bonus-decision-comment" required={refusing}>
                 {refusing ? "Reason for Rejection" : "Management Comment"}
               </FieldLabel>
@@ -659,7 +660,7 @@ export default function BonusSection({
             </h3>
             {/* Each field sits in a cell of its own - the form's fields bring
                 their twelve-column spans, which mean nothing outside that grid. */}
-            <div className="grid items-start gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,7fr)]">
+            <div className="form-grid items-start">
               <div className="space-y-4">
                 <div className="flex items-end gap-3">
                   <div className="min-w-0 flex-1">
@@ -673,23 +674,15 @@ export default function BonusSection({
                     />
                   </div>
                   {/* The supporting document, beside what it supports. */}
-                  <label
-                    className="flex h-[42px] w-14 shrink-0 cursor-pointer items-center justify-center rounded-lg border bg-blue-50/60 text-primary transition-colors hover:bg-blue-50 focus-within:ring-2 focus-within:ring-ring"
+                  <FileDrop
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onFiles={([file]) => file && setAttachment(file)}
+                    label="Upload supporting document"
                     title={attachedName || "Upload supporting document"}
+                    className="flex h-[42px] w-14 shrink-0 items-center justify-center rounded-lg border bg-blue-50/60 text-primary"
                   >
                     <CloudUpload className="size-6" aria-hidden="true" />
-                    <span className="sr-only">Upload supporting document</span>
-                    <input
-                      type="file"
-                      className="sr-only"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (file) setAttachment(file);
-                      }}
-                    />
-                  </label>
+                  </FileDrop>
                 </div>
                 {attachedName && (
                   <p className="flex items-center gap-1.5 text-sm text-primary">
@@ -730,7 +723,7 @@ export default function BonusSection({
                 </Field>
               </div>
 
-              <div>
+              <div className="span-12">
                 <Field id="bonus-comment" label="Employee Comment" required>
                   <Textarea
                     id="bonus-comment"

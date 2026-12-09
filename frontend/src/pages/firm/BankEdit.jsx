@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import { useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { useNavigate, useParams } from "react-router-dom";
@@ -194,25 +195,9 @@ export default function BankEdit() {
                       <span className="sr-only">Logo attached. Remove it.</span>
                     </Button>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="shrink-0"
-                      title="Upload bank logo"
-                      asChild
-                    >
-                      <label className="cursor-pointer">
-                        <UploadIcon className="h-4 w-4" />
-                        <span className="sr-only">Upload bank logo</span>
-                        <Input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => readLogo(e.target.files[0])}
-                        />
-                      </label>
-                    </Button>
+                    <UploadIconButton label="Upload bank logo" accept="image/*" onFile={readLogo}>
+                      <UploadIcon className="h-4 w-4" />
+                    </UploadIconButton>
                   )}
                 </div>
               </div>

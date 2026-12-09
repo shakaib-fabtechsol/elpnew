@@ -1,8 +1,6 @@
 // Records the expense pages link against, the general invoices, and the
 // approval workflow those invoices travel through.
 
-import { dayOffset } from "@/pages/firm/firmData";
-
 export { dayOffset, daysUntil, formatDate, money } from "@/pages/firm/firmData";
 
 /** Registered fixed assets. A fixed-asset expense attaches to one of these. */
@@ -67,36 +65,6 @@ export const CREATOR_ROLES = [
 
 export const firstReviewFor = (creatorRole) =>
   CREATOR_ROLES.find((r) => r.key === creatorRole)?.firstReview || "accountant";
-
-/**
- * A filled-in form, turned into the request that goes for approval.
- *
- * The route it takes is decided by the raiser's own role rather than asked
- * for on the form - an admin-raised request skips the accountant entirely.
- * Two pages raise these now, the requests page and a supplier's own, so the
- * rule lives here instead of being written out on each of them.
- */
-export function submittedRequest(invoice, user) {
-  const creatorRole = user.role === "admin" ? "admin" : "employee";
-  return {
-    ...invoice,
-    creatorRole,
-    createdBy: user.name,
-    status: firstReviewFor(creatorRole),
-    payments: [],
-    history: [
-      {
-        at: dayOffset(0),
-        by: user.name,
-        action:
-          creatorRole === "admin"
-            ? "Submitted by Admin - accountant step skipped"
-            : "Submitted",
-        reason: "",
-      },
-    ],
-  };
-}
 
 /* ------------------------------------------------------ accountant review */
 
@@ -166,31 +134,11 @@ export const FINANCE_ACTIONS = [
 /* ------------------------------------------------------- request numbers */
 
 /**
- * The number a request is chased by while it is in flight - REQ 4/2026 and so
- * on, restarting each year.
- *
- * It is not the expense number. The expense keeps `reference` for good; this
- * only exists while somebody still has to act, and is dropped the moment the
- * payment goes through, so a settled expense cannot be quoted by a number that
- * no longer means anything.
+ * A request is chased by its request number - REQ 4/2026 and so on,
+ * restarting each year - while it is in flight. The server hands it out and
+ * drops it the moment the payment goes through in full; the expense keeps
+ * `reference` (GIN-2026-001) for good.
  */
-export const formatRequestNo = (serial, year) =>
-  "REQ " + serial + "/" + year;
-
-export function nextRequestNo(invoices, date = dayOffset(0)) {
-  const year = Number(String(date).slice(0, 4));
-  const used = invoices
-    .map((i) => i.requestNo)
-    .filter(Boolean)
-    .map((no) => {
-      const [serial, of] = no.replace("REQ ", "").split("/");
-      return Number(of) === year ? Number(serial) : 0;
-    });
-  return formatRequestNo(Math.max(0, ...used) + 1, year);
-}
-
-/** Nothing is left to chase once the money has gone out in full. */
-export const requestClosed = (status) => status === "paid";
 
 /* --------------------------------------------------------- expense records */
 
@@ -236,9 +184,7 @@ function trackingOf(invoice) {
   const last = (test) => [...invoice.history].reverse().find(test) || null;
 
   const requested = invoice.history[0] || null;
-  const accountant = find(
-    (h) => /accountant/i.test(h.by) && /approv/i.test(h.action)
-  );
+  const accountant = find((h) => /Approved by Accountant/i.test(h.action));
   const finance = last((h) => /Approved for Payment/i.test(h.action));
   const paid = last((h) => /payment (processed|recorded)/i.test(h.action));
 
@@ -474,16 +420,9 @@ export function settlementStatus(invoice) {
 
 /* ------------------------------------------------------- general invoices */
 
+/** Payment requests, filled from the server at sign-in (lib/api/modules/expenses.js). */
 export const initialInvoices = [];
 
-/**
- * Court fee payment requests.
- *
- * These are raised against a case file rather than a supplier invoice, so
- * they are counted on the requests page but not listed there - their table is
- * designed with the case file it belongs to.
- */
-export const courtFeeRequests = [];
 
 /** Expenses recorded outside General Invoices, on their own record pages. */
 export const initialExpenses = [];

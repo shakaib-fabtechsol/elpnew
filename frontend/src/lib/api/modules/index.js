@@ -17,3 +17,4 @@ import "./generalRequests";
 import "./circulars";
 import "./documents";
 import "./firm";
+import "./expenses";

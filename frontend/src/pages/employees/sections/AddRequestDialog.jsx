@@ -246,7 +246,6 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
     const timer = setTimeout(() => setNotice(""), 2000);
     return () => clearTimeout(timer);
   }, [notice]);
-  const fileRef = useRef(null);
   const opener = useRef(null);
 
   const restore = (kept) => {
@@ -275,9 +274,12 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   const restoredText = useRef(null);
 
   // Opening the window picks up the draft kept for this employee, if any.
+  // Closed any way at all - Cancel, the X, Escape, or the page closing it -
+  // nothing typed is kept: only Save as Draft keeps a request (SADEED's rule).
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
+    if (!open) reset();
     if (open) {
       const kept = readDraft(employeeId);
       if (kept) {
@@ -477,11 +479,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   const accepted = pickFile(picked);
                   if (accepted) setFile(accepted);
                 }}
-                onClearFile={() => {
-                  setFile(null);
-                  if (fileRef.current) fileRef.current.value = "";
-                }}
-                fileRef={fileRef}
+                onClearFile={() => setFile(null)}
                 busy={busy}
               />
             )}
@@ -585,7 +583,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
                     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                       <div className="min-w-0 space-y-4">
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                           {formFields(draft).map((field) => (
                             <FormField
                               key={field.key}
@@ -634,6 +632,11 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
                 </button>
                 <div className="ms-auto flex items-center gap-3">
+                  {/* The one way to keep what was written for later. */}
+                  <Button type="button" variant="cancel" onClick={saveDraft} disabled={!text.trim() || Boolean(busy)}>
+                    <Save aria-hidden="true" />
+                    Save as Draft
+                  </Button>
                   <Button type="button" variant="cancel" onClick={close}>
                     Cancel
                   </Button>
@@ -692,7 +695,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
       <Dialog open={open && !created} onOpenChange={(next) => !next && close()}>
         <DialogContent
           hideClose
-          className="max-h-[94vh] w-[min(1120px,96vw)] max-w-none gap-0 overflow-y-auto p-0"
+          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none gap-0 overflow-y-auto p-0"
           // A click outside must not throw away a request half written.
           onInteractOutside={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
@@ -786,8 +789,7 @@ function StepBar() {
   );
 }
 
-function SmartDescribe({ text, onText, file, onFile, onClearFile, fileRef, busy }) {
-  const [dragging, setDragging] = useState(false);
+function SmartDescribe({ text, onText, file, onFile, onClearFile, busy }) {
   return (
     <div className="space-y-4 rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white p-5">
       <div className="flex items-start gap-3">
@@ -823,46 +825,24 @@ function SmartDescribe({ text, onText, file, onFile, onClearFile, fileRef, busy 
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            onFile(event.dataTransfer.files?.[0]);
-          }}
-          className={cn(
-            "flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center",
-            dragging ? "border-blue-500 bg-blue-50" : "border-slate-300 bg-card"
-          )}
+        {/* The whole card opens the file picker, and takes a file dropped
+            on it. */}
+        <FileDrop
+          as="div"
+          accept=".pdf,.jpg,.jpeg,.png"
+          disabled={Boolean(busy)}
+          onFiles={(files) => onFile(files[0])}
+          label="Upload a document"
+          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-card px-4 py-5 text-center"
         >
           <CloudUpload className="size-8 text-blue-600" strokeWidth={1.5} aria-hidden="true" />
           <p className="font-bold text-primary">Upload Document(s)</p>
           <p className="text-sm text-primary/75">
-            Drag &amp; drop files here or{" "}
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={Boolean(busy)}
-              className="font-semibold text-record-link hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              click to browse
-            </button>
+            Drag &amp; drop files here or <span className="font-semibold text-record-link">click to browse</span>
           </p>
           <p className="text-xs text-muted-foreground">PDF, JPG, PNG (Max 10 MB each)</p>
-          <input
-            ref={fileRef}
-            type="file"
-            className="sr-only"
-            accept=".pdf,.jpg,.jpeg,.png"
-            aria-label="Upload a document"
-            onChange={(event) => onFile(event.target.files?.[0])}
-          />
           {file && <FileChip name={file.name} onRemove={onClearFile} />}
-        </div>
+        </FileDrop>
 
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
           <p className="mb-3 flex items-center gap-2 font-bold text-primary">
@@ -978,7 +958,7 @@ function FormField({ field, values, onChange, error, disabled }) {
   // The client's design: the label over the box, and the field's mark inside it.
   const mark = <Icon className="size-[18px] shrink-0 text-primary/70" strokeWidth={1.6} aria-hidden="true" />;
   return (
-    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
+    <div className={cn("min-w-0", wide && "sm:col-span-2 lg:col-span-4")}>
       <div className="form-field min-w-0 space-y-1.5">
         <label htmlFor={id} className="block text-sm font-semibold text-primary">
           {field.label}

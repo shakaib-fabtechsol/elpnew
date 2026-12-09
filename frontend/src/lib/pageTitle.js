@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { placeOf } from "./navigation";
+import { placeOf, subPageOf } from "./navigation";
 
 /**
  * The browser tab's title for each page: "Page | SADEED", or
  * "Page · Section | SADEED" where the page sits inside a section with its
- * own menu (Banking). Pages under a header tab take the tab's name, so a tab
- * added to the navigation is named here without a line of its own; the
+ * own menu (Banking). Pages under a header tab take the tab's name - or the
+ * name of the page inside it, where the tab holds several (Taxes > VAT) - so
+ * a tab added to the navigation is named here without a line of its own; the
  * pages that are not tabs - a record, an add form, the reader's own pages -
  * are listed below.
  *
@@ -73,7 +74,8 @@ const PAGES = [
 /** The tab title for an address. */
 export function pageTitle(pathname) {
   const listed = PAGES.find(([pattern]) => pattern.test(pathname));
-  const name = listed ? listed[1] : placeOf(pathname)?.tab.name;
+  const place = listed ? null : placeOf(pathname);
+  const name = listed ? listed[1] : subPageOf(pathname, place?.tab)?.name || place?.tab.name;
   return name ? name + " | " + APP : APP;
 }
 

@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import useFocusRecord from "@/lib/useFocusRecord";
 import {
   useState } from "react";
@@ -817,10 +818,11 @@ export default function AssistanceSection({
               </span>
               Request Details
             </h3>
-            {/* One row: the type with its paper beside it, the amount, and why.
-                Each sits in a cell of its own - the form's fields bring their
-                twelve-column spans, which mean nothing outside that grid. */}
-            <div className="grid items-start gap-4 md:grid-cols-3">
+            {/* The type with its paper beside it and the amount, then why on a
+                row of its own. Each sits in a cell of its own - the form's
+                fields bring their twelve-column spans, which mean nothing
+                outside that grid. */}
+            <div className="form-grid items-start">
               <div className="flex items-end gap-2">
                 <div className="min-w-0 flex-1">
                   <Choice
@@ -833,23 +835,15 @@ export default function AssistanceSection({
                   />
                 </div>
                 {/* The supporting document, beside what it supports. */}
-                <label
-                  className="flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-lg border bg-blue-50/60 text-primary transition-colors hover:bg-blue-50 focus-within:ring-2 focus-within:ring-ring"
+                <FileDrop
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onFiles={([file]) => file && setProof(file)}
+                  label="Upload supporting document"
                   title={proof ? proof.name : "Upload supporting document"}
+                  className="flex size-[42px] shrink-0 items-center justify-center rounded-lg border bg-blue-50/60 text-primary"
                 >
                   <CloudUpload className="size-6" aria-hidden="true" />
-                  <span className="sr-only">Upload supporting document</span>
-                  <input
-                    type="file"
-                    className="sr-only"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (file) setProof(file);
-                    }}
-                  />
-                </label>
+                </FileDrop>
               </div>
 
               <div>
@@ -870,7 +864,7 @@ export default function AssistanceSection({
                 </Field>
               </div>
 
-              <div>
+              <div className="span-12">
                 <Field id="assistance-notes" label="Employee Comment" required>
                   <Textarea
                     id="assistance-notes"

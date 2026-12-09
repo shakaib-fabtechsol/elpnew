@@ -203,6 +203,23 @@ export default function DataTable({
     observer.observe(toolbar);
     return () => observer.disconnect();
   }, [freezeHeader]);
+  // Wider than its card (many columns, a narrow screen): a frozen table can
+  // no longer be left unboxed, or its right-hand columns are cut off. It
+  // then scrolls sideways in a box of its own, held under the frozen toolbar
+  // and no taller than the screen, with its headings held at the box's top.
+  const tableRef = useRef(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const table = tableRef.current;
+    const box = table?.parentElement;
+    if (!freezeHeader || !table || !box) return;
+    const measure = () => setWide(table.offsetWidth > box.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(table);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [freezeHeader]);
   const [columnFilters, setColumnFilters] = useState({});
 
   /**
@@ -392,7 +409,12 @@ export default function DataTable({
         className={cn(freezeHeader && "sticky z-20 bg-card")}
         style={freezeHeader ? { top: APP_HEADER } : undefined}
       >
-      <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 border-b border-container-border p-3">
+      {/* One row, every control the same 42px height and centred on the
+          same line, the same gap between each: the search, the view
+          controls and the add button. The search gives up width before
+          anything wraps; only on a narrow screen do the controls go to a
+          second line, and they stay centred there too. */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-container-border p-3">
 
         {/*
           SADEED's approved search layout - the same on every page, whatever
@@ -400,18 +422,32 @@ export default function DataTable({
           Columns, then rows per page, then Excel, each group set apart by a
           thin rule.
         */}
-        <AiSearch
-          value={searchValue}
-          onChange={handleSearch}
-          placeholder={searchPlaceholder}
-          className={searchClassName}
-        />
+        <div
+          className={cn(
+            "w-full sm:w-96 lg:w-[30rem]",
+            searchClassName
+              ? "sm:flex-none"
+              : "sm:w-auto sm:min-w-[16rem] sm:max-w-[30rem] sm:flex-[1_1_16rem] lg:w-auto",
+            searchClassName
+          )}
+        >
+          <AiSearch
+            value={searchValue}
+            onChange={handleSearch}
+            placeholder={searchPlaceholder}
+            className="w-full sm:w-full lg:w-full"
+          />
+        </div>
 
-        <div className="flex flex-1 flex-wrap items-center gap-3">
+        {/* The controls sit on the toolbar's own row, so they line up with
+            the search rather than wrapping as a block of their own. */}
+        <div className="contents">
           {filters && (
             <>
               <ToolbarRule />
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">{filters}</div>
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&>button]:h-[42px] [&>[role=combobox]]:h-[42px] [&>*>button]:h-[42px]">
+                {filters}
+              </div>
             </>
           )}
 
@@ -575,13 +611,13 @@ export default function DataTable({
           {(onAdd || moreAdds.length > 0) && !addPanel && (
             <div className="ms-auto flex shrink-0 items-center gap-2">
               {moreAdds.map((action) => (
-                <Button key={action.label} type="button" variant="add" onClick={action.onClick}>
+                <Button key={action.label} type="button" variant="add" className="h-[42px]" onClick={action.onClick}>
                   <Plus className="me-2 h-4 w-4" />
                   {action.label}
                 </Button>
               ))}
               {onAdd && (
-                <Button type="button" variant="add" onClick={onAdd}>
+                <Button type="button" variant="add" className="h-[42px]" onClick={onAdd}>
                   <Plus className="me-2 h-4 w-4" />
                   {addLabel}
                 </Button>
@@ -662,7 +698,9 @@ export default function DataTable({
                 that scrolls - even only sideways - is what a sticky heading
                 sticks to, so on a wide screen the table is left unboxed. On a
                 narrow one it still scrolls sideways, and the headings go with
-                the page there rather than cut the table off. */}
+                the page there rather than cut the table off. A table wider than
+                its card (see `wide`) gets a box of its own the height of the
+                screen, so it scrolls sideways and its headings still hold. */}
             <Scroller className="w-full">
               {/* The frame every table in the system is drawn in: a rule under
                   each row and none between columns, a tinted single-line
@@ -671,16 +709,22 @@ export default function DataTable({
                   card's own rounded border - a second, square one inside it
                   shows through at the corners. */}
               <Table
+                ref={tableRef}
                 className="table-hover-lines"
                 wrapperClassName={
-                  freezeHeader ? "lg:overflow-visible" : "max-h-[min(70vh,720px)]"
+                  !freezeHeader ? "max-h-[min(70vh,720px)]" : wide ? undefined : "lg:overflow-visible"
+                }
+                wrapperStyle={
+                  freezeHeader && wide
+                    ? { maxHeight: "calc(100vh - " + APP_HEADER + " - " + toolbarHeight + "px - 16px)" }
+                    : undefined
                 }
               >
                 <TableHeader>
                   <TableRow
                     className="sticky top-0 z-10 bg-table-head shadow-[0_1px_0_0_var(--container-border)] hover:bg-table-head"
                     style={
-                      freezeHeader ? { top: "calc(" + APP_HEADER + " + " + toolbarHeight + "px)" } : undefined
+                      freezeHeader && !wide ? { top: "calc(" + APP_HEADER + " + " + toolbarHeight + "px)" } : undefined
                     }
                   >
                     {shownColumns.map((column) => (

@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import useFocusRecord from "@/lib/useFocusRecord";
 import {
   useState } from "react";
@@ -752,10 +753,10 @@ export default function SalariesSection({
               </div>
             </Bordered>
 
-            {/* What goes onto the pay and what comes off it, side by side. */}
-            <div className="form-grid form-grid-2">
+            {/* What goes onto the pay, then what comes off it. */}
+            <div className="space-y-5">
               <Bordered title="Earnings">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="form-grid">
                   <Amount
                     id="pay-basic"
                     label="Basic Salary"
@@ -775,7 +776,7 @@ export default function SalariesSection({
               </Bordered>
 
               <Bordered title="Deductions" held>
-                <div className="form-grid form-grid-2">
+                <div className="form-grid">
                   <Amount
                     id="pay-loan"
                     label="Loan Installment"
@@ -929,26 +930,9 @@ export default function SalariesSection({
                         </span>
                       </Button>
                     ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="shrink-0"
-                        title="Upload transfer receipt"
-                        asChild
-                      >
-                        <label className="cursor-pointer">
-                          <UploadIcon className="h-4 w-4" />
-                          <span className="sr-only">Upload transfer receipt</span>
-                          <Input
-                            type="file"
-                            className="hidden"
-                            onChange={(e) =>
-                              e.target.files[0] && setReceipt(e.target.files[0])
-                            }
-                          />
-                        </label>
-                      </Button>
+                      <UploadIconButton label="Upload transfer receipt" onFile={setReceipt}>
+                        <UploadIcon className="h-4 w-4" />
+                      </UploadIconButton>
                     )}
                   </div>
                 </div>

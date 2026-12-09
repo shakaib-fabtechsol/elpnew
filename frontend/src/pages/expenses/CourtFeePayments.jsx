@@ -8,6 +8,8 @@ import PageHeader from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
 import { Briefcase, FileText } from "lucide-react";
 import { useExpenses } from "@/lib/expenses/context";
+import { viewDocument } from "@/lib/api/modules/documents";
+import useDataset from "@/lib/api/useDataset";
 import { judicialTotals } from "./judicialData";
 import { formatDate, money } from "./expenseData";
 
@@ -45,25 +47,24 @@ function Stamp({ label, name, date, time }) {
 }
 
 /**
- * A document the row carries.
- *
- * Nothing is uploaded yet, so the link is held rather than followed - the
- * name is in the tooltip so it is still possible to tell which file is meant.
+ * A document the row carries, opened from the server with the signed-in
+ * person's token. One that was never uploaded says so.
  */
-function DocumentLink({ file, children }) {
+function DocumentLink({ file, path, children }) {
   if (!file) {
     return <span className="block text-muted-foreground">Not attached</span>;
   }
   return (
-    <a
-      href={file}
-      onClick={(event) => event.preventDefault()}
+    <button
+      type="button"
+      disabled={!path}
+      onClick={() => viewDocument({ downloadPath: path, fileName: file })}
       title={file}
-      className="inline-flex items-center gap-1.5 rounded text-primary focus:outline-none focus:ring-2 focus:ring-ring"
+      className="inline-flex items-center gap-1.5 rounded text-sm text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
     >
       <FileText className="h-3.5 w-3.5 shrink-0" />
       {children}
-    </a>
+    </button>
   );
 }
 
@@ -78,6 +79,8 @@ function DocumentLink({ file, children }) {
 export default function CourtFeePayments() {
   const navigate = useNavigate();
   const { judicialExpenses } = useExpenses();
+  // Loaded at sign-in: skeleton rows while it lands, Retry if it failed.
+  const dataset = useDataset(["court fees"]);
 
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
@@ -191,7 +194,7 @@ export default function CourtFeePayments() {
           </div>
           <div className="space-y-1 pt-2 text-xs">
             <p className="text-muted-foreground">Payment Receipt:</p>
-            <DocumentLink file={row.receipt}>View Payment Receipt</DocumentLink>
+            <DocumentLink file={row.receipt} path={row.receiptPath}>View Payment Receipt</DocumentLink>
           </div>
         </div>
       ),
@@ -237,7 +240,7 @@ export default function CourtFeePayments() {
             <span
               className={cn(
                 "font-semibold",
-                row.status === "Approved" ? "text-green-600" : "text-amber-600"
+                row.status === "Approved" ? "text-green-600" : row.status === "Rejected" ? "text-red-600" : "text-amber-600"
               )}
             >
               {row.status}
@@ -275,6 +278,7 @@ export default function CourtFeePayments() {
       <Card>
         <CardContent className="p-4 sm:p-6">
           <DataTable
+            dataset={dataset}
             columns={columns}
             data={judicialExpenses}
             searchPlaceholder="Ask anything..."

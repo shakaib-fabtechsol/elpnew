@@ -200,7 +200,7 @@ function AssetExpenseForm({ asset, suppliers, onCancel, onSave }) {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 sm:gap-6">
+        <div className="form-grid">
           <TextField
             id="assetExpenseInvoiceNo"
             label="Invoice Number"
@@ -638,7 +638,7 @@ export default function AssetDetails() {
 
                   <Panel title="Documents" icon={FileText}>
                     <div className="space-y-4">
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,24rem)_auto] sm:items-end">
+                      <div className="form-grid items-end">
                         <TextField
                           id="assetDocumentName"
                           label="Document Name"
@@ -658,7 +658,7 @@ export default function AssetDetails() {
                           variant="outline"
                           onClick={addDocument}
                           disabled={!documentName.trim() || !documentFile}
-                          className="sm:justify-self-start"
+                          className="justify-self-start"
                         >
                           <Plus className="me-2 h-4 w-4" />
                           Add Document
@@ -748,7 +748,7 @@ export default function AssetDetails() {
 
               {section === "depreciation" && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+                  <div className="form-grid">
                     <Choice
                       id="assetDepreciationMethod"
                       label="Depreciation Method"

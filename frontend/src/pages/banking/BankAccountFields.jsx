@@ -1,3 +1,4 @@
+import { UploadIconButton } from "@/components/shared/FileDrop";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,25 +75,15 @@ export default function BankAccountFields({ draft, set }) {
               <span className="sr-only">Logo attached. Remove it.</span>
             </Button>
           ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="shrink-0"
+            <UploadIconButton
+              accept="image/*"
               title="Upload bank logo"
-              asChild
+              label="Upload bank logo"
+              className="shrink-0"
+              onFile={(file) => readLogo(file, set)}
             >
-              <label className="cursor-pointer">
-                <UploadIcon className="h-4 w-4" />
-                <span className="sr-only">Upload bank logo</span>
-                <Input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => readLogo(e.target.files[0], set)}
-                />
-              </label>
-            </Button>
+              <UploadIcon className="h-4 w-4" />
+            </UploadIconButton>
           )}
         </div>
       </div>

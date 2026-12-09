@@ -445,8 +445,6 @@ export function PartnerFields({ draft, set, errors = {}, paperFor = () => null, 
         <Field label="IBAN Number" required error={errors.iban}>
           {eye("iban", text("iban", "Enter IBAN number"))}
         </Field>
-      </div>
-      <div className="grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-5">
         <Field label="SWIFT/BIC" error={errors.swift}>
           {eye("swift", text("swift", "Enter SWIFT/BIC (optional)"))}
         </Field>

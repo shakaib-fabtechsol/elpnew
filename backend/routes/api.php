@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\CircularInsightController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommissionController;
 use App\Http\Controllers\Api\CorrectionRequestController;
+use App\Http\Controllers\Api\CourtFeeController;
 use App\Http\Controllers\Api\EmployeeAssetController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EmployeeDocumentController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Api\EmployeeManagementController;
 use App\Http\Controllers\Api\EmployeePaperController;
 use App\Http\Controllers\Api\EmployeePermissionController;
 use App\Http\Controllers\Api\EntitlementRequestController;
+use App\Http\Controllers\Api\FinancialRequestController;
 use App\Http\Controllers\Api\FirmBankAccountController;
 use App\Http\Controllers\Api\FirmProfileController;
 use App\Http\Controllers\Api\GeneralRequestController;
@@ -32,6 +34,8 @@ use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
 use App\Http\Controllers\Api\OffboardingController;
+use App\Http\Controllers\Api\PaymentRequestController;
+use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
 use App\Http\Controllers\Api\SalaryPaymentController;
 use App\Http\Controllers\Api\SmartAddController;
@@ -173,6 +177,30 @@ Route::prefix('v1')->group(function () {
             Route::get("$uri/{id}/history", [$controller, 'history'])->whereNumber('id');
         }
 
+        // Finance > Financial Requests: every money request above, in one list.
+        Route::get('financial-requests', FinancialRequestController::class);
+
+        // Finance > Payment Requests and Pending Disbursements: partners' invoices raised for payment.
+        Route::get('payment-requests', [PaymentRequestController::class, 'index']);
+        Route::post('payment-requests', [PaymentRequestController::class, 'store']);
+        Route::get('payment-requests/{paymentRequest}', [PaymentRequestController::class, 'show'])->whereNumber('paymentRequest');
+        Route::post('payment-requests/{paymentRequest}/approve', [PaymentRequestController::class, 'approve'])->whereNumber('paymentRequest');
+        Route::post('payment-requests/{paymentRequest}/return', [PaymentRequestController::class, 'returnForCorrection'])->whereNumber('paymentRequest');
+        Route::post('payment-requests/{paymentRequest}/reject', [PaymentRequestController::class, 'reject'])->whereNumber('paymentRequest');
+        Route::post('payment-requests/{paymentRequest}/pay', [PaymentRequestController::class, 'pay'])->whereNumber('paymentRequest');
+        Route::post('payment-requests/{paymentRequest}/payments', [PaymentRequestController::class, 'recordPayment'])->whereNumber('paymentRequest');
+        Route::post('payment-requests/{paymentRequest}/resubmit', [PaymentRequestController::class, 'resubmit'])->whereNumber('paymentRequest');
+        Route::get('payment-requests/{paymentRequest}/invoice', [PaymentRequestController::class, 'invoice'])->whereNumber('paymentRequest');
+        Route::get('payment-requests/{paymentRequest}/payments/{payment}/document', [PaymentRequestController::class, 'paymentDocument'])->whereNumber(['paymentRequest', 'payment']);
+
+        // Court Fee Payments: what the firm pays the courts on a case's behalf.
+        Route::get('court-fees', [CourtFeeController::class, 'index']);
+        Route::post('court-fees', [CourtFeeController::class, 'store']);
+        Route::get('court-fees/{courtFee}', [CourtFeeController::class, 'show'])->whereNumber('courtFee');
+        Route::post('court-fees/{courtFee}/approve', [CourtFeeController::class, 'approve'])->whereNumber('courtFee');
+        Route::post('court-fees/{courtFee}/reject', [CourtFeeController::class, 'reject'])->whereNumber('courtFee');
+        Route::get('court-fees/{courtFee}/receipt', [CourtFeeController::class, 'receipt'])->whereNumber('courtFee');
+
         Route::post('loans/{id}/installments', [LoanController::class, 'recordInstallment'])->whereNumber('id');
         Route::post('invoices/analyze', InvoiceAnalysisController::class)->middleware('throttle:30,1');
 
@@ -235,6 +263,12 @@ Route::prefix('v1')->group(function () {
         Route::post('general-requests', [GeneralRequestController::class, 'store']);
         Route::get('general-requests/{id}', [GeneralRequestController::class, 'show'])->whereNumber('id');
         Route::post('general-requests/{id}/decision', [GeneralRequestController::class, 'decide'])->whereNumber('id');
+
+        /* ------------------------------------------------- Finance > Payroll */
+        Route::get('payroll', [PayrollController::class, 'show']);
+        Route::post('payroll/calculate', [PayrollController::class, 'calculate']);
+        Route::post('payroll/approve', [PayrollController::class, 'approve']);
+        Route::post('payroll/pay', [PayrollController::class, 'pay']);
 
         /* -------------------------------------------------------- salaries */
         Route::get('salaries', [SalaryPaymentController::class, 'index']);
