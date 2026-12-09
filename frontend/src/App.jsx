@@ -72,6 +72,7 @@ import OffboardingCase from "@/pages/offboarding/OffboardingCase";
 
 // Finance Module
 import InvoicesList from "@/pages/finance/InvoicesList";
+import NotFound from "@/pages/errors/NotFound";
 import BankingPage from "@/pages/banking/BankingPage";
 import FinancialRequests from "@/pages/finance/FinancialRequests";
 import AccountingSection, { AccountingHome } from "@/pages/finance/AccountingSection";
@@ -228,6 +229,8 @@ function App() {
 
               {/* Archive - placeholder */}
               <Route path="archive" element={<Dashboard />} />
+              {/* Any other address: a page that says so, not a blank screen. */}
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
           </ViolationsProvider>
