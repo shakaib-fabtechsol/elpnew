@@ -43,7 +43,7 @@ const columns = [
     // A case still running says nothing beside its number; a closed one says
     // so, which is why there is no status column of its own.
     key: "case_no",
-    header: "Case No.",
+    header: "File No.",
     width: "12%",
     cellClassName: "text-start font-medium",
     exportValue: (row) => row.case_no + " (" + row.status + ")",
