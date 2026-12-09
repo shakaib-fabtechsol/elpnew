@@ -52,6 +52,12 @@ class CourtFee extends Model
         ];
     }
 
+    /** Who raised it. */
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);

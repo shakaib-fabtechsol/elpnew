@@ -180,9 +180,10 @@ class FinancialRequestController extends Controller
 
         return CourtFee::query()
             ->visibleTo($user)
-            ->with('client')
+            ->with(['client', 'submitter.employee'])
             ->get()
             ->map(function (CourtFee $fee): array {
+                $employee = $fee->submitter?->employee;
                 $stage = match ($fee->status) {
                     'Approved' => 'approved',
                     'Rejected' => 'rejected',
@@ -199,9 +200,15 @@ class FinancialRequestController extends Controller
                     'typeLabel' => $kind === 'litigation' ? 'Litigation Expense' : 'Court Fee',
                     'description' => implode(' · ', array_filter([$fee->expense_type, $fee->case_no ? 'Case '.$fee->case_no : null])),
                     'beneficiary' => $fee->court ?? '',
-                    'feeKind' => $fee->subcategory ?: $fee->expense_type,
-                    'employee' => ['id' => null, 'empNo' => '', 'name' => $fee->submitted_by_name ?? '', 'department' => ''],
-                    'branch' => $fee->branch,
+                    // The fee itself under the court's name (the sheet's "Case Filing Fee").
+                    'feeKind' => $fee->expense_type ?: $fee->subcategory,
+                    'employee' => [
+                        'id' => $employee?->id,
+                        'empNo' => $employee?->emp_no ?? '',
+                        'name' => $fee->submitted_by_name ?? '',
+                        'department' => $employee?->department ?? '',
+                    ],
+                    'branch' => $fee->branch ?: $employee?->branch,
                     'requestDate' => $this->day($fee->submitted_at?->timezone(config('app.timezone'))),
                     'requestedAmount' => (float) $fee->amount,
                     'approvedAmount' => $stage === 'approved' ? (float) $fee->amount : null,
