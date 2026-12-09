@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 // Amounts here are read against invoices, so they carry the currency and fils.
 import { money as omr } from "@/lib/money";
+import { viewDocument } from "@/lib/api/modules/documents";
 import { findType, linkLabel } from "./links";
 import { settlement, formatDate } from "./expenseData";
 
@@ -147,6 +148,22 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
               )}
             </Line>
           )}
+          {row.source === "expense" && row.receipt && (
+            <Line label="Receipt:">
+              {/* Kept on the server; fetched with the person's token. */}
+              <button
+                type="button"
+                disabled={!row.receiptPath}
+                onClick={() =>
+                  viewDocument({ downloadPath: row.receiptPath, fileName: row.receipt })
+                }
+                title={row.receipt}
+                className="rounded text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                Click to view receipt
+              </button>
+            </Line>
+          )}
         </div>
       ),
     },
@@ -239,6 +256,7 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
           return (
             <span className="text-xs text-muted-foreground">
               Recorded directly on {formatDate(row.date)}
+              {row.createdBy && " by " + row.createdBy}
             </span>
           );
         }

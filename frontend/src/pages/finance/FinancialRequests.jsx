@@ -526,6 +526,7 @@ export default function FinancialRequests() {
           icon={Users}
           tone="blue"
           label={STAGES.administration}
+          description="Requests awaiting management approval"
           value={totals.administration.count}
           note={{ text: amount(totals.administration) }}
           onClick={() => pick("stage", "administration")}
@@ -536,6 +537,7 @@ export default function FinancialRequests() {
           icon={Calculator}
           tone="orange"
           label={STAGES.accounting}
+          description="Requests under accounting review and processing"
           value={totals.accounting.count}
           note={{ text: amount(totals.accounting) }}
           onClick={() => pick("stage", "accounting")}
@@ -546,6 +548,7 @@ export default function FinancialRequests() {
           icon={Gavel}
           tone="purple"
           label="Court Expenses"
+          description="Court fees and case-related expenses"
           value={totals.court.count}
           note={{ text: amount(totals.court) }}
           tiles={[
@@ -570,6 +573,7 @@ export default function FinancialRequests() {
           icon={CircleCheck}
           tone="green"
           label="Processed Requests"
+          description="Completed requests (Approved / Rejected)"
           value={totals.approved.count + totals.rejected.count}
           tiles={[
             {

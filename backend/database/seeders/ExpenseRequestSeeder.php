@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Http\Controllers\Api\PaymentRequestController;
 use App\Models\Client;
 use App\Models\CourtFee;
+use App\Models\DirectExpense;
 use App\Models\FirmBankAccount;
 use App\Models\PaymentRequest;
 use App\Models\Supplier;
@@ -14,15 +15,16 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 
 /**
- * Test data for Payment Requests and Court Fee Payments: a handful of
+ * Test data for Payment Requests, Court Fee Payments and direct expenses: a handful of
  * business partners' invoices at every stage of their route (with the
  * accountant, with the finance manager, returned, approved, paid, rejected)
  * and court payments on the firm's clients' cases - court fees and
- * litigation expenses, pending, approved and rejected.
+ * litigation expenses, pending, approved and rejected - and a few expenses
+ * recorded directly on Add Expense (money already spent, no route).
  *
  * Dates count back from today. Each half runs only once and only where what
  * it refers to is on file: payment requests need the business partners and
- * the users, court payments need clients.
+ * the users, court payments need clients, direct expenses the users.
  *
  *   php artisan db:seed --class=ExpenseRequestSeeder
  */
@@ -32,14 +34,8 @@ class ExpenseRequestSeeder extends Seeder
 
     public function run(): void
     {
-        $this->today = CarbonImmutable::today();
-        $users = [
-            'admin' => User::where('email', 'admin@sadeed.om')->first(),
-            'accounts' => User::where('email', 'accounts@sadeed.om')->first(),
-            'aisha' => User::where('email', 'aisha@sadeed.om')->first(),
-            'ahmed' => User::where('email', 'ahmed@sadeed.om')->first(),
-        ];
-        if (in_array(null, $users, true)) {
+        $users = $this->users();
+        if (! $users) {
             return;
         }
 
@@ -48,6 +44,61 @@ class ExpenseRequestSeeder extends Seeder
         }
         if (! CourtFee::exists() && Client::exists()) {
             $this->courtFees($users);
+        }
+        if (! DirectExpense::exists()) {
+            $this->directExpenses($users);
+        }
+    }
+
+    /** Only the direct expenses (the one-time migration that adds them on live). */
+    public function runDirectExpenses(): void
+    {
+        $users = $this->users();
+        if ($users && ! DirectExpense::exists()) {
+            $this->directExpenses($users);
+        }
+    }
+
+    /** @return array<string, User>|null  the demo users, or null when any is missing */
+    private function users(): ?array
+    {
+        $this->today = CarbonImmutable::today();
+        $users = [
+            'admin' => User::where('email', 'admin@sadeed.om')->first(),
+            'accounts' => User::where('email', 'accounts@sadeed.om')->first(),
+            'aisha' => User::where('email', 'aisha@sadeed.om')->first(),
+            'ahmed' => User::where('email', 'ahmed@sadeed.om')->first(),
+        ];
+
+        return in_array(null, $users, true) ? null : $users;
+    }
+
+    /** @param  array<string, User>  $u */
+    private function directExpenses(array $u): void
+    {
+        // [type, path, description, amount, days ago, recorded by]
+        $expenses = [
+            ['office', ['Food & Hospitality', 'Meeting & Visitor Hospitality'], 'Coffee and dates for the client meeting room', 18.5, 2, 'accounts'],
+            ['office', ['Postage & Courier', 'Delivery Services'], 'Courier of signed contracts to Sohar', 6.75, 5, 'accounts'],
+            ['admin-financial', ['Licenses & Renewals', 'Commercial Registration Renewal'], 'Commercial registration renewal fee', 120, 11, 'admin'],
+            ['marketing', ['Business Development', 'Client Meetings'], 'Business lunch with a prospective client', 34.25, 16, 'admin'],
+            ['other', ['Miscellaneous Expenses', 'Miscellaneous Expense'], 'Parking fines settled for the firm car', 15, 22, 'accounts'],
+        ];
+
+        foreach ($expenses as $i => [$type, $path, $description, $amount, $ago, $by]) {
+            $spentOn = $this->today->subDays($ago);
+            DirectExpense::create([
+                'expense_no' => Numbering::yearly('EXP', 5, (int) $spentOn->format('Y')),
+                'type_key' => $type,
+                'path' => $path,
+                'spent_on' => $spentOn->toDateString(),
+                'amount' => $amount,
+                'description' => $description,
+                'created_by' => $u[$by]->id,
+                'created_by_name' => $u[$by]->name,
+                'created_at' => $spentOn->setTime(12 + $i, 10),
+                'updated_at' => $spentOn->setTime(12 + $i, 10),
+            ]);
         }
     }
 

@@ -234,12 +234,15 @@ export function expenseRecords(expenses, invoices) {
   });
 
   // An expense recorded directly is money already spent, so it arrives settled
-  // and carries no invoice or approval behind it.
+  // and carries no invoice or approval behind it - only its receipt, and the
+  // server's own number for it (EXP-2026-00001) as the reference.
   const direct = expenses.map((expense) => ({
     id: "expense-" + expense.id,
     source: "expense",
     expenseId: expense.id,
-    reference: "",
+    reference: expense.expenseNo || "",
+    receipt: expense.receipt || "",
+    receiptPath: expense.receiptPath || null,
     date: expense.date,
     supplier: "",
     invoiceNumber: "",
@@ -259,8 +262,8 @@ export function expenseRecords(expenses, invoices) {
     total: expense.amount,
     paid: expense.amount,
     payments: [{ id: 1, date: expense.date, amount: expense.amount, method: "" }],
-    createdBy: "",
-    createdAt: expense.date,
+    createdBy: expense.createdBy || "",
+    createdAt: expense.createdAt || expense.date,
     approvedBy: "",
     approvedAt: "",
     tracking: null,

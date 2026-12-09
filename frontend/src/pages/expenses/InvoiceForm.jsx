@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -193,28 +194,23 @@ export default function InvoiceForm({ onCancel, onSubmit, forSupplier }) {
                 autoComplete="off"
                 className="min-w-32 flex-1"
               />
-              <label
+              <FileDrop
                 title="Upload Invoice Copy"
+                label="Upload Invoice Copy"
+                accept=".pdf,.jpg,.jpeg,.png"
+                onFiles={([file]) => {
+                  setInvoiceCopy("upload");
+                  setInvoiceFile(file.name);
+                  setInvoiceUpload(file);
+                }}
                 className={cn(
-                  "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium",
-                  noInvoice
-                    ? "text-muted-foreground hover:bg-muted/50"
-                    : "border-primary bg-primary text-primary-foreground"
+                  "inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium",
+                  noInvoice ? "text-muted-foreground" : "border-primary bg-primary text-primary-foreground hover:text-primary"
                 )}
               >
                 <Paperclip className="h-3.5 w-3.5" />
                 Upload Copy
-                <Input
-                  type="file"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (!e.target.files[0]) return;
-                    setInvoiceCopy("upload");
-                    setInvoiceFile(e.target.files[0].name);
-                    setInvoiceUpload(e.target.files[0]);
-                  }}
-                />
-              </label>
+              </FileDrop>
               <Button
                 type="button"
                 title="No Invoice"

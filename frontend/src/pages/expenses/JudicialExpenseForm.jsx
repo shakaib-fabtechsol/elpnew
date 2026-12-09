@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -308,19 +309,18 @@ export default function JudicialExpenseForm() {
                 </button>
               </div>
             ) : (
-              <label className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground hover:bg-muted/50">
+              <FileDrop
+                label="Attach receipt"
+                accept=".pdf,.jpg,.jpeg,.png"
+                onFiles={([file]) => {
+                  set("receipt", file.name);
+                  setReceiptUpload(file);
+                }}
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground"
+              >
                 <Paperclip className="h-3.5 w-3.5" />
                 Attach receipt
-                <Input
-                  type="file"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (!e.target.files[0]) return;
-                    set("receipt", e.target.files[0].name);
-                    setReceiptUpload(e.target.files[0]);
-                  }}
-                />
-              </label>
+              </FileDrop>
             )}
           </div>
         </FormSection>

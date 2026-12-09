@@ -90,11 +90,11 @@ export default function ExpensesPage() {
   const navigate = useNavigate();
   const { expenses, invoices } = useExpenses();
   const { suppliers } = useSuppliers();
-  // The expenses are kept in the browser, but each row's account is read off
-  // the supplier directory loaded at sign-in: skeletons until it lands.
-  // The rows live in the browser; only one column reads "suppliers" from the
-  // API. Followed so that column refreshes when it loads, but not passed to
-  // the table: a failed load must not hide records that are all here.
+  // The direct expenses and the approved payment requests come from the
+  // server (loaded at sign-in): skeleton rows while they land, Retry if they
+  // failed. Each row's account is read off the supplier directory, followed
+  // so that column refreshes when it loads.
+  const dataset = useDataset(["direct expenses", "payment requests"]);
   useDataset(["suppliers"]);
 
   const [pageSize, setPageSize] = useState(10);
@@ -152,6 +152,7 @@ export default function ExpensesPage() {
           <DataTable
             columns={columns}
             data={rows}
+            dataset={dataset}
             searchPlaceholder="Search expenses..."
             exportFileName="expenses.csv"
             enableColumnSearch={false}

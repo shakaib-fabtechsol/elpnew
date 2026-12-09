@@ -2,13 +2,14 @@ import { api } from "../client";
 import { registerLoader } from "../session";
 import { replaceAll } from "../store";
 import { can } from "@/lib/access";
-import { initialInvoices } from "@/pages/expenses/expenseData";
+import { initialExpenses, initialInvoices } from "@/pages/expenses/expenseData";
 import { initialJudicialExpenses } from "@/pages/expenses/judicialData";
 
 /**
- * Payment Requests (/payment-requests) and Court Fee Payments (/court-fees),
- * kept on the server. The server numbers them (GIN-2026-001 / REQ 4/2026,
- * CF-2026-00001), routes them and records who did each step; every answer is
+ * Payment Requests (/payment-requests), Court Fee Payments (/court-fees) and
+ * the expenses recorded directly (/direct-expenses), kept on the server. The
+ * server numbers them (GIN-2026-001 / REQ 4/2026, CF-2026-00001,
+ * EXP-2026-00001), routes them and records who did each step; every answer is
  * the record as it stands now, which replaces the one on screen.
  */
 
@@ -33,6 +34,11 @@ export function invoiceFromApi(row) {
 /** A court fee payment as the pages read it (the judicial expense record). */
 export function courtFeeFromApi(row) {
   return { ...row, amount: amount(row.amount) };
+}
+
+/** An expense recorded directly, as the pages read it. */
+export function directExpenseFromApi(row) {
+  return { ...row, path: row.path || [], amount: amount(row.amount) };
 }
 
 /** The request the forms filled in, as the API takes it. */
@@ -97,6 +103,29 @@ export const expensesApi = {
     };
     return courtFeeFromApi((await api("court-fees", { method: "POST", body })).data);
   },
+
+  async directExpenses() {
+    return ((await api("direct-expenses"))?.data || []).map(directExpenseFromApi);
+  },
+
+  async createDirectExpense(expense) {
+    const body = {
+      typeKey: expense.typeKey,
+      path: expense.path.filter(Boolean),
+      linkKind: expense.linkKind || null,
+      linkId: expense.linkId || null,
+      date: expense.date,
+      amount: Number(expense.amount),
+      description: expense.description || null,
+      receipt: expense.receiptUpload || null,
+    };
+    return directExpenseFromApi((await api("direct-expenses", { method: "POST", body })).data);
+  },
+
+  async removeDirectExpense(id) {
+    await api(`direct-expenses/${id}`, { method: "DELETE" });
+    return id;
+  },
 };
 
 // Read at sign-in by whoever may see them; nobody else asks the server.
@@ -106,4 +135,8 @@ registerLoader("payment requests", async () => {
 
 registerLoader("court fees", async () => {
   replaceAll(initialJudicialExpenses, can("courtFees.view") ? await expensesApi.courtFees() : []);
+});
+
+registerLoader("direct expenses", async () => {
+  replaceAll(initialExpenses, can("expenses.view") ? await expensesApi.directExpenses() : []);
 });

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommissionController;
 use App\Http\Controllers\Api\CorrectionRequestController;
 use App\Http\Controllers\Api\CourtFeeController;
+use App\Http\Controllers\Api\DirectExpenseController;
 use App\Http\Controllers\Api\EmployeeAssetController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EmployeeDocumentController;
@@ -200,6 +201,13 @@ Route::prefix('v1')->group(function () {
         Route::post('court-fees/{courtFee}/approve', [CourtFeeController::class, 'approve'])->whereNumber('courtFee');
         Route::post('court-fees/{courtFee}/reject', [CourtFeeController::class, 'reject'])->whereNumber('courtFee');
         Route::get('court-fees/{courtFee}/receipt', [CourtFeeController::class, 'receipt'])->whereNumber('courtFee');
+
+        // Expense Reports: expenses recorded directly, money already spent.
+        Route::get('direct-expenses', [DirectExpenseController::class, 'index']);
+        Route::post('direct-expenses', [DirectExpenseController::class, 'store']);
+        Route::get('direct-expenses/{directExpense}', [DirectExpenseController::class, 'show'])->whereNumber('directExpense');
+        Route::delete('direct-expenses/{directExpense}', [DirectExpenseController::class, 'destroy'])->whereNumber('directExpense');
+        Route::get('direct-expenses/{directExpense}/receipt', [DirectExpenseController::class, 'receipt'])->whereNumber('directExpense');
 
         Route::post('loans/{id}/installments', [LoanController::class, 'recordInstallment'])->whereNumber('id');
         Route::post('invoices/analyze', InvoiceAnalysisController::class)->middleware('throttle:30,1');

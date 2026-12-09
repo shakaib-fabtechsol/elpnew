@@ -1,3 +1,4 @@
+import FileDrop from "@/components/shared/FileDrop";
 import { useEffect, useState } from "react";
 import ViewLink from "@/components/shared/ViewLink";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -523,22 +524,15 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
                 </button>
               </div>
             ) : (
-              <label className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground hover:bg-muted/50">
+              <FileDrop
+                label="Attach transfer document"
+                accept=".pdf,.jpg,.jpeg,.png"
+                onFiles={([file]) => setTransfer({ ...transfer, document: file.name, documentFile: file })}
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground"
+              >
                 <Paperclip className="h-3.5 w-3.5" />
                 Attach transfer document
-                <Input
-                  type="file"
-                  className="hidden"
-                  onChange={(e) =>
-                    e.target.files[0] &&
-                    setTransfer({
-                      ...transfer,
-                      document: e.target.files[0].name,
-                      documentFile: e.target.files[0],
-                    })
-                  }
-                />
-              </label>
+              </FileDrop>
             )}
           </div>
         </div>

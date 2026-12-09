@@ -46,6 +46,8 @@ const TILE_INK = {
  *   icon     a lucide icon (or `mark`, any node, for a logo)
  *   tone     blue | green | purple | orange | amber | red | slate
  *   label    what the figure counts
+ *   description  optional: one short line under the title saying what is
+ *            counted ("Requests awaiting management approval")
  *   value    the figure
  *   note     { text, icon: "trend" | "dot" | "check", tone } - the foot strip's message
  *   tiles    [{ label, value, tone, onClick, active }] - the foot strip's breakdown
@@ -62,6 +64,7 @@ export function StatCard({
   mark,
   tone = "slate",
   label,
+  description,
   value,
   note,
   tiles,
@@ -112,8 +115,13 @@ export function StatCard({
           </span>
         )}
         {/* The whole title, on two lines where the card is narrow - never cut off. */}
-        <span className={cn("line-clamp-2 min-w-0 font-semibold leading-tight text-primary", compact ? "text-[13px]" : "text-[15px]")}>
-          {label}
+        <span className="min-w-0">
+          <span className={cn("line-clamp-2 block font-semibold leading-tight text-primary", compact ? "text-[13px]" : "text-[15px]")}>
+            {label}
+          </span>
+          {description && (
+            <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-muted-foreground">{description}</span>
+          )}
         </span>
         {loading ? (
           <Bone className="mt-1 h-[30px] w-14" />

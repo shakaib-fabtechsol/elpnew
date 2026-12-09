@@ -6,7 +6,8 @@ import BackButton from "@/components/shared/BackButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { WalletCards, ArrowLeft, Save } from "lucide-react";
+import { WalletCards, Save, Paperclip, X } from "lucide-react";
+import FileDrop from "@/components/shared/FileDrop";
 import { cn } from "@/lib/utils";
 import { isPathComplete } from "@/lib/expenses/taxonomy";
 import { useExpenses } from "@/lib/expenses/context";
@@ -24,6 +25,7 @@ const emptyDraft = {
   date: dayOffset(0),
   amount: "",
   description: "",
+  receipt: "",
 };
 
 export default function ExpenseForm() {
@@ -32,6 +34,9 @@ export default function ExpenseForm() {
 
   const [draft, setDraft] = useState(emptyDraft);
   const [error, setError] = useState("");
+  // The receipt file itself, sent with the expense; the draft keeps its name.
+  const [receiptUpload, setReceiptUpload] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const type = findType(draft.typeKey);
   // The rest of the form only appears once the expense has been classified.
@@ -46,8 +51,9 @@ export default function ExpenseForm() {
     (!descriptionRequired || draft.description.trim().length > 0) &&
     (!linkRequired || draft.linkId);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!canSave) {
       setError(
         descriptionRequired && !draft.description.trim()
@@ -58,8 +64,12 @@ export default function ExpenseForm() {
       );
       return;
     }
-    addExpense({ ...draft, amount: Number(draft.amount) });
-    navigate("/expenses");
+    // Saved on the server, which numbers it; a refusal is shown and the form
+    // stays open with everything still in it.
+    setSaving(true);
+    const saved = await addExpense({ ...draft, amount: Number(draft.amount), receiptUpload });
+    setSaving(false);
+    if (saved) navigate("/expenses");
   };
 
   return (
@@ -80,9 +90,9 @@ export default function ExpenseForm() {
             </p>
           </div>
         </div>
-        <Button type="submit" form="expense-form">
+        <Button type="submit" form="expense-form" disabled={saving}>
           <Save className="me-2 h-4 w-4" />
-          Save Expense
+          {saving ? "Saving..." : "Save Expense"}
         </Button>
       </div>
 
@@ -120,13 +130,50 @@ export default function ExpenseForm() {
                   <Input
                     id="expenseAmount"
                     type="number"
-                    min="1"
+                    // Rials to three decimals: fils can be entered.
+                    min="0.001"
+                    step="0.001"
                     value={draft.amount}
                     onChange={(e) =>
                       setDraft({ ...draft, amount: e.target.value })
                     }
                     placeholder="0"
                   />
+                </div>
+              )}
+
+              {classified && (
+                <div className="space-y-2">
+                  <Label>Receipt</Label>
+                  {draft.receipt ? (
+                    <div className="flex h-9 items-center justify-between gap-2 rounded-md bg-muted/40 px-3">
+                      <span className="truncate text-sm">{draft.receipt}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraft({ ...draft, receipt: "" });
+                          setReceiptUpload(null);
+                        }}
+                        className="shrink-0 text-muted-foreground hover:text-destructive"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span className="sr-only">Remove receipt</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <FileDrop
+                      label="Attach receipt"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onFiles={([file]) => {
+                        setDraft({ ...draft, receipt: file.name });
+                        setReceiptUpload(file);
+                      }}
+                      className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground"
+                    >
+                      <Paperclip className="h-3.5 w-3.5" />
+                      Attach receipt
+                    </FileDrop>
+                  )}
                 </div>
               )}
             </div>
