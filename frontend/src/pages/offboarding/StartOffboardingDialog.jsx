@@ -288,11 +288,13 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
               />
               {err("lastWorkingDate")}
             </div>
-            <FormCell span={4} className="space-y-2">
+            {/* Details takes the rest of the row beside the last working day. */}
+            <FormCell span={3} className="space-y-2">
               <Label htmlFor="off-details">Details</Label>
               <Textarea
                 id="off-details"
-                rows={3}
+                rows={1}
+                className="min-h-[42px]"
                 value={draft.details}
                 onChange={(e) => set("details", e.target.value)}
                 placeholder={resign ? "Anything you would like management to know" : "What happened, and anything agreed with the employee"}

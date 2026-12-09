@@ -252,12 +252,13 @@ export function FormGrid({ className, children, ...props }) {
 }
 
 /** Field counts a cell may take in a FormGrid, onto the twelve columns. */
-const CELL_SPAN = { 1: "span-3", 2: "span-6", 4: "span-12" };
+const CELL_SPAN = { 1: "span-3", 2: "span-6", 3: "span-9", 4: "span-12" };
 
 /**
  * One cell of a FormGrid that is wider than a single field: `span={4}` for
  * the whole row (text areas, upload cards, choice-card groups), `span={2}`
- * for half of it. A plain field needs no FormCell at all.
+ * for half of it, `span={3}` for the rest of a row beside one field (a text
+ * box next to the last field of a form). A plain field needs no FormCell at all.
  */
 export function FormCell({ span = 1, className, children, ...props }) {
   return (
