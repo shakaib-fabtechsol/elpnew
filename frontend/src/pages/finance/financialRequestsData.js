@@ -11,8 +11,8 @@ import { Gavel, Scale, ShoppingCart } from "lucide-react";
 
 /** The stages, as the cards name them. */
 export const STAGES = {
-  administration: "Administration Approval",
-  accounting: "Accounting Actions",
+  administration: "Pending Approval",
+  accounting: "Accounting Review",
   approved: "Approved",
   rejected: "Rejected",
 };

@@ -80,6 +80,8 @@ export default function DataTable({
   columns,
   data,
   searchPlaceholder = "Search...",
+  // Extra classes for the toolbar row (e.g. "pt-8" when the filters carry labels over them).
+  toolbarClassName,
   onSearch,
   onPageChange,
   onPageSizeChange,
@@ -414,7 +416,7 @@ export default function DataTable({
           controls and the add button. The search gives up width before
           anything wraps; only on a narrow screen do the controls go to a
           second line, and they stay centred there too. */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-container-border p-3">
+      <div className={cn("flex flex-wrap items-center gap-3 border-b border-container-border p-3", toolbarClassName)}>
 
         {/*
           SADEED's approved search layout - the same on every page, whatever

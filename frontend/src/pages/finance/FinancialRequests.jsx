@@ -22,10 +22,11 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/shared/PageHeader";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
-import { StatCard, StatCards } from "@/components/shared/StatCard";
+import { StatCard } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { money } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -415,12 +416,85 @@ const inStage = (row, stage) =>
 const inCourt = (row, court) =>
   !court || court === "all" || (row.source === "court" && (court === "court" || row.court?.kind === court));
 
+/* ------------------------------------------------------------ date range */
+
+const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+/** The Date Range choices; This Month first, as the client's sheet shows it. */
+const RANGES = [
+  { key: "month", label: "This Month", span: (t) => [new Date(t.getFullYear(), t.getMonth(), 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)] },
+  { key: "lastMonth", label: "Last Month", span: (t) => [new Date(t.getFullYear(), t.getMonth() - 1, 1), new Date(t.getFullYear(), t.getMonth(), 0)] },
+  { key: "quarter", label: "Last 3 Months", span: (t) => [new Date(t.getFullYear(), t.getMonth() - 2, 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)] },
+  { key: "year", label: "This Year", span: (t) => [new Date(t.getFullYear(), 0, 1), new Date(t.getFullYear(), 11, 31)] },
+  { key: "all", label: "All Dates", span: () => null },
+];
+
+const rangeOf = (key) => {
+  const span = (RANGES.find((one) => one.key === key) || RANGES[0]).span(new Date());
+  return span ? span.map(iso) : null;
+};
+
+/** "01 Dec 2026 – 31 Dec 2026", or "All Dates". */
+const rangeLabel = (key) => {
+  const span = rangeOf(key);
+  return span ? longDate(span[0]) + " – " + longDate(span[1]) : "All Dates";
+};
+
+/**
+ * The cards' figures for the requests in the chosen dates, counted the way
+ * the server counts them: what was asked while it waits or was refused, what
+ * was granted once approved.
+ */
+function totalsOf(rows) {
+  const sum = (set, field) => Math.round(set.reduce((total, row) => total + Number(row[field] ?? row.requestedAmount ?? 0), 0) * 1000) / 1000;
+  const figure = (stage, field) => {
+    const set = rows.filter((row) => row.stage === stage);
+    return { count: set.length, amount: sum(set, field) };
+  };
+  const courtSet = rows.filter((row) => row.source === "court");
+  const courtFigure = (set) => ({ count: set.length, amount: sum(set, "requestedAmount") });
+  return {
+    administration: figure("administration", "requestedAmount"),
+    accounting: figure("accounting", "approvedAmount"),
+    approved: figure("approved", "approvedAmount"),
+    rejected: figure("rejected", "requestedAmount"),
+    court: {
+      ...courtFigure(courtSet),
+      courtFee: courtFigure(courtSet.filter((row) => row.court?.kind === "courtFee")),
+      litigation: courtFigure(courtSet.filter((row) => row.court?.kind === "litigation")),
+    },
+  };
+}
+
+/** A toolbar dropdown with its name over it, as the sheet draws Request Type, Status, Branch and Date Range. */
+function LabelledSelect({ label, value, onChange, options, icon: Icon, display, className }) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute -top-[19px] start-0.5 whitespace-nowrap text-xs font-medium text-primary/80">{label}</span>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className={cn("h-[42px] w-auto min-w-28 gap-2 text-sm", className)} aria-label={label}>
+          {Icon && <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+          {display ? <span className="truncate">{display}</span> : <SelectValue />}
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((one) => (
+            <SelectItem key={one.value} value={one.value}>
+              {one.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ page */
 
 export default function FinancialRequests() {
   const navigate = useNavigate();
   const list = useLoad(() => financialRequestsApi.list(), []);
   const [filters, setFilters] = useState({});
+  const [dates, setDates] = useState("month");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [open, setOpen] = useState(null); // an employee's request, in its workflow window
@@ -432,8 +506,11 @@ export default function FinancialRequests() {
   const acts = Boolean(CURRENT_USER.permissions?.manage || CURRENT_USER.permissions?.decide || CURRENT_USER.permissions?.pay);
 
   // Every source, sorted newest first and counted, on the server.
-  const rows = useMemo(() => withIcons(list.data?.data), [list.data]);
-  const totals = cardTotals(list.data?.totals);
+  const allRows = useMemo(() => withIcons(list.data?.data), [list.data]);
+  // The Date Range narrows the cards and the table alike.
+  const span = rangeOf(dates);
+  const rows = span ? allRows.filter((row) => row.requestDate >= span[0] && row.requestDate <= span[1]) : allRows;
+  const totals = list.data ? totalsOf(rows) : cardTotals(null);
 
   const types = [...new Set(rows.map((row) => row.typeLabel))].sort();
   const branches = [...new Set(rows.map((row) => row.branch).filter(Boolean))].sort();
@@ -445,9 +522,11 @@ export default function FinancialRequests() {
   ];
 
   const narrow = (next) => {
-    setFilters(next);
+    setFilters(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined && value !== "all" && !(Array.isArray(value) && !value.length))));
     setPage(1);
   };
+  const one = (key) => (filters[key]?.length === 1 ? filters[key][0] : "all");
+  const setOne = (key, value) => narrow({ ...filters, [key]: value === "all" ? undefined : [value] });
   // A card narrows to itself; pressed again it lets go.
   const pick = (key, value) => narrow(filters[key] === value && Object.keys(filters).length === 1 ? {} : { [key]: value });
   const isOnly = (key, value) => filters[key] === value && Object.keys(filters).length === 1;
@@ -515,40 +594,20 @@ export default function FinancialRequests() {
           me && (
             <Button variant="navy" onClick={() => setAsking(true)}>
               <Plus className="size-4" aria-hidden="true" />
-              Smart Request
+              New Request
             </Button>
           )
         }
       />
 
-      <StatCards count={4}>
-        <StatCard
-          icon={Users}
-          tone="blue"
-          label={STAGES.administration}
-          description="Requests awaiting management approval"
-          value={totals.administration.count}
-          note={{ text: amount(totals.administration) }}
-          onClick={() => pick("stage", "administration")}
-          active={isOnly("stage", "administration")}
-          status={status}
-        />
-        <StatCard
-          icon={Calculator}
-          tone="orange"
-          label={STAGES.accounting}
-          description="Requests under accounting review and processing"
-          value={totals.accounting.count}
-          note={{ text: amount(totals.accounting) }}
-          onClick={() => pick("stage", "accounting")}
-          active={isOnly("stage", "accounting")}
-          status={status}
-        />
+      {/* The client's sheet: Court Expenses first and wider, then Pending
+          Approval, Accounting Review and Processed Requests. */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(2,minmax(0,1fr))_minmax(0,1.3fr)]">
         <StatCard
           icon={Gavel}
           tone="purple"
           label="Court Expenses"
-          description="Court fees and case-related expenses"
+          description="Court fees and litigation expenses"
           value={totals.court.count}
           note={{ text: amount(totals.court) }}
           tiles={[
@@ -570,10 +629,29 @@ export default function FinancialRequests() {
           status={status}
         />
         <StatCard
+          icon={Users}
+          tone="blue"
+          label={STAGES.administration}
+          value={totals.administration.count}
+          note={{ text: amount(totals.administration) }}
+          onClick={() => pick("stage", "administration")}
+          active={isOnly("stage", "administration")}
+          status={status}
+        />
+        <StatCard
+          icon={Calculator}
+          tone="orange"
+          label={STAGES.accounting}
+          value={totals.accounting.count}
+          note={{ text: amount(totals.accounting) }}
+          onClick={() => pick("stage", "accounting")}
+          active={isOnly("stage", "accounting")}
+          status={status}
+        />
+        <StatCard
           icon={CircleCheck}
           tone="green"
           label="Processed Requests"
-          description="Completed requests (Approved / Rejected)"
           value={totals.approved.count + totals.rejected.count}
           tiles={[
             {
@@ -595,7 +673,7 @@ export default function FinancialRequests() {
           active={isOnly("stage", "processed")}
           status={status}
         />
-      </StatCards>
+      </div>
 
       <Card>
         <CardContent className="p-4 sm:p-6">
@@ -609,7 +687,9 @@ export default function FinancialRequests() {
             isLoading={list.status === "loading"}
             loadError={list.status === "failed" ? "The financial requests could not be loaded." : null}
             onRetry={list.reload}
-            searchPlaceholder="Search by request no., beneficiary, employee or request type…"
+            searchPlaceholder="Search by request no., client, or opponent..."
+            searchClassName="w-full sm:w-auto lg:w-auto sm:min-w-[13rem] sm:max-w-[30rem] sm:flex-1"
+            toolbarClassName="pt-8"
             enableColumnSearch={false}
             onRowClick={openRow}
             currentPage={page}
@@ -619,7 +699,47 @@ export default function FinancialRequests() {
             appliedFilters={filterChips(FIELDS, filters)}
             onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
             onClearFilters={() => narrow({})}
-            filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
+            filters={
+              <>
+                <LabelledSelect
+                  label="Request Type"
+                  value={one("type")}
+                  onChange={(value) => setOne("type", value)}
+                  options={[{ value: "all", label: "All Types" }, ...types.map((type) => ({ value: type, label: type }))]}
+                />
+                <LabelledSelect
+                  label="Status"
+                  value={filters.stage || "all"}
+                  onChange={(value) => narrow({ ...filters, stage: value })}
+                  options={[
+                    { value: "all", label: "All Statuses" },
+                    { value: "administration", label: STAGES.administration },
+                    { value: "accounting", label: STAGES.accounting },
+                    { value: "approved", label: STAGES.approved },
+                    { value: "rejected", label: STAGES.rejected },
+                    ...(filters.stage === "processed" ? [{ value: "processed", label: "Processed Requests" }] : []),
+                  ]}
+                />
+                <LabelledSelect
+                  label="Branch"
+                  value={one("branch")}
+                  onChange={(value) => setOne("branch", value)}
+                  options={[{ value: "all", label: "All Branches" }, ...branches.map((branch) => ({ value: branch, label: branch }))]}
+                />
+                <LabelledSelect
+                  label="Date Range"
+                  icon={CalendarDays}
+                  value={dates}
+                  display={rangeLabel(dates)}
+                  onChange={(value) => {
+                    setDates(value);
+                    setPage(1);
+                  }}
+                  options={RANGES.map((range) => ({ value: range.key, label: range.label }))}
+                />
+                <FilterPanel fields={FIELDS} value={filters} onChange={narrow} label="More Filters" />
+              </>
+            }
           />
         </CardContent>
       </Card>
