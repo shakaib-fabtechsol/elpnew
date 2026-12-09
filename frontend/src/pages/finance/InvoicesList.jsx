@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -100,7 +99,6 @@ export default function InvoicesList() {
         row.invoice_no.replace(/\//g, "-") + ".csv"
       )
   );
-  const navigate = useNavigate();
   const [pageSize, setPageSize] = useState(100);
   const [currentPage, setCurrentPage] = useState(1);
   const { active, apply, clear } = useListFilter(FILTERS);
@@ -113,8 +111,7 @@ export default function InvoicesList() {
         icon={Wallet}
         title="Invoices"
         note="Manage billing and invoices"
-        onAdd={() => navigate("/finance/invoices/create")}
-        addLabel="Create Invoice"
+        // Create Invoice comes back once the client's invoice form is designed.
       />
 
       <RecordDialog
