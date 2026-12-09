@@ -28,7 +28,7 @@ import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import { StatCard } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
-import { money } from "@/lib/money";
+import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { reloadDataset } from "@/lib/api/session";
 import { financialRequestsApi } from "@/lib/api/modules/financialRequests";
@@ -252,7 +252,12 @@ const approvedByColumn = {
   },
 };
 
-/** The Court Expenses table (the client's court payments sheet). */
+/**
+ * The Court Expenses table - the page's own list in the client's sheet 1:
+ * Request No., Expense Type, Beneficiary, Case Details, Amount (OMR).
+ * Disbursement Details and Current Stage (the sheet's fuller court table)
+ * start hidden and are turned on from Columns.
+ */
 const courtColumns = [
   requestColumn(true),
   {
@@ -271,13 +276,16 @@ const courtColumns = [
   },
   {
     key: "beneficiary",
-    header: "Beneficiary / Service Provider",
+    header: "Beneficiary",
     sort: "text",
     exportValue: (row) => [row.beneficiary, row.feeKind].filter(Boolean).join(" - "),
-    render: (value, row) => (
+    render: (value, row) => {
+      // A court is paid as an institution, a litigation expense to a person.
+      const Who = row.court?.kind === "litigation" ? User : Landmark;
+      return (
       <div className="flex items-center gap-2.5">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-primary/70">
-          <Landmark className="size-5" strokeWidth={1.5} aria-hidden="true" />
+          <Who className="size-5" strokeWidth={1.5} aria-hidden="true" />
         </span>
         <div className="min-w-0 leading-tight">
           <p className="font-bold text-primary">{value || "-"}</p>
@@ -289,11 +297,13 @@ const courtColumns = [
           )}
         </div>
       </div>
-    ),
+      );
+    },
   },
   {
     key: "disbursement",
     header: "Disbursement Details",
+    hidden: true,
     sort: false,
     exportValue: (row) =>
       row.disbursement ? [row.disbursement.bank, row.disbursement.accountNo, row.disbursement.date].filter(Boolean).join(" - ") : "",
@@ -326,7 +336,7 @@ const courtColumns = [
   },
   {
     key: "court",
-    header: "Case / Matter Details",
+    header: "Case Details",
     sort: false,
     exportValue: (row) =>
       row.court ? [row.court.level, row.court.fileNo, row.court.client, row.court.opponent].filter(Boolean).join(" - ") : "",
@@ -360,24 +370,14 @@ const courtColumns = [
     key: "requestedAmount",
     header: "Amount (OMR)",
     sort: "number",
-    render: (value, row) => (
-      <div className="space-y-1 text-sm leading-tight">
-        <p className="flex justify-between gap-2 whitespace-nowrap">
-          <span className="text-primary/75">Requested:</span>
-          <span className="numeric-value font-bold text-primary">{money(value).replace(" OMR", "")}</span>
-        </p>
-        {row.approvedAmount != null && (
-          <p className="flex justify-between gap-2 whitespace-nowrap rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
-            <span>Disbursed:</span>
-            <span className="numeric-value font-bold">{money(row.approvedAmount).replace(" OMR", "")}</span>
-          </p>
-        )}
-      </div>
+    render: (value) => (
+      <span className="numeric-value whitespace-nowrap text-lg font-bold text-primary">{amountValue(value)}</span>
     ),
   },
   {
     key: "stage",
     header: "Current Stage",
+    hidden: true,
     sort: "text",
     exportValue: (row) => STAGE_CHIP[row.stage]?.label,
     render: (value) => {
@@ -415,6 +415,10 @@ const inStage = (row, stage) =>
 
 const inCourt = (row, court) =>
   !court || court === "all" || (row.source === "court" && (court === "court" || row.court?.kind === court));
+
+/** The list the page opens on: the court payments (sheet 1). */
+const COURT_VIEW = { court: "court" };
+const isCourtView = (filters) => Object.keys(filters).length === 1 && filters.court === "court";
 
 /* ------------------------------------------------------------ date range */
 
@@ -493,7 +497,8 @@ function LabelledSelect({ label, value, onChange, options, icon: Icon, display, 
 export default function FinancialRequests() {
   const navigate = useNavigate();
   const list = useLoad(() => financialRequestsApi.list(), []);
-  const [filters, setFilters] = useState({});
+  // The page opens on Court Expenses, as the client's sheet 1 draws it.
+  const [filters, setFilters] = useState(COURT_VIEW);
   const [dates, setDates] = useState("month");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -696,7 +701,7 @@ export default function FinancialRequests() {
             pageSize={pageSize}
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
-            appliedFilters={filterChips(FIELDS, filters)}
+            appliedFilters={isCourtView(filters) ? [] : filterChips(FIELDS, filters)}
             onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
             onClearFilters={() => narrow({})}
             filters={
@@ -737,7 +742,8 @@ export default function FinancialRequests() {
                   }}
                   options={RANGES.map((range) => ({ value: range.key, label: range.label }))}
                 />
-                <FilterPanel fields={FIELDS} value={filters} onChange={narrow} label="More Filters" />
+                {/* The court list the page opens on is not counted as a filter chosen. */}
+                <FilterPanel fields={FIELDS} value={isCourtView(filters) ? {} : filters} onChange={narrow} label="More Filters" />
               </>
             }
           />
