@@ -253,19 +253,24 @@ const approvedByColumn = {
 };
 
 /**
- * The Court Expenses table - the page's own list in the client's sheet 1:
- * Request No., Expense Type, Beneficiary, Case Details, Amount (OMR).
- * Disbursement Details and Current Stage (the sheet's fuller court table)
- * start hidden and are turned on from Columns.
+ * The client's two court-payment tables.
+ *
+ * Court Expenses (sheet 1, the list the page opens on): Request No.,
+ * Expense Type, Beneficiary, Case Details, Amount (OMR).
+ *
+ * Processed Requests (the sheet's arrow from that card): the same with
+ * Disbursement Details, what was requested and disbursed, and Current Stage.
+ * A processed request that is not a court payment shows its own type and
+ * leaves the case empty.
  */
-const courtColumns = [
+const courtColumns = (full) => [
   requestColumn(true),
   {
     key: "typeLabel",
     header: "Expense Type",
     sort: "text",
     render: (value, row) => {
-      const Icon = COURT_KINDS[row.court?.kind]?.icon || Gavel;
+      const Icon = COURT_KINDS[row.court?.kind]?.icon || iconOf(row);
       return (
         <span className={cn("inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold", row.court?.kind === "litigation" ? "bg-violet-50 text-violet-800" : "bg-blue-50 text-blue-800")}>
           <Icon className="size-4" aria-hidden="true" />
@@ -276,12 +281,13 @@ const courtColumns = [
   },
   {
     key: "beneficiary",
-    header: "Beneficiary",
+    header: full ? "Beneficiary / Service Provider" : "Beneficiary",
     sort: "text",
     exportValue: (row) => [row.beneficiary, row.feeKind].filter(Boolean).join(" - "),
     render: (value, row) => {
       // A court is paid as an institution, a litigation expense to a person.
-      const Who = row.court?.kind === "litigation" ? User : Landmark;
+      const Who = row.court?.kind === "courtFee" ? Landmark : row.source === "paymentRequest" ? Building2 : User;
+      const under = row.feeKind || (row.source === "court" ? "" : row.description);
       return (
       <div className="flex items-center gap-2.5">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-primary/70">
@@ -289,10 +295,10 @@ const courtColumns = [
         </span>
         <div className="min-w-0 leading-tight">
           <p className="font-bold text-primary">{value || "-"}</p>
-          {row.feeKind && (
+          {under && (
             <p className="flex items-center gap-1.5 text-xs text-primary/80">
-              <Coins className="size-3.5" aria-hidden="true" />
-              {row.feeKind}
+              <Coins className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="line-clamp-1">{under}</span>
             </p>
           )}
         </div>
@@ -303,7 +309,6 @@ const courtColumns = [
   {
     key: "disbursement",
     header: "Disbursement Details",
-    hidden: true,
     sort: false,
     exportValue: (row) =>
       row.disbursement ? [row.disbursement.bank, row.disbursement.accountNo, row.disbursement.date].filter(Boolean).join(" - ") : "",
@@ -336,7 +341,7 @@ const courtColumns = [
   },
   {
     key: "court",
-    header: "Case Details",
+    header: full ? "Case / Matter Details" : "Case Details",
     sort: false,
     exportValue: (row) =>
       row.court ? [row.court.level, row.court.fileNo, row.court.client, row.court.opponent].filter(Boolean).join(" - ") : "",
@@ -370,14 +375,27 @@ const courtColumns = [
     key: "requestedAmount",
     header: "Amount (OMR)",
     sort: "number",
-    render: (value) => (
-      <span className="numeric-value whitespace-nowrap text-lg font-bold text-primary">{amountValue(value)}</span>
-    ),
+    render: (value, row) =>
+      full ? (
+        <div className="space-y-1 text-sm leading-tight">
+          <p className="flex justify-between gap-2 whitespace-nowrap">
+            <span className="text-primary/75">Requested:</span>
+            <span className="numeric-value font-bold text-primary">{amountValue(value)}</span>
+          </p>
+          {row.disbursement && (
+            <p className="flex justify-between gap-2 whitespace-nowrap rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
+              <span>Disbursed:</span>
+              <span className="numeric-value font-bold">{amountValue(row.approvedAmount ?? value)}</span>
+            </p>
+          )}
+        </div>
+      ) : (
+        <span className="numeric-value whitespace-nowrap text-lg font-bold text-primary">{amountValue(value)}</span>
+      ),
   },
   {
     key: "stage",
     header: "Current Stage",
-    hidden: true,
     sort: "text",
     exportValue: (row) => STAGE_CHIP[row.stage]?.label,
     render: (value) => {
@@ -390,7 +408,7 @@ const courtColumns = [
       );
     },
   },
-];
+].filter((column) => full || (column.key !== "disbursement" && column.key !== "stage"));
 
 /* --------------------------------------------------------------- filters */
 
@@ -544,14 +562,18 @@ export default function FinancialRequests() {
       (!filters.branch?.length || filters.branch.includes(row.branch))
   );
 
-  // The court payments' own table once the list is narrowed to them; the
-  // approved view (approved amount, who approved it) once it holds only
-  // decided requests; else the list as requests are read while they wait.
+  // Which of the client's tables the list is read in: Processed Requests
+  // with its disbursements and stage; Court Expenses (sheet 1); Accounting
+  // Review with what administration approved and who approved it; else the
+  // list as requests are read while they wait.
+  const processed = ["approved", "rejected", "processed"].includes(filters.stage);
   const court = filters.court && filters.court !== "all";
-  const decided = ["accounting", "approved", "rejected", "processed"].includes(filters.stage);
-  const columns = court
-    ? courtColumns
-    : [requestColumn(false), typeColumn, amountColumn(decided), decided ? approvedByColumn : requestedByColumn];
+  const decided = filters.stage === "accounting";
+  const columns = processed
+    ? courtColumns(true)
+    : court
+      ? courtColumns(false)
+      : [requestColumn(false), typeColumn, amountColumn(decided), decided ? approvedByColumn : requestedByColumn];
 
   const openRow = (row) => {
     if (row.link) {
@@ -686,7 +708,7 @@ export default function FinancialRequests() {
             columns={columns}
             data={shown}
             keepOrder
-            tableId={court ? "financial-requests-court" : decided ? "financial-requests-decided" : "financial-requests"}
+            tableId={processed ? "financial-requests-processed" : court ? "financial-requests-court" : decided ? "financial-requests-decided" : "financial-requests"}
             itemLabel="requests"
             exportFileName="financial-requests.csv"
             isLoading={list.status === "loading"}
