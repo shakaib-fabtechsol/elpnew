@@ -197,9 +197,11 @@ function amountColumn(decided) {
   };
 }
 
+// The client's note on the sheet: hidden until it is turned on from Columns.
 const requestedByColumn = {
   key: "requestedBy",
   header: "Requested By",
+  hidden: true,
   sort: "text",
   sortValue: (row) => row.employee?.name || "",
   exportValue: (row) => personLine(row.employee) + (row.employee?.department ? " - " + row.employee.department : ""),
@@ -627,16 +629,23 @@ export default function FinancialRequests() {
         }
       />
 
-      {/* The client's sheet: Court Expenses first and wider, then Pending
-          Approval, Accounting Review and Processed Requests. */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(2,minmax(0,1fr))_minmax(0,1.3fr)]">
+      {/* The client's sheet: Court Expenses first, then Pending Approval,
+          Accounting Review and Processed Requests - all one size, and Court
+          Expenses with its total beside the count (the client, 10 Dec). */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={Gavel}
           tone="purple"
           label="Court Expenses"
           description="Court fees and litigation expenses"
-          value={totals.court.count}
-          note={{ text: amount(totals.court) }}
+          // The total up beside the count, not in a strip under it, so the
+          // card stays short (the client, 10 Dec; as the sheet draws it).
+          value={
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {totals.court.count.toLocaleString("en-US")}
+              <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-sm font-semibold text-violet-700">{amount(totals.court)}</span>
+            </span>
+          }
           tiles={[
             {
               label: "Court Fees",
