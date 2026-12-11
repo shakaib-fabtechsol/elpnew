@@ -9,6 +9,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import DateField from "@/components/shared/DateField";
+import SearchableSelect from "@/components/shared/SearchableSelect";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +28,17 @@ import { cn } from "@/lib/utils";
  * takes effect at once, because a chip is a thing already in force.
  *
  * Search and sorting are not filters and are not touched by Clear.
+ *
+ * A group is `type`:
+ *   "radio" (default)  one of `options`; "all" is nothing chosen
+ *   "checkbox"         any of `options`
+ *   "dates"            a From and a To date: { from, to }
+ *   "search"           one name from a searchable list; `options` may be a
+ *                      function of the pending choices (a Payee Name listed
+ *                      under the Payee Type chosen beside it)
+ * `clears` names the groups a choice in this one empties - two that must not
+ * apply together (Period and a Custom Date Range), or one that depends on it
+ * (Payee Name on Payee Type). `wide` lets a group take two cells.
  */
 
 /** One choice in a group, drawn as a radio rather than merely named one. */
@@ -80,7 +93,13 @@ export default function FilterPanel({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
 
-  const set = (key, next) => setDraft((prev) => ({ ...prev, [key]: next }));
+  const set = (key, next) =>
+    setDraft((prev) => {
+      const out = { ...prev, [key]: next };
+      for (const other of fields.find((field) => field.key === key)?.clears || []) delete out[other];
+      return out;
+    });
+  const optionsOf = (field) => (typeof field.options === "function" ? field.options(draft) : field.options || []);
 
   const toggle = (key, option) =>
     setDraft((prev) => {
@@ -191,7 +210,7 @@ export default function FilterPanel({
               return (
                 <div
                   key={field.key}
-                  className="flex gap-3 border-b border-e border-container-border px-6 py-5"
+                  className={cn("flex gap-3 border-b border-e border-container-border px-6 py-5", field.wide && "md:col-span-2")}
                 >
                 {Icon && (
                   <Icon
@@ -212,13 +231,39 @@ export default function FilterPanel({
 
                   {field.placeholder ? (
                     <p className="text-sm text-muted-foreground">{field.placeholder}</p>
+                  ) : field.type === "dates" ? (
+                    <div className="grid max-w-md grid-cols-2 gap-3">
+                      {["from", "to"].map((end) => (
+                        <label key={end} className="block text-xs text-primary/75">
+                          {end === "from" ? "From Date" : "To Date"}
+                          <DateField
+                            className="mt-1"
+                            value={draft[field.key]?.[end] || ""}
+                            min={end === "to" ? draft[field.key]?.from || undefined : undefined}
+                            max={end === "from" ? draft[field.key]?.to || undefined : undefined}
+                            onChange={(event) => {
+                              const next = { ...(draft[field.key] || {}), [end]: event.target.value };
+                              set(field.key, next.from || next.to ? next : undefined);
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  ) : field.type === "search" ? (
+                    <SearchableSelect
+                      inline
+                      value={draft[field.key] || "all"}
+                      onValueChange={(next) => set(field.key, next === "all" ? undefined : next)}
+                      options={[{ value: "all", label: field.allLabel || "All" }, ...optionsOf(field)]}
+                      searchPlaceholder={field.searchPlaceholder || "Search..."}
+                    />
                   ) : (
                     // Along the line and wrapping, not stacked: three short
                     // words set one under the other make a column of nine
                     // lines out of a group that reads in one.
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                       {field.type === "checkbox"
-                        ? field.options.map((option) => (
+                        ? optionsOf(field).map((option) => (
                             <Tick
                               key={option.value}
                               id={field.key + "-" + option.value}
@@ -228,7 +273,7 @@ export default function FilterPanel({
                               {option.label}
                             </Tick>
                           ))
-                        : field.options.map((option) => (
+                        : optionsOf(field).map((option) => (
                             <Choice
                               key={option.value}
                               name={field.key}

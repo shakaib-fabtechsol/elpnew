@@ -693,6 +693,9 @@ const ALLOWANCE_FIELDS = [
 ];
 
 /** The pay a new employee is taken on at: basic salary and the allowances. */
+/** How a salary can be paid; Bank Transfer unless said otherwise. */
+const SALARY_PAYMENT_METHODS = ["Bank Transfer", "Check", "Cash"];
+
 const PAY_FIELDS = [{ key: "salary", label: "Basic Salary", required: true }, ...ALLOWANCE_FIELDS];
 
 /** What comes off each month's pay. */
@@ -1350,6 +1353,8 @@ const emptyFormData = {
   disciplinary: "",
   otherDeduction: "",
   salaryEffectiveDate: "",
+  // How it is paid; Bank Transfer unless said otherwise.
+  salaryPaymentMethod: "Bank Transfer",
   // Where it is paid to.
   bankName: "",
   accountHolder: "",
@@ -4200,6 +4205,15 @@ export default function EmployeeForm({ self }) {
                           locked
                           note="Auto-calculated from salary components"
                           total
+                        />
+                        {/* How it is paid (the client, 10 Dec 2026). */}
+                        <ChoiceField
+                          id="salaryPaymentMethod"
+                          label="Salary Payment Method"
+                          placeholder="Select payment method"
+                          value={formData.salaryPaymentMethod || "Bank Transfer"}
+                          onChange={(value) => set("salaryPaymentMethod", value)}
+                          options={SALARY_PAYMENT_METHODS}
                         />
                       </div>
                     </SectionCard>

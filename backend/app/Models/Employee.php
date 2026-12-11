@@ -15,6 +15,9 @@ class Employee extends Model
 {
     use SoftDeletes;
 
+    /** How a salary is paid; Bank Transfer unless said otherwise. */
+    public const SALARY_PAYMENT_METHODS = ['Bank Transfer', 'Check', 'Cash'];
+
     /** The allowances that sit on top of basic pay. */
     public const ALLOWANCES = ['special', 'housing', 'phone_allowance', 'transport', 'electricity', 'water'];
 

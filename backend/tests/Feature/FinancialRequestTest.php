@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\RequestStatus;
+use App\Http\Controllers\Api\FinancialRequestController;
 use App\Models\AssistanceRequest;
 use App\Models\Bonus;
 use App\Models\CourtFee;
@@ -10,6 +11,7 @@ use App\Models\EntitlementRequest;
 use App\Models\Loan;
 use App\Models\PaymentRequest;
 use App\Models\SalaryAdvance;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -218,6 +220,38 @@ class FinancialRequestTest extends ApiTestCase
 
         // A lawyer counts only their own court payments.
         $this->assertSame(2, $this->as('aisha')->getJson($this->api('financial-requests'))->json('totals.court.count'));
+    }
+
+    public function test_each_row_names_its_payee_and_the_names_are_listed_by_type(): void
+    {
+        $response = $this->as('admin')->getJson($this->api('financial-requests'))->assertOk();
+        $rows = collect($response->json('data'));
+        $payees = $response->json('payees');
+
+        $this->assertSame(FinancialRequestController::PAYEE_TYPES, array_keys($payees));
+        // Employees' own requests pay an individual; court payments a government entity.
+        $advance = $rows->firstWhere('source', 'advance');
+        $this->assertSame(['type' => 'Individuals', 'name' => $advance['beneficiary']], $advance['payee']);
+        $rows->where('source', 'court')->each(fn (array $row) => $this->assertSame('Government Entities', $row['payee']['type']));
+        // A payment request's payee is its business partner, typed from the partner's record.
+        $invoice = $rows->firstWhere('source', 'invoice');
+        $supplier = PaymentRequest::with('supplier')->findOrFail($invoice['recordId'])->supplier;
+        $this->assertSame(FinancialRequestController::payeeTypeOf($supplier), $invoice['payee']['type']);
+        // Every payee on the list can be picked by name under its type.
+        $rows->each(fn (array $row) => $row['payee']['name'] === '' || $this->assertContains($row['payee']['name'], $payees[$row['payee']['type']]));
+        $this->assertContains(\App\Models\Employee::where('status', 'Active')->value('name'), $payees['Individuals']);
+    }
+
+    public function test_a_partner_is_typed_by_its_kind_and_category(): void
+    {
+        $type = fn (array $attributes) => FinancialRequestController::payeeTypeOf(new Supplier($attributes));
+
+        $this->assertSame('Government Entities', $type(['partner_type' => Supplier::GOVERNMENT]));
+        $this->assertSame('Other Entities', $type(['partner_type' => Supplier::CSR]));
+        $this->assertSame('Suppliers', $type(['partner_type' => Supplier::VENDOR, 'category' => 'Office Supplies']));
+        $this->assertSame('Service Providers', $type(['partner_type' => Supplier::VENDOR, 'category' => 'IT & Software']));
+        $this->assertSame('Other Entities', $type(['partner_type' => Supplier::VENDOR, 'category' => 'Other']));
+        $this->assertSame('Other Entities', FinancialRequestController::payeeTypeOf(null));
     }
 
     public function test_needs_a_signed_in_user(): void

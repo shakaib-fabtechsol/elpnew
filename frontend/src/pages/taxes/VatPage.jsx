@@ -9,9 +9,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import DataTable from "@/components/shared/DataTable";
+import FilterPanel from "@/components/shared/FilterPanel";
 import FormHeading from "@/components/shared/FormHeading";
 import SummaryStrip from "@/components/shared/SummaryStrip";
-import { FileCheck2, FileText, ListChecks, Percent, Save, X } from "lucide-react";
+import { CalendarDays, FileCheck2, FileText, ListChecks, Percent, Save, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClients } from "@/lib/clients/context";
 import { useExpenses } from "@/lib/expenses/context";
@@ -459,26 +460,26 @@ export default function VatPage() {
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
             filters={
-              <Select
-                value={quarter}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setQuarter(value);
+              // The standard toolbar: the quarter is chosen in Filters.
+              <FilterPanel
+                fields={[
+                  {
+                    key: "quarter",
+                    label: "Quarter",
+                    icon: CalendarDays,
+                    type: "radio",
+                    options: [
+                      { value: "all", label: "All Quarters" },
+                      ...VAT_QUARTERS.map((q) => ({ value: String(q), label: periodLabel(year, q) })),
+                    ],
+                  },
+                ]}
+                value={quarter === "all" ? {} : { quarter }}
+                onChange={(next) => {
+                  setQuarter(next.quarter || "all");
                   setCurrentPage(1);
                 }}
-              >
-                <SelectTrigger id="vatQuarter" className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Quarters</SelectItem>
-                  {VAT_QUARTERS.map((q) => (
-                    <SelectItem key={q} value={String(q)}>
-                      {periodLabel(year, q)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             }
           />
         </CardContent>

@@ -137,7 +137,7 @@ export default function Tasks() {
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
-            showExport={false}
+            exportFileName="tasks.csv"
           />
         </CardContent>
       </Card>

@@ -191,6 +191,19 @@ class EmployeeTest extends ApiTestCase
             ->assertJsonValidationErrors(['employmentEndDate']);
     }
 
+    public function test_a_salary_is_paid_by_bank_transfer_unless_another_method_is_chosen(): void
+    {
+        $this->assertSame('Bank Transfer', $this->as('admin')->getJson($this->api('employees/7'))->json('data.salaryPaymentMethod'));
+
+        $this->as('admin')->patchJson($this->api('employees/7'), ['salaryPaymentMethod' => 'Cash'])
+            ->assertOk()->assertJsonPath('data.salaryPaymentMethod', 'Cash');
+        $this->as('admin')->patchJson($this->api('employees/7'), ['salaryPaymentMethod' => 'Crypto'])
+            ->assertUnprocessable()->assertJsonValidationErrors('salaryPaymentMethod');
+        // Sent empty, the method in force stays.
+        $this->as('admin')->patchJson($this->api('employees/7'), ['salaryPaymentMethod' => null])
+            ->assertOk()->assertJsonPath('data.salaryPaymentMethod', 'Cash');
+    }
+
     public function test_bank_codes_in_small_letters_are_taken_and_bad_ones_say_why(): void
     {
         $this->as('admin')->patchJson($this->api('employees/7'), [

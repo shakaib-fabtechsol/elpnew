@@ -158,6 +158,7 @@ class EmployeeRequest extends ApiRequest
             'electricity' => $money, 'water' => $money, 'loan' => $money, 'salaryAdvance' => $money,
             'disciplinary' => $money, 'otherDeduction' => $money, 'administrative' => $money,
             'salaryEffectiveDate' => $date,
+            'salaryPaymentMethod' => ['nullable', Rule::in(Employee::SALARY_PAYMENT_METHODS)],
 
             'bankName' => $text(60),
             'accountHolder' => $text(),
@@ -219,7 +220,7 @@ class EmployeeRequest extends ApiRequest
         // These columns always hold a value. Sent empty, they are left out:
         // a new record then takes the column's default (Active, +968, 30
         // days...) and an existing one keeps what it has.
-        foreach (['status', 'dial_code', 'work_dial_code', 'emergency_dial_code', 'annual_leave_days', 'social_protection', 'paid'] as $key) {
+        foreach (['status', 'salary_payment_method', 'dial_code', 'work_dial_code', 'emergency_dial_code', 'annual_leave_days', 'social_protection', 'paid'] as $key) {
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 unset($data[$key]);
             }

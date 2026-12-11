@@ -1,6 +1,10 @@
 /** Whether a stored value counts as a choice somebody made. */
 const chosen = (value) =>
-  Array.isArray(value) ? value.length > 0 : Boolean(value) && value !== "all";
+  Array.isArray(value)
+    ? value.length > 0
+    : value && typeof value === "object"
+      ? Boolean(value.from || value.to)
+      : Boolean(value) && value !== "all";
 
 /**
  * The filters in force, each as one removable tag.
@@ -16,8 +20,10 @@ export function filterChips(fields, value) {
   return fields.flatMap((field) => {
     const held = value[field.key];
     if (!chosen(held)) return [];
+    // A group may word its own tag (a date range); else its option's label.
+    const options = typeof field.options === "function" ? field.options(value) : field.options;
     const say = (one) =>
-      field.options?.find((option) => option.value === one)?.label || one;
+      field.say ? field.say(one) : options?.find((option) => option.value === one)?.label || one;
 
     return Array.isArray(held)
       ? held.map((one) => ({

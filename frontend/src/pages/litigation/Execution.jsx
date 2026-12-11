@@ -271,7 +271,7 @@ export default function Execution() {
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
-            showExport={false}
+            exportFileName="execution.csv"
           />
         </CardContent>
       </Card>

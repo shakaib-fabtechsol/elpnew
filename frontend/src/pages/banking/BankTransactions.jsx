@@ -561,7 +561,40 @@ export default function BankTransactions({ accounts }) {
   };
 
   const accountsWithStatements = accounts.filter((a) => processed.some((s) => s.accountId === a.id));
-  const periodsOf = processed.filter((s) => s.accountId === statement?.accountId);
+  // Which statement is read is chosen in Filters, beside the other filters -
+  // the standard toolbar holds no dropdown of its own (the client, 10 Dec
+  // 2026). Changing the account starts on its latest statement.
+  const PICKERS = [
+    {
+      key: "account",
+      label: "Bank Account",
+      icon: Landmark,
+      type: "radio",
+      options: accountsWithStatements.map((a) => ({ value: String(a.id), label: bankShort(a.bankName) + " – " + a.accountNumber })),
+      clears: ["statement"],
+    },
+    {
+      key: "statement",
+      label: "Period",
+      icon: CalendarDays,
+      type: "radio",
+      options: (draft) =>
+        processed
+          .filter((s) => String(s.accountId) === (draft.account || String(statement?.accountId)))
+          .map((s) => ({ value: String(s.id), label: periodLabel(s.periodFrom, s.periodTo) })),
+    },
+  ];
+  const panelValue = statement ? { ...filters, account: String(statement.accountId), statement: String(statementId) } : filters;
+  const applyPanel = ({ account: pickedAccount, statement: pickedStatement, ...rest }) => {
+    setFilters(rest);
+    setPage(1);
+    const next = pickedStatement
+      ? processed.find((s) => String(s.id) === pickedStatement)
+      : pickedAccount && pickedAccount !== String(statement?.accountId)
+        ? processed.find((s) => String(s.accountId) === pickedAccount)
+        : null;
+    if (next && next.id !== statementId) choose(next.id);
+  };
   const rows = (data?.rows || [])
     .map((r) => {
       const read = aiRead?.rows?.[r.id];
@@ -876,45 +909,8 @@ export default function BankTransactions({ accounts }) {
               }}
               searchPlaceholder="Search by reference, description, amount, client, or case..."
               enableColumnSearch={false}
-              showColumns={false}
               searchClassName="lg:w-44 2xl:w-56"
-              filters={
-                <>
-                  <Select
-                    value={statement ? String(statement.accountId) : ""}
-                    onValueChange={(id) => {
-                      const latest = processed.find((s) => s.accountId === Number(id));
-                      if (latest) choose(latest.id);
-                    }}
-                  >
-                    <SelectTrigger className="h-9 w-auto gap-2 text-[13px]" aria-label="Bank account">
-                      <Landmark className="size-4 text-primary" aria-hidden="true" />
-                      <SelectValue placeholder="Bank Account" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {accountsWithStatements.map((a) => (
-                        <SelectItem key={a.id} value={String(a.id)}>
-                          <span className="hidden 2xl:inline">Bank Account: </span>{bankShort(a.bankName)} – {a.accountNumber}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Select value={statementId ? String(statementId) : ""} onValueChange={(id) => choose(id)}>
-                    <SelectTrigger className="h-9 w-auto gap-2 text-[13px]" aria-label="Period">
-                      <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-                      <SelectValue placeholder="Period" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {periodsOf.map((s) => (
-                        <SelectItem key={s.id} value={String(s.id)}>
-                          <span className="hidden 2xl:inline">Period: </span>{periodLabel(s.periodFrom, s.periodTo)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FilterPanel fields={FIELDS} value={filters} onChange={setFilters} />
-                </>
-              }
+              filters={<FilterPanel fields={[...PICKERS, ...FIELDS]} value={panelValue} onChange={applyPanel} />}
               appliedFilters={filterChips(FIELDS, filters)}
               onRemoveFilter={(chip) => setFilters(withoutChip(filters, chip))}
               onClearFilters={() => setFilters({})}

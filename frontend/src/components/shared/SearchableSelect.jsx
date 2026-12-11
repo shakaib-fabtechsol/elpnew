@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
  * from any input placed inside it, so this is built as a plain button and panel
  * instead. Use it wherever the list is long enough that scrolling is a chore.
  *
- * `options` is [{ value, label }].
+ * `options` is [{ value, label }]. `inline` opens the list in the page's flow
+ * rather than over it - for a place that clips what overflows it (a cell of
+ * the Filters panel).
  */
 export default function SearchableSelect({
   id,
@@ -22,6 +24,7 @@ export default function SearchableSelect({
   searchPlaceholder = "Search...",
   className,
   disabled,
+  inline = false,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -80,7 +83,7 @@ export default function SearchableSelect({
       </button>
 
       {open && (
-        <Card className="absolute start-0 end-0 top-full z-50 mt-1">
+        <Card className={cn("mt-1", inline ? "relative" : "absolute start-0 end-0 top-full z-50")}>
           <CardContent className="p-1">
             <div className="relative mb-1">
               <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />

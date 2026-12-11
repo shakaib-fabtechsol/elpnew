@@ -244,7 +244,7 @@ export default function CourtHearing() {
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
-            showExport={false}
+            exportFileName="court-hearings.csv"
           />
         </CardContent>
       </Card>

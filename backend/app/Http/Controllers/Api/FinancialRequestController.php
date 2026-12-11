@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Models\AssistanceRequest;
 use App\Models\Bonus;
 use App\Models\CourtFee;
+use App\Models\Employee;
 use App\Models\EntitlementRequest;
 use App\Models\Loan;
 use App\Models\PaymentRequest;
 use App\Models\SalaryAdvance;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Permissions\Access;
 use Carbon\CarbonInterface;
@@ -43,6 +45,26 @@ use Illuminate\Support\Collection;
 class FinancialRequestController extends Controller
 {
     public const STAGES = ['administration', 'accounting', 'approved', 'rejected'];
+
+    /**
+     * Who a request pays, as the Filters panel's Payee Type names them (the
+     * client, 10 Dec 2026). Courts and government partners are Government
+     * Entities; a vendor selling goods (Office Supplies) is a Supplier, any
+     * other vendor a Service Provider; CSR partners and vendors filed under
+     * Other are Other Entities; employees and the people they ask for are
+     * Individuals.
+     */
+    public const GOVERNMENT = 'Government Entities';
+
+    public const SUPPLIERS = 'Suppliers';
+
+    public const SERVICE_PROVIDERS = 'Service Providers';
+
+    public const OTHER = 'Other Entities';
+
+    public const INDIVIDUALS = 'Individuals';
+
+    public const PAYEE_TYPES = [self::GOVERNMENT, self::SUPPLIERS, self::SERVICE_PROVIDERS, self::OTHER, self::INDIVIDUALS];
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -96,7 +118,48 @@ class FinancialRequestController extends Controller
             ])), $term))->values();
         }
 
-        return response()->json(['data' => $rows->all(), 'totals' => $totals]);
+        return response()->json(['data' => $rows->all(), 'totals' => $totals, 'payees' => $this->payees($rows)]);
+    }
+
+    /** A business partner's Payee Type. */
+    public static function payeeTypeOf(?Supplier $supplier): string
+    {
+        if (! $supplier) {
+            return self::OTHER;
+        }
+
+        return match (true) {
+            $supplier->partner_type === Supplier::GOVERNMENT || $supplier->category === 'Government' => self::GOVERNMENT,
+            $supplier->partner_type === Supplier::CSR || $supplier->category === 'Other' => self::OTHER,
+            in_array($supplier->category, [null, '', 'Office Supplies'], true) => self::SUPPLIERS,
+            default => self::SERVICE_PROVIDERS,
+        };
+    }
+
+    /**
+     * The names registered under each Payee Type, for the Payee Name list:
+     * the business partners of that type, the courts paid, the employees -
+     * and any payee on the list itself, so every row can be found by name.
+     */
+    private function payees(Collection $rows): array
+    {
+        $names = array_fill_keys(self::PAYEE_TYPES, []);
+
+        Supplier::query()->where('status', 'Active')->get(['name', 'partner_type', 'category'])
+            ->each(function (Supplier $one) use (&$names) {
+                $names[self::payeeTypeOf($one)][] = $one->name;
+            });
+        Employee::query()->where('status', 'Active')->pluck('name')
+            ->each(function ($name) use (&$names) {
+                $names[self::INDIVIDUALS][] = $name;
+            });
+        $rows->each(function (array $row) use (&$names) {
+            if (($row['payee']['name'] ?? '') !== '') {
+                $names[$row['payee']['type']][] = $row['payee']['name'];
+            }
+        });
+
+        return collect($names)->map(fn (array $list) => collect($list)->filter()->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all())->all();
     }
 
     /** Payment requests to business partners, once submitted. */
@@ -109,7 +172,7 @@ class FinancialRequestController extends Controller
         return PaymentRequest::query()
             ->visibleTo($user)
             ->where('status', '!=', 'draft')
-            ->with(['lines', 'payments.account', 'events', 'creator.employee'])
+            ->with(['lines', 'payments.account', 'events', 'creator.employee', 'supplier'])
             ->get()
             ->map(function (PaymentRequest $one): array {
                 $stage = match ($one->status) {
@@ -134,6 +197,7 @@ class FinancialRequestController extends Controller
                     'typeLabel' => 'Payment Request',
                     'description' => $one->lines->pluck('description')->filter()->implode(', ') ?: $one->invoice_number,
                     'beneficiary' => $one->supplier_name,
+                    'payee' => ['type' => self::payeeTypeOf($one->supplier), 'name' => $one->supplier?->name ?? $one->supplier_name ?? ''],
                     'employee' => [
                         'id' => $employee?->id,
                         'empNo' => $employee?->emp_no ?? '',
@@ -200,6 +264,7 @@ class FinancialRequestController extends Controller
                     'typeLabel' => $kind === 'litigation' ? 'Litigation Expense' : 'Court Fee',
                     'description' => implode(' · ', array_filter([$fee->expense_type, $fee->case_no ? 'Case '.$fee->case_no : null])),
                     'beneficiary' => $fee->court ?? '',
+                    'payee' => ['type' => self::GOVERNMENT, 'name' => $fee->court ?? ''],
                     // The fee itself under the court's name (the sheet's "Case Filing Fee").
                     'feeKind' => $fee->expense_type ?: $fee->subcategory,
                     'employee' => [
@@ -249,6 +314,9 @@ class FinancialRequestController extends Controller
         $requested = round($record->requestedAmount(), 3);
         $granted = $record->status->isGranted() ? round($record->grantedAmount(), 3) : null;
         $paid = $record->status === RequestStatus::Paid;
+        $beneficiary = $record instanceof AssistanceRequest && $record->beneficiary && $record->beneficiary !== 'Employee (Self)'
+            ? $record->beneficiary
+            : $employee?->name;
 
         return [
             'key' => $source.'-'.$record->id,
@@ -258,9 +326,8 @@ class FinancialRequestController extends Controller
             'type' => $type,
             'typeLabel' => $typeLabel,
             'description' => $description,
-            'beneficiary' => $record instanceof AssistanceRequest && $record->beneficiary && $record->beneficiary !== 'Employee (Self)'
-                ? $record->beneficiary
-                : $employee?->name,
+            'beneficiary' => $beneficiary,
+            'payee' => ['type' => self::INDIVIDUALS, 'name' => $beneficiary ?? ''],
             'employee' => $employee ? [
                 'id' => $employee->id,
                 'empNo' => $employee->emp_no,

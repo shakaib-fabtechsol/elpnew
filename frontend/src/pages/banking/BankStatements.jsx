@@ -63,7 +63,8 @@ const STATUS_PILL = {
   Failed: ["bg-red-50 text-red-700", XCircle],
 };
 
-const FIELDS = [
+/** Review Status, with Period, Bank Account and Status added beside it on the page. */
+const REVIEW_FIELD = [
   {
     key: "review",
     label: "Review Status",
@@ -323,16 +324,42 @@ export default function BankStatements({ accounts }) {
   const statements = useLoad(() => bankingApi.statements(), []);
   const [importing, setImporting] = useState(false);
   const [card, setCard] = useState("all");
-  const [period, setPeriod] = useState("all");
-  const [account, setAccount] = useState("all");
-  const [status, setStatus] = useState("all");
+  // Period, Bank Account and Status are in Filters with Review Status - the
+  // standard toolbar holds no filter of its own (the client, 10 Dec 2026).
   const [filters, setFilters] = useState({});
+  const period = filters.period || "all";
+  const account = filters.account || "all";
+  const status = filters.status || "all";
   const [open, setOpen] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const byId = (id) => accounts.find((a) => a.id === Number(id));
   const all = statements.data || [];
   const months = [...new Set(all.map((s) => s.periodTo.slice(0, 7)))].sort().reverse();
+  const FIELDS = [
+    {
+      key: "period",
+      label: "Period",
+      icon: CalendarDays,
+      type: "radio",
+      options: [{ value: "all", label: "All Periods" }, ...months.map((m) => ({ value: m, label: monthLabel(m) }))],
+    },
+    {
+      key: "account",
+      label: "Bank Account",
+      icon: Landmark,
+      type: "radio",
+      options: [{ value: "all", label: "All Bank Accounts" }, ...accounts.map((a) => ({ value: String(a.id), label: a.bankName + " – " + a.accountNumber }))],
+    },
+    {
+      key: "status",
+      label: "Status",
+      icon: Layers,
+      type: "radio",
+      options: [{ value: "all", label: "All Statuses" }, ...["Processed", "Processing", "Failed"].map((one) => ({ value: one, label: one }))],
+    },
+    ...REVIEW_FIELD,
+  ];
 
   const counts = {
     all: all.length,
@@ -549,55 +576,8 @@ export default function BankStatements({ accounts }) {
             onRetry={statements.reload}
             searchPlaceholder="Search by bank account, statement name, or period..."
             enableColumnSearch={false}
-            showColumns={false}
             searchClassName="lg:w-72"
-            filters={
-              <>
-                <Select value={period} onValueChange={setPeriod}>
-                  <SelectTrigger className="h-9 w-auto gap-2" aria-label="Period">
-                    <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Periods</SelectItem>
-                    {months.map((m) => (
-                      <SelectItem key={m} value={m}>
-                        {monthLabel(m)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={account} onValueChange={setAccount}>
-                  <SelectTrigger className="h-9 w-auto gap-2" aria-label="Bank account">
-                    <Landmark className="size-4 text-primary" aria-hidden="true" />
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Bank Accounts</SelectItem>
-                    {accounts.map((a) => (
-                      <SelectItem key={a.id} value={String(a.id)}>
-                        {a.bankName} – {a.accountNumber}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={status} onValueChange={setStatus}>
-                  <SelectTrigger className="h-9 w-auto gap-2" aria-label="Statement status">
-                    <Layers className="size-4 text-primary" aria-hidden="true" />
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Statuses</SelectItem>
-                    {["Processed", "Processing", "Failed"].map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FilterPanel fields={FIELDS} value={filters} onChange={setFilters} />
-              </>
-            }
+            filters={<FilterPanel fields={FIELDS} value={filters} onChange={setFilters} />}
             appliedFilters={filterChips(FIELDS, filters)}
             onRemoveFilter={(chip) => setFilters(withoutChip(filters, chip))}
             onClearFilters={() => setFilters({})}

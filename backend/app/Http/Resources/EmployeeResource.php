@@ -17,7 +17,7 @@ class EmployeeResource extends ApiResource
 
     /** The confidential parts of a record, and the permission that opens each. */
     private const CONFIDENTIAL = [
-        'payroll.view' => ['salary', 'salary_effective_date', 'special', 'housing', 'phone_allowance', 'transport', 'electricity', 'water',
+        'payroll.view' => ['salary', 'salary_effective_date', 'salary_payment_method', 'special', 'housing', 'phone_allowance', 'transport', 'electricity', 'water',
             'loan', 'salary_advance', 'disciplinary', 'other_deduction', 'administrative', 'total_allowances', 'total_deductions', 'gross_salary', 'net_salary'],
         'bankDetails.view' => ['bank_name', 'account_holder', 'account_number', 'iban', 'swift_code'],
         'identity.view' => ['civil_id', 'id_expiry', 'passport_number', 'passport_expiry', 'visa_no', 'visa_expiry', 'work_permit_no', 'work_permit_expiry'],

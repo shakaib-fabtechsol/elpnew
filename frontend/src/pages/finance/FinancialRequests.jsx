@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Building2,
   CalendarDays,
+  CalendarRange,
   CircleCheck,
   CircleX,
   Clock,
@@ -22,7 +23,6 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/shared/PageHeader";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
@@ -436,33 +436,42 @@ const inStage = (row, stage) =>
 const inCourt = (row, court) =>
   !court || court === "all" || (row.source === "court" && (court === "court" || row.court?.kind === court));
 
-/** The list the page opens on: the court payments (sheet 1). */
-const COURT_VIEW = { court: "court" };
-const isCourtView = (filters) => Object.keys(filters).length === 1 && filters.court === "court";
+/** The list the page opens on: this month's court payments (sheet 1). */
+const OPENING = { court: "court", period: "month" };
 
 /* ------------------------------------------------------------ date range */
 
 const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 
-/** The Date Range choices; This Month first, as the client's sheet shows it. */
-const RANGES = [
-  { key: "month", label: "This Month", span: (t) => [new Date(t.getFullYear(), t.getMonth(), 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)] },
+const monthsBack = (count) => (t) => [new Date(t.getFullYear(), t.getMonth() - (count - 1), 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)];
+
+/** The Period choices, in the client's words and order (10 Dec 2026). */
+const PERIODS = [
+  { key: "month", label: "This Month", span: monthsBack(1) },
   { key: "lastMonth", label: "Last Month", span: (t) => [new Date(t.getFullYear(), t.getMonth() - 1, 1), new Date(t.getFullYear(), t.getMonth(), 0)] },
-  { key: "quarter", label: "Last 3 Months", span: (t) => [new Date(t.getFullYear(), t.getMonth() - 2, 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)] },
+  { key: "3", label: "Last 3 Months", span: monthsBack(3) },
+  { key: "6", label: "Last 6 Months", span: monthsBack(6) },
+  { key: "9", label: "Last 9 Months", span: monthsBack(9) },
+  { key: "12", label: "Last 12 Months", span: monthsBack(12) },
   { key: "year", label: "This Year", span: (t) => [new Date(t.getFullYear(), 0, 1), new Date(t.getFullYear(), 11, 31)] },
-  { key: "all", label: "All Dates", span: () => null },
 ];
 
-const rangeOf = (key) => {
-  const span = (RANGES.find((one) => one.key === key) || RANGES[0]).span(new Date());
-  return span ? span.map(iso) : null;
+/**
+ * The dates the list is narrowed to: a Custom Date Range when one is set,
+ * else the Period; null for all dates. The two never apply together.
+ */
+const spanOf = (filters) => {
+  if (filters.dates?.from || filters.dates?.to) return [filters.dates.from || "0000-01-01", filters.dates.to || "9999-12-31"];
+  const period = PERIODS.find((one) => one.key === filters.period);
+  return period ? period.span(new Date()).map(iso) : null;
 };
 
-/** "01 Dec 2026 – 31 Dec 2026", or "All Dates". */
-const rangeLabel = (key) => {
-  const span = rangeOf(key);
-  return span ? longDate(span[0]) + " – " + longDate(span[1]) : "All Dates";
-};
+/** "01 Dec 2026 – 31 Dec 2026", "From 01 Dec 2026", "Until 31 Dec 2026". */
+const datesLabel = ({ from, to } = {}) =>
+  from && to ? longDate(from) + " – " + longDate(to) : from ? "From " + longDate(from) : "Until " + longDate(to);
+
+/** The Payee Types, as the client listed them. */
+const PAYEE_TYPES = ["Government Entities", "Suppliers", "Service Providers", "Other Entities", "Individuals"];
 
 /**
  * The cards' figures for the requests in the chosen dates, counted the way
@@ -490,36 +499,13 @@ function totalsOf(rows) {
   };
 }
 
-/** A toolbar dropdown with its name over it, as the sheet draws Request Type, Status, Branch and Date Range. */
-function LabelledSelect({ label, value, onChange, options, icon: Icon, display, className }) {
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute -top-[19px] start-0.5 whitespace-nowrap text-xs font-medium text-primary/80">{label}</span>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className={cn("h-[42px] w-auto min-w-28 gap-2 text-sm", className)} aria-label={label}>
-          {Icon && <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />}
-          {display ? <span className="truncate">{display}</span> : <SelectValue />}
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((one) => (
-            <SelectItem key={one.value} value={one.value}>
-              {one.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ page */
 
 export default function FinancialRequests() {
   const navigate = useNavigate();
   const list = useLoad(() => financialRequestsApi.list(), []);
-  // The page opens on Court Expenses, as the client's sheet 1 draws it.
-  const [filters, setFilters] = useState(COURT_VIEW);
-  const [dates, setDates] = useState("month");
+  // The page opens on this month's Court Expenses, as the client's sheet 1 draws it.
+  const [filters, setFilters] = useState(OPENING);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [open, setOpen] = useState(null); // an employee's request, in its workflow window
@@ -532,36 +518,76 @@ export default function FinancialRequests() {
 
   // Every source, sorted newest first and counted, on the server.
   const allRows = useMemo(() => withIcons(list.data?.data), [list.data]);
-  // The Date Range narrows the cards and the table alike.
-  const span = rangeOf(dates);
+  // The Period or Custom Date Range narrows the cards and the table alike.
+  const span = spanOf(filters);
   const rows = span ? allRows.filter((row) => row.requestDate >= span[0] && row.requestDate <= span[1]) : allRows;
   const totals = list.data ? totalsOf(rows) : cardTotals(null);
 
-  const types = [...new Set(rows.map((row) => row.typeLabel))].sort();
-  const branches = [...new Set(rows.map((row) => row.branch).filter(Boolean))].sort();
+  const types = [...new Set(allRows.map((row) => row.typeLabel))].sort();
+  const branches = [...new Set(allRows.map((row) => row.branch).filter(Boolean))].sort();
+  // The names registered under each Payee Type (the server's list).
+  const payees = list.data?.payees || {};
+  const asOptions = (names) => names.map((name) => ({ value: name, label: name }));
+  // Everything that narrows the list is in here - the toolbar stays the
+  // standard one (the client, 10 Dec 2026).
   const FIELDS = [
-    { key: "stage", label: "Stage", icon: Layers, type: "radio", options: STAGE_FILTER },
+    { key: "stage", label: "Status", icon: Layers, type: "radio", options: STAGE_FILTER },
     { key: "court", label: "Court Expenses", icon: Gavel, type: "radio", options: COURT_FILTER },
-    { key: "type", label: "Request Type", icon: Tags, type: "checkbox", options: types.map((one) => ({ value: one, label: one })) },
-    { key: "branch", label: "Branch", icon: MapPin, type: "checkbox", options: branches.map((one) => ({ value: one, label: one })) },
+    { key: "type", label: "Request Type", icon: Tags, type: "checkbox", options: asOptions(types) },
+    { key: "branch", label: "Branch", icon: MapPin, type: "checkbox", options: asOptions(branches) },
+    {
+      key: "payeeType",
+      label: "Payee Type",
+      icon: Building2,
+      type: "radio",
+      options: [{ value: "all", label: "All" }, ...asOptions(PAYEE_TYPES)],
+      clears: ["payeeName"],
+    },
+    {
+      key: "payeeName",
+      label: "Payee Name",
+      icon: User,
+      type: "search",
+      allLabel: "All Payees",
+      searchPlaceholder: "Search names...",
+      // The names under the Payee Type chosen beside it; every name while none is.
+      options: (draft) =>
+        asOptions(
+          draft.payeeType
+            ? payees[draft.payeeType] || []
+            : [...new Set(Object.values(payees).flat())].sort((a, b) => a.localeCompare(b))
+        ),
+    },
+    {
+      key: "period",
+      label: "Period",
+      icon: CalendarDays,
+      type: "radio",
+      options: [...PERIODS.map((one) => ({ value: one.key, label: one.label })), { value: "all", label: "All Dates" }],
+      clears: ["dates"],
+    },
+    { key: "dates", label: "Custom Date Range", icon: CalendarRange, type: "dates", say: datesLabel, clears: ["period"], wide: true },
   ];
+  const DATE_KEYS = ["period", "dates"];
 
   const narrow = (next) => {
     setFilters(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined && value !== "all" && !(Array.isArray(value) && !value.length))));
     setPage(1);
   };
-  const one = (key) => (filters[key]?.length === 1 ? filters[key][0] : "all");
-  const setOne = (key, value) => narrow({ ...filters, [key]: value === "all" ? undefined : [value] });
-  // A card narrows to itself; pressed again it lets go.
-  const pick = (key, value) => narrow(filters[key] === value && Object.keys(filters).length === 1 ? {} : { [key]: value });
-  const isOnly = (key, value) => filters[key] === value && Object.keys(filters).length === 1;
+  // A card narrows to itself, within the dates chosen; pressed again it lets go.
+  const datesOf = () => Object.fromEntries(DATE_KEYS.filter((key) => filters[key]).map((key) => [key, filters[key]]));
+  const isOnly = (key, value) =>
+    filters[key] === value && Object.keys(filters).filter((one) => !DATE_KEYS.includes(one)).length === 1;
+  const pick = (key, value) => narrow(isOnly(key, value) ? datesOf() : { ...datesOf(), [key]: value });
 
   const shown = rows.filter(
     (row) =>
       inStage(row, filters.stage) &&
       inCourt(row, filters.court) &&
       (!filters.type?.length || filters.type.includes(row.typeLabel)) &&
-      (!filters.branch?.length || filters.branch.includes(row.branch))
+      (!filters.branch?.length || filters.branch.includes(row.branch)) &&
+      (!filters.payeeType || row.payee?.type === filters.payeeType) &&
+      (!filters.payeeName || row.payee?.name === filters.payeeName)
   );
 
   // Which of the client's tables the list is read in: Processed Requests
@@ -724,59 +750,16 @@ export default function FinancialRequests() {
             loadError={list.status === "failed" ? "The financial requests could not be loaded." : null}
             onRetry={list.reload}
             searchPlaceholder="Search by request no., client, or opponent..."
-            searchClassName="w-full sm:w-auto lg:w-auto sm:min-w-[13rem] sm:max-w-[30rem] sm:flex-1"
-            toolbarClassName="pt-8"
             enableColumnSearch={false}
             onRowClick={openRow}
             currentPage={page}
             pageSize={pageSize}
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
-            appliedFilters={isCourtView(filters) ? [] : filterChips(FIELDS, filters)}
+            appliedFilters={filterChips(FIELDS, filters)}
             onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
             onClearFilters={() => narrow({})}
-            filters={
-              <>
-                <LabelledSelect
-                  label="Request Type"
-                  value={one("type")}
-                  onChange={(value) => setOne("type", value)}
-                  options={[{ value: "all", label: "All Types" }, ...types.map((type) => ({ value: type, label: type }))]}
-                />
-                <LabelledSelect
-                  label="Status"
-                  value={filters.stage || "all"}
-                  onChange={(value) => narrow({ ...filters, stage: value })}
-                  options={[
-                    { value: "all", label: "All Statuses" },
-                    { value: "administration", label: STAGES.administration },
-                    { value: "accounting", label: STAGES.accounting },
-                    { value: "approved", label: STAGES.approved },
-                    { value: "rejected", label: STAGES.rejected },
-                    ...(filters.stage === "processed" ? [{ value: "processed", label: "Processed Requests" }] : []),
-                  ]}
-                />
-                <LabelledSelect
-                  label="Branch"
-                  value={one("branch")}
-                  onChange={(value) => setOne("branch", value)}
-                  options={[{ value: "all", label: "All Branches" }, ...branches.map((branch) => ({ value: branch, label: branch }))]}
-                />
-                <LabelledSelect
-                  label="Date Range"
-                  icon={CalendarDays}
-                  value={dates}
-                  display={rangeLabel(dates)}
-                  onChange={(value) => {
-                    setDates(value);
-                    setPage(1);
-                  }}
-                  options={RANGES.map((range) => ({ value: range.key, label: range.label }))}
-                />
-                {/* The court list the page opens on is not counted as a filter chosen. */}
-                <FilterPanel fields={FIELDS} value={isCourtView(filters) ? {} : filters} onChange={narrow} label="More Filters" />
-              </>
-            }
+            filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
           />
         </CardContent>
       </Card>
