@@ -180,7 +180,6 @@ export function WindowTable({ columns, rows, fields = [], matches, searchPlaceho
       itemLabel={itemLabel}
       keepOrder
       freezeHeader={false}
-      showColumns={false}
       enableColumnSearch={false}
       searchPlaceholder={searchPlaceholder}
       exportFileName={exportFileName}

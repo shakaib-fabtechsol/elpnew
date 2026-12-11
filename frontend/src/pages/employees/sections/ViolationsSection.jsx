@@ -1,7 +1,6 @@
 import FileDrop from "@/components/shared/FileDrop";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import AiSearch from "@/components/shared/AiSearch";
 import {
   Dialog,
   DialogContent,
@@ -21,19 +19,11 @@ import {
 } from "@/components/ui/dialog";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { RequestSteps } from "@/components/shared/RequestSteps";
-import {
-  RecordTable,
-  HeadRow,
-  Th,
-  Row,
-  Td,
-  EmptyRow,
-  SkeletonRows,
-  ErrorRow,
-} from "@/components/shared/RecordTable";
+import DataTable from "@/components/shared/DataTable";
+import FilterPanel from "@/components/shared/FilterPanel";
+import { filterChips, withoutChip } from "@/lib/filterChips";
 import useDataset from "@/lib/api/useDataset";
-import { useTableSort } from "@/lib/sorting";
-import { FileCheck, Plus } from "lucide-react";
+import { CheckCircle2, FileCheck, Gavel, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useViolations } from "@/lib/violations/context";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
@@ -233,7 +223,9 @@ export default function ViolationsSection({ employee, canEdit = true }) {
   const [draft, setDraft] = useState(() => draftFrom(null));
   // The files picked at each stage, sent with it; the draft keeps their names.
   const [files, setFiles] = useState({});
-  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   // While a call to the server is out, its button waits rather than sending twice.
   const [busy, setBusy] = useState(false);
   const send = async (call) => {
@@ -261,22 +253,42 @@ export default function ViolationsSection({ employee, canEdit = true }) {
   const done = stagesDone(record);
 
   const mine = violationsFor(violations, employee?.name);
-  const search = query.trim().toLowerCase();
-  const found = search
-    ? mine.filter((v) =>
-        [v.violationNo, v.type, v.investigationStatus, v.investigator, v.penaltyType, v.modifiedPenaltyType, v.approvedBy, v.status]
-          .join(" ")
-          .toLowerCase()
-          .includes(search)
-      )
-    : mine;
-  // The four middle columns each pair two facts (what and when, who and
-  // when), so by the sorting standard they are not sortable. A case's status
-  // sorts in the order a case moves through them.
-  const { rows: shown, sortProps } = useTableSort(found, {
-    violationNo: { sort: "text" },
-    status: { sort: "status", sortOrder: Object.keys(VIOLATION_STATUS_TONE) },
-  });
+  // The filters, in the panel every list has. A case's status reads in the
+  // order a case moves through them.
+  const STATUSES = Object.keys(VIOLATION_STATUS_TONE);
+  const fields = [
+    {
+      key: "status",
+      label: "Status",
+      icon: CheckCircle2,
+      type: "checkbox",
+      options: STATUSES.map((one) => ({ value: one, label: one })),
+    },
+    {
+      key: "type",
+      label: "Violation Type",
+      icon: ShieldAlert,
+      type: "checkbox",
+      options: VIOLATION_TYPES.map((one) => ({ value: one, label: one })),
+    },
+    {
+      key: "penalty",
+      label: "Penalty",
+      icon: Gavel,
+      type: "checkbox",
+      options: PENALTY_TYPES.map((one) => ({ value: one, label: one })),
+    },
+  ];
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
+  const shown = mine.filter(
+    (v) =>
+      (!filters.status?.length || filters.status.includes(v.status)) &&
+      (!filters.type?.length || filters.type.includes(v.type)) &&
+      (!filters.penalty?.length || filters.penalty.includes(finalPenalty(v).type))
+  );
 
   const openNew = () => {
     setOpenId("new");
@@ -670,6 +682,92 @@ export default function ViolationsSection({ employee, canEdit = true }) {
     ),
   };
 
+
+  // The four middle columns each pair two facts (what and when, who and
+  // when), so by the sorting standard they are not sortable. A case's status
+  // sorts in the order a case moves through them.
+  const columns = [
+    {
+      key: "violationNo",
+      header: "Violation No.",
+      hideable: false,
+      sort: "text",
+      exportValue: (v) => v.violationNo || "Pending",
+      // The number opens the case at the stage it has reached.
+      render: (_, v) =>
+        canOpen ? (
+          <button
+            type="button"
+            onClick={() => openRecord(v)}
+            className="whitespace-nowrap rounded font-bold text-primary focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            {v.violationNo || "Pending"}
+          </button>
+        ) : (
+          <span className="whitespace-nowrap font-bold text-primary">{v.violationNo || "Pending"}</span>
+        ),
+    },
+    {
+      key: "details",
+      header: "Violation Details",
+      sort: false,
+      exportValue: (v) => [v.type, v.date && formatDate(v.date)].filter(Boolean).join(" / "),
+      render: (_, v) => <Pair first={v.type} second={v.date && formatDate(v.date)} />,
+    },
+    {
+      key: "investigation",
+      header: "Investigation",
+      sort: false,
+      exportValue: (v) => [v.investigationStatus, v.investigator].filter(Boolean).join(" / "),
+      render: (_, v) => <Pair first={v.investigationStatus} second={shortName(v.investigator)} />,
+    },
+    {
+      key: "penalty",
+      header: "Penalty Details",
+      sort: false,
+      exportValue: (v) => [finalPenalty(v).type, v.penaltyDate && formatDate(v.penaltyDate)].filter(Boolean).join(" / "),
+      // The penalty that stands. Where the appeal changed it, the one it
+      // replaced is said under it.
+      render: (_, v) => {
+        const penalty = finalPenalty(v);
+        return (
+          <>
+            <Pair first={penalty.type} second={v.penaltyDate && formatDate(v.penaltyDate)} />
+            {penalty.modified && (
+              <span className="block text-xs text-muted-foreground">
+                Modified on appeal from {v.penaltyType}
+              </span>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      key: "approval",
+      header: "Approval & Notification",
+      sort: false,
+      exportValue: (v) => [v.approvedBy, v.approvalDate && formatDate(v.approvalDate)].filter(Boolean).join(" / "),
+      render: (_, v) => <Pair first={shortName(v.approvedBy)} second={v.approvalDate && formatDate(v.approvalDate)} />,
+    },
+    {
+      key: "status",
+      header: "Status",
+      sort: "status",
+      sortOrder: Object.keys(VIOLATION_STATUS_TONE),
+      render: (_, v) => {
+        const tone = VIOLATION_STATUS_TONE[v.status] || VIOLATION_STATUS_TONE["Under Investigation"];
+        return (
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className={cn("h-3 w-3 shrink-0 rounded-full", tone.dot)} />
+            <span className={cn("whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold", tone.chip)}>
+              {v.status}
+            </span>
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Opened over the page, so the list it is filed into stays behind it. */}
@@ -694,99 +792,27 @@ export default function ViolationsSection({ employee, canEdit = true }) {
         </DialogContent>
       </Dialog>
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:p-6">
-          {/* The search on the left, and the way to add on the right - the
-              one row every list in the system has. */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <AiSearch value={query} onChange={setQuery} placeholder="Ask AI" />
-            {canEdit && !openId && (
-              <Button variant="outline" type="button" className="ms-auto" onClick={openNew}>
-                <Plus className="me-2 h-4 w-4" />
-                Add Violation
-              </Button>
-            )}
-          </div>
-
-          <RecordTable minWidth={1040}>
-            <HeadRow>
-              <Th width="10%" {...sortProps("violationNo")}>Violation No.</Th>
-              <Th width="19%">Violation Details</Th>
-              <Th width="19%">Investigation</Th>
-              <Th width="17%">Penalty Details</Th>
-              <Th width="19%">Approval &amp; Notification</Th>
-              <Th width="16%" {...sortProps("status")}>Status</Th>
-            </HeadRow>
-            <tbody>
-              {dataset.status === "loading" && <SkeletonRows columns={6} rows={5} shapes={[null, "lines", "lines", "lines", "lines"]} />}
-              {dataset.status === "failed" && (
-                <ErrorRow colSpan={6} label="violations" onRetry={dataset.retry} />
-              )}
-              {dataset.status === "ready" && shown.length === 0 && (
-                <EmptyRow
-                  colSpan={6}
-                  label="violations"
-                  searching={search !== ""}
-                  onClearSearch={() => setQuery("")}
-                />
-              )}
-              {dataset.status === "ready" && shown.map((violation) => {
-                const tone =
-                  VIOLATION_STATUS_TONE[violation.status] ||
-                  VIOLATION_STATUS_TONE["Under Investigation"];
-                const penalty = finalPenalty(violation);
-                return (
-                  <Row key={violation.id}>
-                    {/* The number opens the case at the stage it has reached. */}
-                    <Td className="whitespace-nowrap">
-                      {canOpen ? (
-                        <button
-                          type="button"
-                          onClick={() => openRecord(violation)}
-                          className="rounded font-bold text-primary focus:outline-none focus:ring-2 focus:ring-ring"
-                        >
-                          {violation.violationNo || "Pending"}
-                        </button>
-                      ) : (
-                        <span className="font-bold text-primary">
-                          {violation.violationNo || "Pending"}
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
-                      <Pair first={violation.type} second={violation.date && formatDate(violation.date)} />
-                    </Td>
-                    <Td>
-                      <Pair first={violation.investigationStatus} second={shortName(violation.investigator)} />
-                    </Td>
-                    <Td>
-                      {/* The penalty that stands. Where the appeal changed
-                          it, the one it replaced is said under it. */}
-                      <Pair first={penalty.type} second={violation.penaltyDate && formatDate(violation.penaltyDate)} />
-                      {penalty.modified && (
-                        <span className="block text-xs text-muted-foreground">
-                          Modified on appeal from {violation.penaltyType}
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
-                      <Pair first={shortName(violation.approvedBy)} second={violation.approvalDate && formatDate(violation.approvalDate)} />
-                    </Td>
-                    <Td>
-                      <span className="inline-flex items-center gap-2">
-                        <span aria-hidden="true" className={cn("h-3 w-3 shrink-0 rounded-full", tone.dot)} />
-                        <span className={cn("whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold", tone.chip)}>
-                          {violation.status}
-                        </span>
-                      </span>
-                    </Td>
-                  </Row>
-                );
-              })}
-            </tbody>
-          </RecordTable>
-        </CardContent>
-      </Card>
+      <DataTable
+        columns={columns}
+        data={shown}
+        tableId="violations"
+        dataset={dataset}
+        itemLabel="violations"
+        keepOrder
+        enableColumnSearch={false}
+        searchPlaceholder="Ask AI"
+        exportFileName="violations.csv"
+        appliedFilters={filterChips(fields, filters)}
+        onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+        onClearFilters={() => narrow({})}
+        filters={<FilterPanel fields={fields} value={filters} onChange={narrow} />}
+        onAdd={canEdit && !openId ? openNew : undefined}
+        addLabel="Add Violation"
+        currentPage={currentPage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
     </div>
   );
 }

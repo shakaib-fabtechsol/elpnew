@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Download, Eye, FolderOpen, Wallet } from "lucide-react";
+import { CheckCircle2, Download, Eye, FolderOpen, Tag, Wallet } from "lucide-react";
+import FilterPanel from "@/components/shared/FilterPanel";
+import { filterChips, withoutChip } from "@/lib/filterChips";
 import DataTable from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,6 +33,10 @@ const PILL = {
   Missing: "bg-red-50 text-red-700 border-red-200",
   Rejected: "bg-red-50 text-red-700 border-red-200",
 };
+
+// What a transaction and a document can stand at, for the Status filter.
+const TRANSACTION_STATUSES = ["Pending", "Returned", "Approved", "Paid", "Rejected", "Cancelled"];
+const DOCUMENT_STATUSES = ["Active", "Expiring Soon", "Expired", "Missing"];
 
 function Pill({ value }) {
   return (
@@ -65,19 +71,47 @@ function PartnerWindow({ onClose, icon, title, partner, children }) {
   );
 }
 
-function WindowTable({ columns, rows, itemLabel, fileName, searchPlaceholder, isLoading, loadError, onRetry }) {
+/**
+ * A choice filter for each of `keys`: [key, label, icon, values]. It offers
+ * the values given, or else those the rows hold; a row is kept when its value
+ * is one of those ticked.
+ */
+const fieldsFor = (rows, keys) =>
+  keys
+    .map(([key, label, icon, values]) => ({
+      key,
+      label,
+      icon,
+      type: "checkbox",
+      options: (values || [...new Set(rows.map((row) => row[key]).filter(Boolean))]).map((value) => ({ value, label: value })),
+    }))
+    .filter((field) => field.options.length > 0);
+
+function WindowTable({ columns, rows, filterKeys = [], itemLabel, fileName, searchPlaceholder, isLoading, loadError, onRetry }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [filters, setFilters] = useState({});
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
+  const fields = fieldsFor(rows, filterKeys);
+  const shown = rows.filter((row) =>
+    fields.every((field) => !filters[field.key]?.length || filters[field.key].includes(row[field.key]))
+  );
   return (
     <DataTable
       columns={columns}
-      data={rows}
+      data={shown}
+      appliedFilters={filterChips(fields, filters)}
+      onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+      onClearFilters={() => narrow({})}
+      filters={<FilterPanel fields={fields} value={filters} onChange={narrow} />}
       itemLabel={itemLabel}
       tableId={fileName}
       exportFileName={fileName}
       keepOrder
       freezeHeader={false}
-      showColumns={false}
       enableColumnSearch={false}
       isLoading={isLoading}
       loadError={loadError}
@@ -122,6 +156,7 @@ export function TransactionsWindow({ partner, onClose }) {
       <WindowTable
         columns={columns}
         rows={state.rows}
+        filterKeys={[["status", "Status", CheckCircle2, TRANSACTION_STATUSES], ["type", "Request Type", Tag]]}
         itemLabel="transactions"
         fileName="business-partner-transactions.csv"
         searchPlaceholder="Search transactions by request no., type or invoice no..."
@@ -198,6 +233,7 @@ export function DocumentsWindow({ partner, onClose }) {
       <WindowTable
         columns={columns}
         rows={rows}
+        filterKeys={[["status", "Status", CheckCircle2, DOCUMENT_STATUSES]]}
         itemLabel="documents"
         fileName="business-partner-documents.csv"
         searchPlaceholder="Search documents..."

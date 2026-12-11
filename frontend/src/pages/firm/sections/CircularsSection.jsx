@@ -2,10 +2,11 @@ import { UploadIconButton } from "@/components/shared/FileDrop";
 import {
   useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
-import ExcelIcon from "@/components/shared/ExcelIcon";
 import { Button } from "@/components/ui/button";
 import FormHeading from "@/components/shared/FormHeading";
-import AiSearch from "@/components/shared/AiSearch";
+import DataTable from "@/components/shared/DataTable";
+import FilterPanel from "@/components/shared/FilterPanel";
+import { filterChips, withoutChip } from "@/lib/filterChips";
 import ViewLink from "@/components/shared/ViewLink";
 import { Card,
   CardContent } from "@/components/ui/card";
@@ -18,21 +19,19 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  } from "@/components/ui/select";
-import { EmptyState } from "@/components/shared/panels";
-import { RecordTable, HeadRow, Th, EmptyRow, SkeletonRows, ErrorRow } from "@/components/shared/RecordTable";
+} from "@/components/ui/select";
+import { SkeletonRows, ErrorRow } from "@/components/shared/RecordTable";
 import useDataset from "@/lib/api/useDataset";
 import {
-  Plus,
+  CheckCircle2,
+  Target,
   Lock,
-  Search,
   Ban,
   FileCheck,
   FileText,
   Megaphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toCsv, downloadCsv } from "@/lib/csv";
 import {
   useCirculars,
   TARGET_GROUPS,
@@ -115,8 +114,8 @@ export default function CircularsSection({ canEdit }) {
   // The written circular itself, when one is attached.
   const [file, setFile] = useState(null);
   const [detailsFor, setDetailsFor] = useState(null);
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState({});
+  const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [showAudit, setShowAudit] = useState(false);
   // While a call to the server is out, its button waits rather than sending twice.
@@ -196,57 +195,150 @@ export default function CircularsSection({ canEdit }) {
     close();
   };
 
-  const search = query.trim().toLowerCase();
+  // The filters, in the panel every list has.
+  const fields = [
+    {
+      key: "targetGroup",
+      label: "Target Audience",
+      icon: Target,
+      type: "checkbox",
+      options: TARGET_GROUPS.map((group) => ({ value: group, label: group })),
+    },
+    {
+      key: "status",
+      label: "Status",
+      icon: CheckCircle2,
+      type: "checkbox",
+      options: Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+    },
+  ];
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
   const listed = circulars
-    .filter((c) =>
-      !search
-        ? true
-        : [c.circularNo, c.title, c.targetGroup, c.content, c.issuedBy]
-            .join(" ")
-            .toLowerCase()
-            .includes(search)
+    .filter(
+      (c) =>
+        (!filters.targetGroup?.length || filters.targetGroup.includes(c.targetGroup)) &&
+        (!filters.status?.length || filters.status.includes(c.status))
     )
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const totalPages = Math.max(1, Math.ceil(listed.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const start = (currentPage - 1) * pageSize;
-  const shown = listed.slice(start, start + pageSize);
-
-  const exportCirculars = () =>
-    downloadCsv(
-      toCsv(
-        [
-          { key: "circularNo", header: "Circular No." },
-          { key: "content", header: "Subject / Content" },
-          { key: "date", header: "Date", exportValue: (r) => formatDate(r.date) },
-          { key: "targetGroup", header: "Target Audience" },
-          {
-            key: "branch",
-            header: "Branch",
-            exportValue: (r) => branchLabelFor(r, branches),
-          },
-          {
-            key: "fileName",
-            header: "Document",
-            exportValue: (r) => r.fileName || "",
-          },
-          { key: "issuedBy", header: "Issued By" },
-          {
-            key: "acknowledgement",
-            header: "Acknowledgement",
-            exportValue: acknowledgementCount,
-          },
-          {
-            key: "status",
-            header: "Status",
-            exportValue: (r) => STATUS_LABEL[r.status],
-          },
-        ],
-        listed
+  const columns = [
+    {
+      key: "circularNo",
+      header: "Circular No.",
+      hideable: false,
+      sort: "text",
+      // The number opens the circular for correction - but only while it is
+      // in force. A superseded or withdrawn circular is history, and history
+      // is read only.
+      render: (_, circular) =>
+        canEdit && circular.status === ACTIVE ? (
+          <button
+            type="button"
+            onClick={() => startEdit(circular)}
+            className="whitespace-nowrap rounded font-semibold text-primary focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            {circular.circularNo}
+          </button>
+        ) : (
+          <span className="whitespace-nowrap font-semibold text-muted-foreground" title="Read only">
+            {circular.circularNo}
+          </span>
+        ),
+    },
+    {
+      // Enough of the circular to tell it apart, no more.
+      key: "content",
+      header: "Subject / Content (Preview)",
+      sort: "text",
+      render: (value) => <span className="text-muted-foreground">{preview(value)}</span>,
+    },
+    {
+      key: "date",
+      header: "Date",
+      sort: "date",
+      exportValue: (r) => formatDate(r.date),
+      render: (value) => <span className="whitespace-nowrap">{formatDate(value)}</span>,
+    },
+    {
+      // Who it is for, and at which office - one answer in two parts, so
+      // they read together.
+      key: "targetGroup",
+      header: "Target Audience",
+      sort: "text",
+      exportValue: (r) => r.targetGroup + " / " + branchLabelFor(r, branches),
+      render: (_, circular) => (
+        <>
+          <span className="block">{circular.targetGroup}</span>
+          <span className="block text-xs text-muted-foreground">{branchLabelFor(circular, branches)}</span>
+        </>
       ),
-      "issued-circulars.csv"
-    );
+    },
+    {
+      key: "issuedBy",
+      header: "Issued By",
+      sort: "text",
+      render: (value) => shortName(value),
+    },
+    {
+      // Counted, never typed.
+      key: "acknowledgement",
+      header: "Acknowledgement",
+      sort: "number",
+      sortValue: acknowledgementCount,
+      exportValue: acknowledgementCount,
+      render: (_, circular) => (
+        <>
+          <span className="block font-semibold text-primary">
+            {acknowledgementCount(circular)} Acknowledged
+          </span>
+          <ViewLink onClick={() => setDetailsFor(circular)}>View Details</ViewLink>
+        </>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sort: false,
+      exportValue: (r) => STATUS_LABEL[r.status],
+      render: (_, circular) => (
+        <>
+          {/* A circular still in force says nothing: only one that has been
+              superseded or cancelled does. */}
+          {circular.status !== ACTIVE && (
+            <span className={cn("inline-block rounded-md px-2 py-0.5 text-xs font-semibold", STATUS_TONE[circular.status])}>
+              {STATUS_LABEL[circular.status]}
+            </span>
+          )}
+          {canEdit && circular.status === ACTIVE && (
+            <button
+              type="button"
+              onClick={() => send(() => cancelCircular(circular.id))}
+              className="mt-1 flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-destructive focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <Ban className="h-3 w-3 shrink-0" />
+              Cancel circular
+            </button>
+          )}
+          {/* The written circular, where the row's other actions are. Shown
+              only when there is one. */}
+          {circular.fileUrl && (
+            <button
+              type="button"
+              title={"View " + circular.fileName}
+              onClick={() => window.open(circular.fileUrl, "_blank", "noopener,noreferrer")}
+              className="mt-1 flex items-center gap-1 rounded text-xs text-primary focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <FileText className="h-3 w-3 shrink-0" />
+              View document
+            </button>
+          )}
+        </>
+      ),
+    },
+  ];
 
   /* ------------------------------------------------- issuing or correcting */
 
@@ -411,233 +503,33 @@ export default function CircularsSection({ canEdit }) {
         />
       )}
 
-      {/* The same toolbar every table in the system has: search on the left,
-          page size and export on the right. Export used to be a second button
-          up in the heading as well, which was one action offered twice. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <AiSearch
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            setPage(1);
-          }}
-          placeholder="Ask about circulars..."
-        />
-
-        <div className="hidden flex-1 sm:block" />
-
-        <div className="flex items-center justify-between gap-2 sm:justify-end">
-          <Select
-            value={String(pageSize)}
-            onValueChange={(value) => {
-              setPageSize(Number(value));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="w-20" aria-label="Rows per page">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="10">10</SelectItem>
-              <SelectItem value="25">25</SelectItem>
-              <SelectItem value="50">50</SelectItem>
-              <SelectItem value="100">100</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Button
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            title="Export to CSV"
-            onClick={exportCirculars}
-          >
-            <ExcelIcon className="size-6" />
-            <span className="sr-only">Export to CSV</span>
-          </Button>
-
-          {/* The way to add, at the end of the row above the list. */}
-          {canEdit && !open && (
-            <Button variant="outline" type="button" className="shrink-0" onClick={startNew}>
-              <Plus className="me-1.5 h-4 w-4" />
-              New Circular
-            </Button>
-          )}
-        </div>
-      </div>
-
       {form}
 
       <div>
         <p className="mb-2 text-lg font-bold text-primary">Issued Circulars</p>
-        {/* On the shared table, so its heading stays in sight while a long
-            list scrolls under it. */}
-        <RecordTable minWidth={1000}>
-          <HeadRow>
-            <Th width="10%">Circular No.</Th>
-            <Th width="20%">Subject / Content (Preview)</Th>
-            <Th width="9%">Date</Th>
-            <Th width="16%">Target Audience</Th>
-            <Th width="14%">Issued By</Th>
-            <Th width="14%">Acknowledgement</Th>
-            <Th width="13%">Status</Th>
-          </HeadRow>
-          <tbody>
-            {dataset.status === "loading" && (
-              <SkeletonRows columns={7} rows={5} shapes={[null, "lines"]} />
-            )}
-            {dataset.status === "failed" && (
-              <ErrorRow colSpan={7} label="circulars" onRetry={dataset.retry} />
-            )}
-            {dataset.status === "ready" && listed.length === 0 && (
-              <EmptyRow
-                colSpan={7}
-                label="circulars"
-                searching={query.trim() !== ""}
-                onClearSearch={() => {
-                  setQuery("");
-                  setPage(1);
-                }}
-              />
-            )}
-            {dataset.status === "ready" && shown.map((circular) => (
-              <tr
-                key={circular.id}
-                className="border-b align-top transition-colors last:border-0 hover:bg-primary/10"
-              >
-                {/* The number opens the circular for correction - but
-                    only while it is in force. A superseded or withdrawn
-                    circular is history, and history is read only. */}
-                <td className="whitespace-nowrap p-3">
-                  {canEdit && circular.status === ACTIVE ? (
-                    <button
-                      type="button"
-                      onClick={() => startEdit(circular)}
-                      className="rounded font-semibold text-primary focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      {circular.circularNo}
-                    </button>
-                  ) : (
-                    <span
-                      className="font-semibold text-muted-foreground"
-                      title="Read only"
-                    >
-                      {circular.circularNo}
-                    </span>
-                  )}
-                </td>
-                {/* Enough of the circular to tell it apart, no more */}
-                <td className="p-3 text-muted-foreground">
-                  {preview(circular.content)}
-                </td>
-                <td className="whitespace-nowrap p-3">
-                  {formatDate(circular.date)}
-                </td>
-                {/* Who it is for, and at which office - one answer
-                    in two parts, so they read together. */}
-                <td className="p-3">
-                  <span className="block">{circular.targetGroup}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {branchLabelFor(circular, branches)}
-                  </span>
-                </td>
-                <td className="p-3">{shortName(circular.issuedBy)}</td>
-                {/* Counted, never typed */}
-                <td className="p-3">
-                  <span className="block font-semibold text-primary">
-                    {acknowledgementCount(circular)} Acknowledged
-                  </span>
-                  <ViewLink onClick={() => setDetailsFor(circular)}>
-                    View Details
-                  </ViewLink>
-                </td>
-                <td className="p-3">
-                  {/* A circular still in force says nothing: only one
-                      that has been superseded or cancelled does. */}
-                  {circular.status !== ACTIVE && (
-                    <span
-                      className={cn(
-                        "inline-block rounded-md px-2 py-0.5 text-xs font-semibold",
-                        STATUS_TONE[circular.status]
-                      )}
-                    >
-                      {STATUS_LABEL[circular.status]}
-                    </span>
-                  )}
-                  {canEdit && circular.status === ACTIVE && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        send(() => cancelCircular(circular.id))
-                      }
-                      className="mt-1 flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-destructive focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <Ban className="h-3 w-3 shrink-0" />
-                      Cancel circular
-                    </button>
-                  )}
-
-                  {/* The written circular, where the row's other
-                      actions are. Shown only when there is one. */}
-                  {circular.fileUrl && (
-                    <button
-                      type="button"
-                      title={"View " + circular.fileName}
-                      onClick={() =>
-                        window.open(
-                          circular.fileUrl,
-                          "_blank",
-                          "noopener,noreferrer"
-                        )
-                      }
-                      className="mt-1 flex items-center gap-1 rounded text-xs text-primary focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <FileText className="h-3 w-3 shrink-0" />
-                      View document
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </RecordTable>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>
-            Showing {listed.length === 0 ? 0 : start + 1} to{" "}
-            {Math.min(start + pageSize, listed.length)} of {listed.length}{" "}
-            entries
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              Previous
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-              <Button
-                key={n}
-                variant={n === currentPage ? "default" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setPage(n)}
-              >
-                {n}
-              </Button>
-            ))}
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+        {/* The standard toolbar: search, Filters, Columns, rows per page,
+            Excel - and the way to add at the end of it. */}
+        <DataTable
+          columns={columns}
+          data={listed}
+          tableId="issued-circulars"
+          dataset={dataset}
+          itemLabel="circulars"
+          keepOrder
+          enableColumnSearch={false}
+          searchPlaceholder="Ask about circulars..."
+          exportFileName="issued-circulars.csv"
+          appliedFilters={filterChips(fields, filters)}
+          onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+          onClearFilters={() => narrow({})}
+          filters={<FilterPanel fields={fields} value={filters} onChange={narrow} />}
+          onAdd={canEdit && !open ? startNew : undefined}
+          addLabel="New Circular"
+          currentPage={currentPage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Everything that has happened, kept whether or not anyone looks */}
