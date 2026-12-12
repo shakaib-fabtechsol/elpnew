@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 
 import DateField from "@/components/shared/DateField";
+import { cn } from "@/lib/utils";
+import { STAT_CARD } from "@/components/shared/StatCard";
 const reportTypes = [
   {
     id: 1,
@@ -201,20 +203,20 @@ export default function Reports() {
           <CardTitle className="text-base">Report Statistics</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="text-center p-3 rounded-lg bg-muted/50">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className={cn("text-center", STAT_CARD)}>
               <p className="text-2xl font-bold text-primary">156</p>
               <p className="text-xs text-muted-foreground">Reports Generated</p>
             </div>
-            <div className="text-center p-3 rounded-lg bg-muted/50">
+            <div className={cn("text-center", STAT_CARD)}>
               <p className="text-2xl font-bold text-primary">45</p>
               <p className="text-xs text-muted-foreground">This Month</p>
             </div>
-            <div className="text-center p-3 rounded-lg bg-muted/50">
+            <div className={cn("text-center", STAT_CARD)}>
               <p className="text-2xl font-bold text-primary">8</p>
               <p className="text-xs text-muted-foreground">Report Types</p>
             </div>
-            <div className="text-center p-3 rounded-lg bg-muted/50">
+            <div className={cn("text-center", STAT_CARD)}>
               <p className="text-2xl font-bold text-primary">PDF</p>
               <p className="text-xs text-muted-foreground">Export Format</p>
             </div>

@@ -13,6 +13,7 @@ import { Bone } from "@/components/shared/TableStates";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { cn } from "@/lib/utils";
 import { tintOf } from "./helpers";
+import { STAT_CARD } from "@/components/shared/StatCard";
 
 /**
  * What the windows opened from a table share, as the client's designs draw
@@ -99,7 +100,7 @@ export function SummaryCard({ icon, tone = "blue", label, note, value, status, f
     </Figure>
   );
   return (
-    <div className={cn("flex min-w-0 items-center gap-4 rounded-xl border px-5 py-4", tint.card)}>
+    <div className={cn("flex min-w-0 items-center gap-4", STAT_CARD)}>
       <Icon className={cn("size-9 shrink-0", tint.icon)} strokeWidth={1.5} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-bold leading-tight text-primary">{label}</p>
@@ -113,7 +114,7 @@ export function SummaryCard({ icon, tone = "blue", label, note, value, status, f
 
 /** A row of summary cards, equal widths. */
 export function SummaryCards({ children, className }) {
-  return <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>{children}</div>;
+  return <div className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", className)}>{children}</div>;
 }
 
 /** The pills the window tables use. */

@@ -17,13 +17,13 @@ import { Bone } from "./TableStates";
 
 /** The colour families a card can wear: icon tile, foot strip, note text. */
 const TONES = {
-  blue: { tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600", chosen: "border-blue-600 bg-blue-50/40" },
-  green: { tile: "bg-emerald-50 text-emerald-600", strip: "bg-emerald-50/70", ink: "text-emerald-700", dot: "bg-emerald-600", chosen: "border-emerald-600 bg-emerald-50/40" },
-  purple: { tile: "bg-violet-50 text-violet-600", strip: "bg-violet-50/70", ink: "text-violet-700", dot: "bg-violet-600", chosen: "border-violet-600 bg-violet-50/40" },
-  orange: { tile: "bg-orange-50 text-orange-600", strip: "bg-orange-50/70", ink: "text-orange-700", dot: "bg-orange-500", chosen: "border-orange-600 bg-orange-50/40" },
-  amber: { tile: "bg-amber-50 text-amber-600", strip: "bg-amber-50/70", ink: "text-amber-700", dot: "bg-amber-500", chosen: "border-amber-600 bg-amber-50/40" },
-  red: { tile: "bg-red-50 text-red-600", strip: "bg-red-50/70", ink: "text-red-700", dot: "bg-red-600", chosen: "border-red-600 bg-red-50/40" },
-  slate: { tile: "bg-slate-100 text-slate-600", strip: "bg-slate-50", ink: "text-slate-700", dot: "bg-slate-400", chosen: "border-slate-500 bg-slate-50/40" },
+  blue: { tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600" },
+  green: { tile: "bg-emerald-50 text-emerald-600", strip: "bg-emerald-50/70", ink: "text-emerald-700", dot: "bg-emerald-600" },
+  purple: { tile: "bg-violet-50 text-violet-600", strip: "bg-violet-50/70", ink: "text-violet-700", dot: "bg-violet-600" },
+  orange: { tile: "bg-orange-50 text-orange-600", strip: "bg-orange-50/70", ink: "text-orange-700", dot: "bg-orange-500" },
+  amber: { tile: "bg-amber-50 text-amber-600", strip: "bg-amber-50/70", ink: "text-amber-700", dot: "bg-amber-500" },
+  red: { tile: "bg-red-50 text-red-600", strip: "bg-red-50/70", ink: "text-red-700", dot: "bg-red-600" },
+  slate: { tile: "bg-slate-100 text-slate-600", strip: "bg-slate-50", ink: "text-slate-700", dot: "bg-slate-400" },
 };
 
 const toneOf =(tone) => TONES[tone] || TONES.slate;
@@ -39,6 +39,17 @@ const TILE_INK = {
   green: "text-emerald-700",
   blue: "text-blue-700",
 };
+
+/**
+ * SADEED's standard for statistical and summary cards, for a page that draws
+ * its own card rather than a StatCard: 1px #E2E8F0 border, 10px corners,
+ * white, 16px inside, no shadow. A pressable one turns #F8FAFC under the
+ * pointer, and a chosen one takes a #354F6B border - the same 1px, so nothing
+ * moves. Rows of them sit 12px apart (gap-3).
+ */
+export const STAT_CARD = "rounded-[10px] border border-container-border bg-card p-4";
+export const STAT_CARD_PRESSABLE = "transition-colors hover:bg-[#F8FAFC] dark:hover:bg-muted/40";
+export const STAT_CARD_CHOSEN = "border-[#354F6B]";
 
 /**
  * One card.
@@ -84,11 +95,16 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "flex w-full min-w-0 flex-col gap-3 rounded-xl border border-container-border bg-card p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow",
-        onClick && "hover:shadow-md",
-        // Chosen: its own colour around it, and the faintest of it behind.
-        active && colours.chosen,
-        compact && "gap-1.5 px-3 py-2.5",
+        // SADEED's standard for statistical and summary cards: 1px #E2E8F0
+        // border, 10px corners, white, 16px inside, no shadow. The space
+        // between the figure and what is under it is 10% taller than it was.
+        // h-full: every card in a row stands as tall as the tallest.
+        "flex h-full w-full min-w-0 flex-col gap-7 rounded-[10px] border border-container-border bg-card p-4 transition-colors",
+        // Pressable: #F8FAFC under the pointer. Chosen: a #354F6B border, the
+        // same 1px, so nothing moves.
+        onClick && "hover:bg-[#F8FAFC] dark:hover:bg-muted/40",
+        active && "border-[#354F6B]",
+        compact && "gap-1.5",
         compact && !note && !tiles && "justify-center",
         className
       )}
@@ -171,9 +187,10 @@ export function StatCard({
                   : {})}
                 className={cn(
                   "min-w-0 px-0.5 text-center",
+                  // The same 1px border at rest and when chosen, so nothing moves.
                   tile.onClick &&
-                    "rounded-md transition-colors hover:bg-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  tile.active && cn("border", colours.chosen)
+                    "rounded-md border border-transparent transition-colors hover:bg-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  tile.active && "border-[#354F6B] bg-white"
                 )}
               >
                 <span

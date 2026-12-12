@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TrendingUp, TrendingDown, Minus, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { changePercent } from "@/lib/metrics";
+import { STAT_CARD, STAT_CARD_PRESSABLE } from "@/components/shared/StatCard";
 
 /**
  * Priority indicator. The dot is never the only signal - a label always sits
@@ -119,7 +120,7 @@ export function StatCard({ label, value, previous, to, icon: Icon, format }) {
           navigate(to);
         }
       }}
-      className="transition-colors hover:bg-muted/50 focus:outline-none focus:ring-2 focus:ring-ring"
+      className={cn("h-full shadow-none", STAT_CARD, STAT_CARD_PRESSABLE, "p-0 focus:outline-none focus:ring-2 focus:ring-ring")}
     >
       <CardContent className="h-full p-4">
         <div className="flex h-full items-start justify-between gap-2">

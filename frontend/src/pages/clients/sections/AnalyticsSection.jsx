@@ -22,6 +22,8 @@ import {
 import { withRial } from "@/lib/money";
 
 import DateField from "@/components/shared/DateField";
+import { cn } from "@/lib/utils";
+import { STAT_CARD, STAT_CARD_PRESSABLE } from "@/components/shared/StatCard";
 const formatDate = (date) =>
   date ? new Date(date).toLocaleDateString("en-GB") : "-";
 
@@ -243,7 +245,7 @@ export default function AnalyticsSection() {
 
       {/* The standing periods, so the common questions need no dates typed */}
       <SectionCard title="Cases Received" icon={Inbox}>
-        <div className="form-grid form-grid-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {periods.map((period) => (
             <button
               key={period.label}
@@ -252,7 +254,7 @@ export default function AnalyticsSection() {
                 setFromDate(period.from);
                 setToDate(period.to);
               }}
-              className="rounded-lg border p-3 text-start transition-colors hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-ring"
+              className={cn("text-start focus:outline-none focus:ring-2 focus:ring-ring", STAT_CARD, STAT_CARD_PRESSABLE)}
             >
               <p className="text-sm font-medium">{period.label}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">

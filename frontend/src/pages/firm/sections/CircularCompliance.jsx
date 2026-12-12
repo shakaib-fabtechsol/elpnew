@@ -7,6 +7,7 @@ import { useTableSort } from "@/lib/sorting";
 import { cn } from "@/lib/utils";
 import { circularInsightsApi } from "@/lib/api/modules/circularInsights";
 import { formatDate } from "@/lib/circulars/context";
+import { STAT_CARD } from "@/components/shared/StatCard";
 
 const NONE = [];
 
@@ -57,7 +58,7 @@ function Rate({ value }) {
  */
 function Figure({ label, value, note, status = "ready" }) {
   return (
-    <div className="rounded-lg border border-container-border p-4">
+    <div className={STAT_CARD}>
       <p className="text-xs text-primary/70">{label}</p>
       {status === "loading" ? (
         <Bone className="mt-2 h-7 w-16" />
@@ -130,7 +131,7 @@ export default function CircularCompliance({ version }) {
         <p className="text-sm text-primary/75">Who has read and acknowledged the circulars in force, and where it lags</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Figure status={status} label="Acknowledgement Rate" value={overall.rate + "%"} note={overall.acknowledged + " of " + overall.targeted + " across " + overall.circulars + " active circulars"} />
         <Figure status={status} label="Still to Acknowledge" value={overall.targeted - overall.acknowledged} />
         <Figure status={status} label="Opened, Not Acknowledged" value={overall.readNotAcknowledged} note="May need explaining" />

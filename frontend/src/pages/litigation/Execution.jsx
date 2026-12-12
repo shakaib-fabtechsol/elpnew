@@ -19,6 +19,8 @@ import { Rial } from "@/components/shared/Rial";
 import { withRial } from "@/lib/money";
 
 import DateField from "@/components/shared/DateField";
+import { cn } from "@/lib/utils";
+import { STAT_CARD } from "@/components/shared/StatCard";
 const executionActions = [];
 
 const columns = [
@@ -132,25 +134,19 @@ export default function Execution() {
       </Card>
 
       {/* Execution Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 text-center">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={cn("text-center", STAT_CARD)}>
             <p className="text-xs text-muted-foreground">Total Amount</p>
             <p className="text-2xl font-bold text-primary">15,000.000 <Rial /></p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
+        </div>
+        <div className={cn("text-center", STAT_CARD)}>
             <p className="text-xs text-muted-foreground">Recovered</p>
             <p className="text-2xl font-bold text-emerald-600">0.000 <Rial /></p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
+        </div>
+        <div className={cn("text-center", STAT_CARD)}>
             <p className="text-xs text-muted-foreground">Pending</p>
             <p className="text-2xl font-bold text-amber-600">15,000.000 <Rial /></p>
-          </CardContent>
-        </Card>
+        </div>
       </div>
 
       {/* Add Action Form */}

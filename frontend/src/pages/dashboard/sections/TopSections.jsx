@@ -17,6 +17,7 @@ import {
   AlarmClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { STAT_CARD, STAT_CARD_PRESSABLE } from "@/components/shared/StatCard";
 import {
   searchIndex,
   QUICK_SEARCH_FIELDS,
@@ -145,15 +146,18 @@ export function TodaysBrief({ currentUser }) {
     <Card>
       <CardContent className="p-4">
         <p className="mb-3 text-sm font-semibold text-primary">Today&apos;s Brief</p>
-        <div className="flex flex-wrap items-stretch gap-2">
+        <div className="flex flex-wrap items-stretch gap-3">
           {items.map((item) => (
             <button
               key={item.label}
               type="button"
               onClick={() => navigate(item.to)}
+              // The summary card standard: white, with the overdue count's
+              // warning carried by its red figure and icon.
               className={cn(
-                "flex flex-1 min-w-[120px] items-center gap-3 rounded-lg border p-3 text-start transition-colors hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-ring",
-                item.alert && item.count > 0 && "border-red-200 bg-red-50 hover:bg-red-100"
+                "flex flex-1 min-w-[120px] items-center gap-3 text-start focus:outline-none focus:ring-2 focus:ring-ring",
+                STAT_CARD,
+                STAT_CARD_PRESSABLE
               )}
             >
               <item.icon

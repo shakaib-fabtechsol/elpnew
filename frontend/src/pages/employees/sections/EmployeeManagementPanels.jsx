@@ -24,6 +24,7 @@ import { managementApi } from "@/lib/api/modules/management";
 import { notify, notifyError } from "@/lib/api/notice";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { formatDate } from "../loanData";
+import { STAT_CARD } from "@/components/shared/StatCard";
 
 /*
  * Employee Management beyond the day's log: where an employee stands, what
@@ -118,7 +119,7 @@ function Standing({ value, className }) {
 
 function Figure({ label, value, note }) {
   return (
-    <div className="rounded-lg border border-container-border p-4">
+    <div className={STAT_CARD}>
       <p className="text-xs text-primary/70">{label}</p>
       <p className="mt-1 text-xl font-bold text-primary">{value}</p>
       {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
@@ -194,7 +195,7 @@ export function ManagementOverview({ employee, onOpen }) {
         action={<Standing value={page.standing} />}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Figure
           label="Last Evaluation"
           value={facts.lastScore != null ? facts.lastScore.toFixed(2) + " / 5" : "-"}
