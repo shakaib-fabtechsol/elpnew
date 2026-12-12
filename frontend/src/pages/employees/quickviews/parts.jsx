@@ -47,17 +47,6 @@ export function QuickView({ open, onOpenChange, icon, title, employee, width = 1
           event.preventDefault();
           opener.current?.focus?.({ preventScroll: true });
         }}
-        // Ctrl + K means this window's search while it is open, not the list
-        // behind it.
-        onKeyDownCapture={(event) => {
-          if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
-          const search = frame.current?.querySelector("[data-list-search]");
-          if (!search) return;
-          event.preventDefault();
-          event.stopPropagation();
-          search.focus();
-          search.select?.();
-        }}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 text-xl font-bold">

@@ -17,8 +17,8 @@ import { CATEGORIES, FEATURED, PAGES, pageAt, toneClass } from "./launcherCatalo
 /**
  * The Global Launcher (the client's design of 2026-12-05): one window from
  * which any part of SADEED is searched for and opened - the header's search
- * icon opens it, and so does Ctrl + K on a page that has no list search of its
- * own (where it has one, Ctrl + K stays that box's shortcut). The header's
+ * icon opens it, and so does Ctrl + K, on every page: the shortcut is the
+ * Global Search's alone, never a list's own search box. The header's
  * modules remain the main way round; this is the faster one.
  */
 
@@ -109,9 +109,8 @@ export default function GlobalLauncher({ open, onOpenChange }) {
     });
   }, [pathname]);
 
-  // Ctrl + K / Cmd + K: the open page's list search where it has one (that
-  // box listens for it itself); the launcher everywhere else. Caught before
-  // the page's own listeners, so with the launcher open it stays in here.
+  // Ctrl + K / Cmd + K: the launcher, on every page. Caught before the
+  // page's own listeners, so with the launcher open it stays in here.
   useEffect(() => {
     const onKey = (event) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
@@ -122,7 +121,6 @@ export default function GlobalLauncher({ open, onOpenChange }) {
         input.current?.select();
         return;
       }
-      if (document.querySelector("[data-list-search]")) return;
       event.preventDefault();
       onOpenChange(true);
     };

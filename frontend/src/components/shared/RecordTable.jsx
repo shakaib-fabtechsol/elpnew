@@ -115,7 +115,8 @@ export function Row({ className, children }) {
   return (
     <tr
       className={cn(
-        "border-b border-container-border align-middle last:border-0",
+        // Every other row #FBFCFD; hover (index.css) wins over it.
+        "border-b border-container-border align-middle last:border-0 even:bg-table-zebra",
         className
       )}
     >

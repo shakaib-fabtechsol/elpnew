@@ -155,6 +155,9 @@ export default function DataTable({
   onRemoveFilter,
   onClearFilters,
   onRowClick,
+  // Says whether a row is the one chosen (open beside the list, say): it is
+  // drawn #DCEAF7, over both hover and zebra.
+  rowSelected,
   enableColumnSearch = true,
   /**
    * The system's sorting standard (lib/sorting.js) is on for every table.
@@ -402,7 +405,8 @@ export default function DataTable({
           sticky toolbar inside one never meets the page's scroll. */}
       <Card
         className={cn(
-          "rounded-[8px] border border-container-border bg-card",
+          // SADEED Design System, Tables: 10px corners, 1px #E2E8F0, no shadow.
+          "rounded-[10px] border border-container-border bg-card shadow-none",
           freezeHeader ? "overflow-clip" : "overflow-hidden"
         )}
       >
@@ -411,12 +415,11 @@ export default function DataTable({
         className={cn(freezeHeader && "sticky z-20 bg-card")}
         style={freezeHeader ? { top: APP_HEADER } : undefined}
       >
-      {/* One row, every control the same 42px height and centred on the
-          same line, the same gap between each: the search, the view
-          controls and the add button. The search gives up width before
-          anything wraps; only on a narrow screen do the controls go to a
-          second line, and they stay centred there too. */}
-      <div className={cn("flex flex-wrap items-center gap-3 border-b border-container-border p-3", toolbarClassName)}>
+      {/* SADEED Design System, Table Toolbar: Search | Filters | Columns |
+          Rows per Page | Excel, every control 36px high with 6px corners and
+          8px between them. The search is 320-400px on a desktop; on a narrow
+          screen the controls wrap to the next line rather than shrink. */}
+      <div className={cn("flex flex-wrap items-center gap-2 border-b border-container-border p-3", toolbarClassName)}>
 
         {/*
           SADEED's approved search layout - the same on every page, whatever
@@ -426,10 +429,10 @@ export default function DataTable({
         */}
         <div
           className={cn(
-            "w-full sm:w-96 lg:w-[30rem]",
+            "w-full sm:w-auto",
             searchClassName
               ? "sm:flex-none"
-              : "sm:w-auto sm:min-w-[16rem] sm:max-w-[30rem] sm:flex-[1_1_16rem] lg:w-auto",
+              : "sm:min-w-[320px] sm:max-w-[400px] sm:flex-[1_1_400px]",
             searchClassName
           )}
         >
@@ -445,25 +448,21 @@ export default function DataTable({
             the search rather than wrapping as a block of their own. */}
         <div className="contents">
           {filters && (
-            <>
-              <ToolbarRule />
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&>button]:h-[42px] [&>[role=combobox]]:h-[42px] [&>*>button]:h-[42px]">
-                {filters}
-              </div>
-            </>
+            <div className="flex flex-wrap items-center gap-2 [&>button]:h-9 [&>button]:rounded-[6px] [&>[role=combobox]]:h-9 [&>*>button]:h-9 [&>*>button]:rounded-[6px]">
+              {filters}
+            </div>
           )}
 
           {/* Which columns the table shows. */}
           {showColumns && columns.some(hideable) && (
             <>
-              <ToolbarRule />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
                     variant="outline"
                     className={cn(
-                      "group h-[42px] gap-2 border-primary/30 bg-blue-50/60 font-semibold text-primary hover:bg-blue-50",
+                      "group h-9 gap-2 rounded-[6px] border-primary/30 bg-blue-50/60 font-semibold text-primary hover:bg-blue-50",
                       hiddenKeys.size > 0 && "border-primary"
                     )}
                   >
@@ -538,7 +537,6 @@ export default function DataTable({
             </>
           )}
 
-          <ToolbarRule />
           <Select
             value={pageSize.toString()}
             onValueChange={(value) => {
@@ -549,7 +547,9 @@ export default function DataTable({
               if (onPageChange) onPageChange(1);
             }}
           >
-            <SelectTrigger className="h-[42px] w-24" aria-label="Rows per page">
+            {/* Said as "Rows: 10", so the number says what it counts. */}
+            <SelectTrigger className="h-9 w-auto gap-2 rounded-[6px]" aria-label="Rows per page">
+              <span className="text-primary/70">Rows:</span>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -570,9 +570,9 @@ export default function DataTable({
                   <Button
                     type="button"
                     variant="outline"
-                    className="group h-[42px] gap-2 font-semibold text-primary"
+                    className="group h-9 gap-2 rounded-[6px] font-semibold text-primary"
                   >
-                    <ExcelIcon className="size-6" />
+                    <ExcelIcon className="size-5" />
                     Excel
                     <ChevronDown
                       className="size-3.5 transition-transform group-data-[state=open]:rotate-180"
@@ -613,13 +613,13 @@ export default function DataTable({
           {(onAdd || moreAdds.length > 0) && !addPanel && (
             <div className="ms-auto flex shrink-0 items-center gap-2">
               {moreAdds.map((action) => (
-                <Button key={action.label} type="button" variant="add" className="h-[42px]" onClick={action.onClick}>
+                <Button key={action.label} type="button" variant="add" className="h-9 rounded-[6px]" onClick={action.onClick}>
                   <Plus className="me-2 h-4 w-4" />
                   {action.label}
                 </Button>
               ))}
               {onAdd && (
-                <Button type="button" variant="add" className="h-[42px]" onClick={onAdd}>
+                <Button type="button" variant="add" className="h-9 rounded-[6px]" onClick={onAdd}>
                   <Plus className="me-2 h-4 w-4" />
                   {addLabel}
                 </Button>
@@ -723,10 +723,17 @@ export default function DataTable({
                 }
               >
                 <TableHeader>
+                  {/* Held under the app header and the toolbar from lg up, where
+                      the table has no scroll box of its own. Below lg it
+                      scrolls sideways in one, and the headings hold at its top:
+                      the page's offset there would push them down over the rows. */}
                   <TableRow
-                    className="sticky top-0 z-10 bg-table-head shadow-[0_1px_0_0_var(--container-border)] hover:bg-table-head"
+                    className={cn(
+                      "sticky top-0 z-10 bg-table-head shadow-[0_1px_0_0_var(--container-border)] hover:bg-table-head",
+                      freezeHeader && !wide && "lg:top-[var(--frozen-top)]"
+                    )}
                     style={
-                      freezeHeader && !wide ? { top: "calc(" + APP_HEADER + " + " + toolbarHeight + "px)" } : undefined
+                      freezeHeader && !wide ? { "--frozen-top": "calc(" + APP_HEADER + " + " + toolbarHeight + "px)" } : undefined
                     }
                   >
                     {shownColumns.map((column) => (
@@ -741,7 +748,10 @@ export default function DataTable({
                           column.className
                         )}
                         data-type={column.align}
-                        style={{ width: column.width }}
+                        // A floor under each column, so a narrow screen
+                        // scrolls the table sideways rather than squeezing it
+                        // (SADEED Design System, Tables).
+                        style={{ width: column.width, minWidth: column.minWidth ?? 140 }}
                       >
                         {sortTypes[column.key] ? (
                           <SortButton
@@ -842,9 +852,12 @@ export default function DataTable({
                           // headings than the rows below start from each
                           // other, so it does not read as part of them.
                           "[&:first-child>td]:pt-5",
-                          look === "sheet" ? "hover:bg-table-row-hover" : "even:bg-table-zebra hover:bg-table-row-hover",
+                          // SADEED Design System, Tables: Selected > Hover >
+                          // Zebra - #DCEAF7, #EDF5FC, #FBFCFD.
+                          "even:bg-table-zebra",
                           onRowClick && "cursor-pointer"
                         )}
+                        data-selected={rowSelected?.(row) ? "true" : undefined}
                         onClick={() => onRowClick && onRowClick(row)}
                       >
                         {shownColumns.map((column) => (

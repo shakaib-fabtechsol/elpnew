@@ -306,7 +306,7 @@
   --table-head-ink: #35495a;
   /* Striped row, and the row under the cursor: one step and two steps
      down from white, with the heading a step below them again. */
-  --table-zebra: #f7f9fb;
+  --table-zebra: #fbfcfd;
   --table-row-hover: #EDF5FC;
   --table-row-selected: #dceaf7;
   /* A paper on file, and the dash where there is none. */
@@ -925,6 +925,10 @@
 .sheet-table tbody tr:last-child {
   border-bottom: 0;
 }
+/* SADEED Design System, Tables: every other row #FBFCFD. */
+.sheet-table tbody tr:nth-child(even) {
+  background-color: var(--table-zebra);
+}
 
 /*
  * Which way each column reads - the SAP Fiori rule, the same in every table:
@@ -1018,6 +1022,12 @@ tbody tr > td {
 tbody tr:hover,
 tbody tr:hover > td {
   background-color: var(--table-row-hover);
+}
+/* The row chosen (data-selected), over hover and zebra alike:
+   Selected > Hover > Zebra (SADEED Design System, Tables). */
+tbody tr[data-selected="true"],
+tbody tr[data-selected="true"] > td {
+  background-color: var(--table-row-selected);
 }
 
 /*

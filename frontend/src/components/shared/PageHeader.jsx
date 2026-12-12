@@ -109,7 +109,9 @@ export default function PageHeader({
         {/* `action` is for a page needing something other than adding, or more
             than one thing; `onAdd` is the ordinary case written short. */}
         {(action || onAdd) && (
-          <div className="flex shrink-0 items-center gap-2">
+          // Centred on the title's own line (32px high from sm up), so the
+          // action and the page's name read across as one row.
+          <div className="flex shrink-0 items-center gap-2 sm:h-8">
             {action}
             {onAdd && (
               <Button type="button" variant={addVariant} onClick={onAdd}>

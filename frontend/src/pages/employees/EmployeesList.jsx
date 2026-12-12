@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { useLeaves } from "@/lib/leaves/context";
@@ -597,6 +596,7 @@ export default function EmployeesList({ adding = false }) {
     {
       key: "name",
       header: "Employee",
+      minWidth: 240,
       width: "25%",
       // One column for the person, as the design has it: the number sits
       // under the name rather than in a column of its own. Sorted by name;
@@ -629,6 +629,7 @@ export default function EmployeesList({ adding = false }) {
     {
       key: "designation",
       header: "Employment Details",
+      minWidth: 300,
       width: "24%",
       // Combined information: nothing single to put it in order by.
       sort: false,
@@ -662,6 +663,7 @@ export default function EmployeesList({ adding = false }) {
     {
       key: "salary",
       header: "Net Salary",
+      minWidth: 180,
       width: "14%",
       align: "end",
       sort: "money",
@@ -674,8 +676,10 @@ export default function EmployeesList({ adding = false }) {
           <div className="inline-flex items-center gap-2.5">
             <Coins className="size-5 shrink-0 text-primary/70" strokeWidth={1.5} aria-hidden="true" />
             <div className="space-y-0.5">
-              {/* Written with the Rial sign, as the sheet writes it. */}
-              <p className="numeric-value text-base font-bold text-emerald-700">
+              {/* Written with the Rial sign, as the sheet writes it. In the
+                  table's own ink: green and red are kept for statuses
+                  (SADEED Design System, Tables). */}
+              <p className="numeric-value text-base font-bold text-primary">
                 {amountValue(netSalary(row))} OMR
               </p>
               <More onClick={() => setOpenView({ kind: "salary", id: row.id })} />
@@ -688,6 +692,7 @@ export default function EmployeesList({ adding = false }) {
     {
       key: "leave",
       header: "Leave",
+      minWidth: 180,
       width: "13%",
       align: "end",
       // By the remaining balance; an employee with no balance sorts last.
@@ -823,8 +828,13 @@ export default function EmployeesList({ adding = false }) {
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    // SADEED Design System, Page Spacing: 16px from the page header to the
+    // summary cards, and 16px from the cards to the table toolbar.
+    <div className="space-y-4">
       <PageHeader
+        // The cards and the table are not set in a box of their own here, so
+        // the header starts on their edge rather than set in.
+        className="px-0 sm:px-0"
         icon={Users}
         title="Employees"
         note="Manage employee information"
@@ -835,11 +845,9 @@ export default function EmployeesList({ adding = false }) {
         addVariant="default"
       />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
-          {/* Inside the same box as the table, so the row of cards starts and
-              ends where the table does. Five equal columns on a wide screen;
-              fewer, still equal, as it narrows. */}
+      <div className="space-y-4">
+          {/* Five equal columns on a wide screen; fewer, still equal, as it
+              narrows. */}
           <StatCards count={summary.length}>
             {summary.map(({ key, ...card }) => (
               <StatCard key={key} {...card} status={dataset.status} />
@@ -872,8 +880,7 @@ export default function EmployeesList({ adding = false }) {
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
           />
-        </CardContent>
-      </Card>
+      </div>
 
       {/* Add Employee, as a pop-up over the list: the list stays behind it,
           where it was. Closing it (Cancel, or the employee created) leaves

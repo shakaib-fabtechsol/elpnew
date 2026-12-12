@@ -135,7 +135,7 @@ export default function FilterPanel({
         <Button
           type="button"
           variant="cancel"
-          className={cn("group h-[42px] gap-2", chips.length > 0 && "border-primary", className)}
+          className={cn("group h-9 gap-2 rounded-[6px]", chips.length > 0 && "border-primary", className)}
         >
           <SlidersHorizontal strokeWidth={1.5} />
           {label}
