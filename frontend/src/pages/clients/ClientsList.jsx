@@ -27,6 +27,7 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue } from "@/lib/money";
 import { clientsApi } from "@/lib/api/modules/clients";
 import { getToken } from "@/lib/api/client";
+import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { cn } from "@/lib/utils";
 import ClientForm from "./ClientForm";
 import { CasesWindow, ContractsWindow, InvoicesWindow, LegalDocumentsWindow, OtherDocumentsWindow } from "./ClientWindows";
@@ -132,9 +133,29 @@ const matches = (client, filters) =>
   (!filters.legal?.length || filters.legal.some((need) => lacks(client, need))) &&
   (!filters.period || filters.period === "all" || thisMonth(client.registrationDate));
 
-/** The client's mark: its initial in a circle, tinted by type. */
+/** The pictures a client can have on file: an individual's photo, a company's or entity's logo. */
+const PICTURES = ["Profile Photo", "Company Logo", "Entity Logo"];
+
+/** The client's latest photo or logo on file, or null. */
+const pictureOf = (client) =>
+  [...(client.documents || [])]
+    .filter((paper) => PICTURES.includes(paper.type) && (paper.fileUrl || paper.downloadPath))
+    .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
+
+/**
+ * The client's mark: their uploaded photo or logo where one is on file, and
+ * otherwise the icon of their type in a circle tinted by it.
+ */
 function ClientMark({ client }) {
   const Icon = TYPE_ICON[client.type] || User;
+  const picture = usePaperPhoto(pictureOf(client));
+  if (picture) {
+    return (
+      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white">
+        <img src={picture} alt="" className="size-full object-contain" />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden="true"
@@ -298,6 +319,12 @@ export default function ClientsList() {
   /* ---------------------------------------------------------- the table */
   // A client opens over the list, to be read and changed, on the step asked for.
   const open = (client, step) => setViewing({ client, step: step || "information" });
+  // Whatever was changed inside the client (a logo, a paper) is read back
+  // when it closes, so the list shows it at once.
+  const closeViewing = () => {
+    setViewing(null);
+    load();
+  };
   const columns = [
     {
       key: "name",
@@ -556,7 +583,7 @@ export default function ClientsList() {
       </Dialog>
 
       {/* One client, over the list: everything on record, open to be changed. */}
-      <Dialog open={Boolean(viewing)} onOpenChange={(next) => !next && setViewing(null)}>
+      <Dialog open={Boolean(viewing)} onOpenChange={(next) => !next && closeViewing()}>
         <DialogContent
           aria-describedby={undefined}
           onInteractOutside={(event) => event.preventDefault()}
@@ -571,7 +598,7 @@ export default function ClientsList() {
               framed
               clientId={viewing.client.id}
               initialStep={viewing.step}
-              onClose={() => setViewing(null)}
+              onClose={closeViewing}
               onSaved={load}
             />
           )}
@@ -585,7 +612,11 @@ export default function ClientsList() {
             key={listing.client.id + listing.kind + (listing.tab || "")}
             client={listing.client}
             initialTab={listing.tab}
-            onClose={() => setListing(null)}
+            onClose={() => {
+              setListing(null);
+              // A paper filed in the window shows on the list straight away.
+              load();
+            }}
           />
         );
       })()}
