@@ -246,6 +246,35 @@ export default function SuppliersPage() {
       },
     },
     {
+      key: "paymentsTotal",
+      header: "Payments & Pending Requests",
+      width: "20%",
+      sort: false,
+      skeleton: "lines",
+      exportValue: (row) =>
+        "Payments: OMR " + amountValue(row.paymentsTotal) + " | Pending Requests: " + row.pendingCount + " | OMR " + amountValue(row.pendingAmount),
+      render: (_, row) => (
+        <div className="space-y-1 text-sm text-primary">
+          <p className="flex items-center gap-2 whitespace-nowrap">
+            <Coins className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            Payments:
+            <span className="numeric-value font-bold">OMR {amountValue(row.paymentsTotal)}</span>
+          </p>
+          <p className="flex items-center gap-2 whitespace-nowrap">
+            <FileText className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            Pending Requests:
+            <span className="numeric-value font-bold">{row.pendingCount}</span>
+            <span className="text-primary/40">|</span>
+            <span className="numeric-value font-bold">OMR {amountValue(row.pendingAmount)}</span>
+          </p>
+          <ViewLink onClick={() => setListing({ partner: row, kind: "transactions" })} className="whitespace-nowrap">
+            <Coins className="size-3.5 shrink-0" aria-hidden="true" />
+            View Financial Transactions
+          </ViewLink>
+        </div>
+      ),
+    },
+    {
       key: "bank",
       header: "Account & Banking Details",
       width: "22%",
@@ -293,35 +322,6 @@ export default function SuppliersPage() {
             </p>
           )}
           {!row.phone && !row.email && !row.communicationLanguage && <p className="text-primary/60">—</p>}
-        </div>
-      ),
-    },
-    {
-      key: "paymentsTotal",
-      header: "Payments & Pending Requests",
-      width: "20%",
-      sort: false,
-      skeleton: "lines",
-      exportValue: (row) =>
-        "Payments: OMR " + amountValue(row.paymentsTotal) + " | Pending Requests: " + row.pendingCount + " | OMR " + amountValue(row.pendingAmount),
-      render: (_, row) => (
-        <div className="space-y-1 text-sm text-primary">
-          <p className="flex items-center gap-2 whitespace-nowrap">
-            <Coins className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            Payments:
-            <span className="numeric-value font-bold">OMR {amountValue(row.paymentsTotal)}</span>
-          </p>
-          <p className="flex items-center gap-2 whitespace-nowrap">
-            <FileText className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            Pending Requests:
-            <span className="numeric-value font-bold">{row.pendingCount}</span>
-            <span className="text-primary/40">|</span>
-            <span className="numeric-value font-bold">OMR {amountValue(row.pendingAmount)}</span>
-          </p>
-          <ViewLink onClick={() => setListing({ partner: row, kind: "transactions" })} className="whitespace-nowrap">
-            <Coins className="size-3.5 shrink-0" aria-hidden="true" />
-            View Financial Transactions
-          </ViewLink>
         </div>
       ),
     },
