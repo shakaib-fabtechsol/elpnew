@@ -41,6 +41,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import useShowLoading from "@/lib/useShowLoading";
 import { cn } from "@/lib/utils";
 import { toCsv, downloadCsv } from "@/lib/csv";
 import { smartSearch } from "@/lib/search/smartSearch";
@@ -183,6 +184,8 @@ export default function DataTable({
 }) {
   const [searchValue, setSearchValue] = useState("");
   const loading = isLoading || dataset?.status === "loading";
+  // The shimmer only once the wait is long enough to notice (see useShowLoading).
+  const showLoading = useShowLoading(loading);
   const failed = Boolean(loadError) || dataset?.status === "failed";
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
@@ -808,7 +811,10 @@ export default function DataTable({
                         <TableRow
                           key={"skeleton-" + row}
                           aria-hidden="true"
-                          className="h-[56px] border-b border-container-border last:border-0 hover:bg-transparent"
+                          className={cn(
+                            "h-[56px] border-b border-container-border last:border-0 hover:bg-transparent",
+                            !showLoading && "invisible"
+                          )}
                         >
                           {shownColumns.map((column, index) => (
                             <TableCell key={column.key} className="px-4 py-4 align-middle">
@@ -935,7 +941,7 @@ export default function DataTable({
               question nobody asked, while the count answers the one they
               did. */}
           {loading
-            ? "Loading " + (itemLabel || "records") + "\u2026"
+            ? showLoading ? "Loading " + (itemLabel || "records") + "\u2026" : ""
             : failed
               ? ""
               : filteredData.length > 0

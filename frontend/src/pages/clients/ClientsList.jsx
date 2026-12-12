@@ -26,6 +26,7 @@ import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue } from "@/lib/money";
 import { clientsApi } from "@/lib/api/modules/clients";
+import { getToken } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import ClientForm from "./ClientForm";
 import { CasesWindow, ContractsWindow, InvoicesWindow, LegalDocumentsWindow, OtherDocumentsWindow } from "./ClientWindows";
@@ -167,12 +168,21 @@ const WINDOWS = {
   invoices: InvoicesWindow,
 };
 
+/**
+ * The client list as last read, kept for the visit - and only for the same
+ * sign-in, so nobody signing in after someone else sees their list.
+ */
+let kept = null;
+const keptList = () => (kept && kept.token === getToken() ? kept.list : null);
+
 export default function ClientsList() {
   const navigate = useNavigate();
   const location = useLocation();
   const adding = location.pathname === "/clients/create";
-  const [clients, setClients] = useState([]);
-  const [status, setStatus] = useState("loading");
+  // Opens on the list as it was last read, so coming back to Clients shows
+  // the table at once; the fresh copy replaces it quietly when it arrives.
+  const [clients, setClients] = useState(() => keptList() || []);
+  const [status, setStatus] = useState(() => (keptList() ? "ready" : "loading"));
   const [viewing, setViewing] = useState(null); // { client, step }
   // A window over the list: { client, kind: "contracts" | "legal" | "other" | "cases" | "invoices" }.
   const [listing, setListing] = useState(null);
@@ -181,12 +191,16 @@ export default function ClientsList() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const load = useCallback(async () => {
-    setStatus("loading");
+    // The loading state only when there is nothing to show yet.
+    const had = keptList();
+    if (!had) setStatus("loading");
     try {
-      setClients(await clientsApi.list());
+      const fresh = await clientsApi.list();
+      kept = { token: getToken(), list: fresh };
+      setClients(fresh);
       setStatus("ready");
     } catch {
-      setStatus("failed");
+      if (!had) setStatus("failed");
     }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the list is read once on opening

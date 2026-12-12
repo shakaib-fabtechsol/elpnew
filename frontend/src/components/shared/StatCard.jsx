@@ -1,4 +1,5 @@
 import { CircleCheck, TrendingUp } from "lucide-react";
+import useShowLoading from "@/lib/useShowLoading";
 import { cn } from "@/lib/utils";
 import { Bone } from "./TableStates";
 
@@ -88,6 +89,7 @@ export function StatCard({
 }) {
   const colours = toneOf(tone);
   const loading = status === "loading";
+  const showLoading = useShowLoading(loading);
   const failed = status === "failed";
   const Head = onClick ? "button" : "div";
   const noteColours = toneOf(note?.tone || tone);
@@ -140,7 +142,7 @@ export function StatCard({
           )}
         </span>
         {loading ? (
-          <Bone className="mt-1 h-[30px] w-14" />
+          <Bone className={cn("mt-1 h-[30px] w-14", !showLoading && "invisible")} />
         ) : (
           <span className={cn("numeric-value block truncate font-bold leading-none text-primary", compact ? "mt-0.5 text-2xl" : "mt-1 text-3xl")}>
             {failed ? "\u2013" : typeof value === "number" ? value.toLocaleString("en-US") : value}
@@ -150,7 +152,7 @@ export function StatCard({
 
       {/* The foot strip is counted from the same data: a placeholder while it
           loads, and left out when it could not be loaded. */}
-      {loading && (note || tiles) && <Bone className="mt-auto h-9 w-full rounded-lg" />}
+      {loading && (note || tiles) && <Bone className={cn("mt-auto h-9 w-full rounded-lg", !showLoading && "invisible")} />}
 
       {note && !loading && !failed && (
         <p
