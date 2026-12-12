@@ -3,7 +3,7 @@ import { Children, Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import RecordSidebar from "@/components/shared/RecordSidebar";
+import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import DateField from "@/components/shared/DateField";
 import {
   documentCategoryIcon,
@@ -392,47 +392,6 @@ const OWN_MENU = [
   // Last: the final stage of the employment lifecycle.
   { key: "offboarding", link: true, label: "Offboarding", icon: OffboardingIcon },
 ];
-
-/** Initials for a name, where there is no photo: first and last name's. */
-const initialsOf = (name) => {
-  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] || "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-};
-
-/**
- * The head of My Profile's sidebar, as the sheet draws it: the photo (or
- * initials), the name, "EMP-0001 • Active", the job title and department.
- */
-function OwnProfileHeader({ photo, name, empNo, status, jobTitle, department }) {
-  const active = status === "Active";
-  return (
-    <div className="flex flex-col items-center gap-1 pt-1 text-center">
-      {photo ? (
-        <img src={photo} alt="" className="mb-1 size-16 rounded-full object-cover" />
-      ) : (
-        <span aria-hidden="true" className="mb-1 flex size-16 items-center justify-center rounded-full bg-menu-selected text-lg font-bold text-primary">
-          {initialsOf(name)}
-        </span>
-      )}
-      <p className="w-full truncate text-base font-bold text-primary">{name}</p>
-      <p className="flex items-center gap-1.5 text-xs text-primary/75">
-        {empNo}
-        {status && (
-          <>
-            <span aria-hidden="true" className={cn("size-1.5 rounded-full", active ? "bg-green-600" : "bg-slate-400")} />
-            <span className={cn("font-semibold", active ? "text-green-700" : "text-slate-600")}>{status}</span>
-          </>
-        )}
-      </p>
-      {jobTitle && <p className="w-full truncate text-xs text-primary/75">{jobTitle}</p>}
-      {department && (
-        <p className="w-full truncate text-xs text-primary/75">
-          {/department/i.test(department) ? department : department + " Department"}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /**
  * The sides of one employee's file, as the sidebar lists them: the Dashboard
@@ -2690,19 +2649,35 @@ export default function EmployeeForm({ self, onDirtyChange }) {
             this employee alone - the name at its head says whose file is
             open, and the list under it goes nowhere else. */}
         {!isAdding && (
-        <RecordSidebar
-          // Standard 07 #04: moving to another employee replaces the name,
-          // the number, the links and which group is open - all together.
-          // The key does that in one stroke, and stops one employee's
-          // opened groups from being remembered as another's.
+        <ContextualSidebar
+          // Moving to another employee replaces the photo, the name, the
+          // number and the links all together.
           key={record?.id || "new"}
           id={"employee-" + (record?.id || "new")}
           // My Profile has nowhere "back" to go: the employee's own menu is
           // the whole of it.
           backTo={self ? undefined : "/employees"}
-          backLabel="All employees"
-          title={formData.shortName || formData.employeeName || "New employee"}
-          subtitle={isEditMode ? employeeNo + " · " + formData.status : "New record"}
+          backLabel="Back to Employees"
+          title={
+            self
+              ? record?.name || formData.employeeName
+              : formData.shortName || formData.employeeName || "New employee"
+          }
+          code={isEditMode ? employeeNo : "New record"}
+          status={isEditMode ? record?.status || formData.status : undefined}
+          statusTone={(record?.status || formData.status) === "Active" ? "positive" : undefined}
+          meta={
+            self
+              ? [
+                  record?.occupation || formData.occupation,
+                  (() => {
+                    const department = record?.department || formData.department;
+                    if (!department) return "";
+                    return /department/i.test(department) ? department : department + " Department";
+                  })(),
+                ]
+              : []
+          }
           // Their photo (the latest on file) - here and nowhere else on the
           // profile's pages, by the client's Standard Profile Design.
           photo={
@@ -2710,21 +2685,10 @@ export default function EmployeeForm({ self, onDirtyChange }) {
               <EmployeeAvatar
                 employee={record}
                 papers={documents}
-                className="size-full bg-menu-selected text-2xl"
+                photo={self ? ownPhoto || undefined : undefined}
+                className="size-full bg-menu-selected text-[length:inherit]"
               />
             ) : undefined
-          }
-          header={
-            self && (
-              <OwnProfileHeader
-                photo={ownPhoto}
-                name={record?.name || formData.employeeName}
-                empNo={employeeNo}
-                status={record?.status || formData.status}
-                jobTitle={record?.occupation || formData.occupation}
-                department={record?.department || formData.department}
-              />
-            )
           }
           active={activeSection}
           onSelect={(key) => (key === "dashboard" ? navigate("/dashboard") : selectSection(key))}
