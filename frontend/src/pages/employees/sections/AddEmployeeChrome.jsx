@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -15,29 +15,56 @@ const clock = (date) =>
 
 /**
  * The head of Add Employee, as the client's sheets draw it: a small
- * "EMPLOYEE ONBOARDING" label, "Add New Employee", what the open step is for,
- * and Save Draft on the right. Cancel and Save are at the foot of each step,
- * and the last step's Save & Continue creates the employee.
+ * "EMPLOYEE ONBOARDING" label, "Add New Employee" and what the open step is
+ * for. Back, Save Draft and Continue are in the window's fixed footer
+ * (AddEmployeeFooter), where they stay in reach however far the step scrolls.
  */
-export function AddEmployeeBar({ savedAt, onSaveDraft, note }) {
+export function AddEmployeeBar({ note }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4 px-1">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Employee Onboarding</p>
-        <h1 className="mt-1 text-3xl font-bold text-primary">Add New Employee</h1>
-        {note && <p className="mt-1 text-sm text-primary/70">{note}</p>}
-      </div>
-      <div className="flex flex-col items-end gap-1">
-        <Button type="button" variant="outline" className="bg-white px-6 font-semibold text-primary" onClick={onSaveDraft}>
-          Save Draft
-        </Button>
+    // Shorter where the screen is (under 900px high): the label above and the
+    // note under go, and the title steps down a size - the room is the form's.
+    <header className="px-1">
+      <p className="text-xs font-bold uppercase tracking-wide text-blue-700 [@media(max-height:899px)]:hidden">
+        Employee Onboarding
+      </p>
+      <h1 className="mt-1 text-2xl font-bold text-primary lg:text-3xl [@media(max-height:899px)]:mt-0 [@media(max-height:899px)]:text-xl">
+        Add New Employee
+      </h1>
+      {note && <p className="mt-1 text-sm text-primary/70 [@media(max-height:899px)]:hidden">{note}</p>}
+    </header>
+  );
+}
+
+/**
+ * The foot of the Add Employee window, fixed under the step: Back, Save Draft
+ * and Continue. Continue saves the step and opens the next; on the last step
+ * it creates the employee. `continueProps` are the Continue button's own
+ * (a submit of the step's form, or the intake's own move on).
+ */
+export function AddEmployeeFooter({ onBack, onSaveDraft, savedAt, continueLabel = "Continue", continueProps = {}, busy }) {
+  const { key: continueKey, ...continueRest } = continueProps;
+  return (
+    <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-container-border bg-card px-4 py-3 sm:px-6">
+      <Button type="button" variant="outline" className="min-w-24" onClick={onBack} disabled={!onBack}>
+        <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        Back
+      </Button>
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
         {savedAt && (
           <span className="text-xs text-muted-foreground" role="status">
             Draft saved at {clock(savedAt)}
           </span>
         )}
+        <Button type="button" variant="outline" className="bg-white font-semibold text-primary" onClick={onSaveDraft}>
+          <Save className="me-2 h-4 w-4" aria-hidden="true" />
+          Save Draft
+        </Button>
+        <Button key={continueKey} disabled={busy} {...continueRest}>
+          {continueLabel}
+          <ArrowRight className="ms-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        </Button>
       </div>
-    </header>
+    </footer>
   );
 }
 

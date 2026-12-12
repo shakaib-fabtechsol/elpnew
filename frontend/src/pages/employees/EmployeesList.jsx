@@ -364,6 +364,10 @@ export default function EmployeesList({ adding = false }) {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState({});
+  // Add Employee: whether it holds unsaved entries, and the question asked
+  // before closing it then.
+  const [addDirty, setAddDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   // The window open on one employee - { kind: "salary" | "leave" |
   // "documents", id } - or null. A window over the table, never a page of
   // its own, so closing it leaves the table exactly where it was.
@@ -883,21 +887,61 @@ export default function EmployeesList({ adding = false }) {
       </div>
 
       {/* Add Employee, as a pop-up over the list: the list stays behind it,
-          where it was. Closing it (Cancel, or the employee created) leaves
-          the address it opened at. A click outside does not close it - a
-          half-filled form is not dismissed by a stray click; the draft is
-          kept in any case. */}
-      <Dialog open={adding} onOpenChange={(open) => !open && navigate("/employees")}>
+          where it was, and does not scroll while it is open. A click outside
+          does not close it - a half-filled form is not dismissed by a stray
+          click - and closing it with something entered and not saved as a
+          draft asks first. The window keeps its size: the head and the steps
+          fixed at the top, the footer at the foot, the step between them the
+          one part that scrolls (EmployeeForm draws all three). */}
+      <Dialog
+        open={adding}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (addDirty) setConfirmClose(true);
+          else navigate("/employees");
+        }}
+      >
         <DialogContent
           id="add-employee-dialog"
           aria-describedby={undefined}
           onInteractOutside={(event) => event.preventDefault()}
-          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
+          className="flex h-[94vh] max-h-[94vh] w-[min(1500px,96vw)] max-w-none flex-col gap-0 overflow-hidden bg-background p-0"
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle>Add Employee</DialogTitle>
           </DialogHeader>
-          {adding && <EmployeeForm />}
+          {adding && <EmployeeForm onDirtyChange={setAddDirty} />}
+        </DialogContent>
+      </Dialog>
+
+      {/* Closing Add Employee with unsaved entries: said, and asked. */}
+      <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <DialogContent className="max-w-md p-0" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Discard unsaved changes?</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 px-6 pb-6">
+            <p className="text-sm text-primary/80">
+              You have entered information that has not been saved. If you close
+              now, it will be lost. Use Save Draft to keep it.
+            </p>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" onClick={() => setConfirmClose(false)}>
+                Keep Editing
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  setConfirmClose(false);
+                  setAddDirty(false);
+                  navigate("/employees");
+                }}
+              >
+                Discard &amp; Close
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

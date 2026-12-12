@@ -175,6 +175,7 @@ import {
 } from "./documentIntake";
 import {
   AddEmployeeBar,
+  AddEmployeeFooter,
   EmployeeSummaryCard,
   SetupQuestions,
   RequiredProgress,
@@ -633,13 +634,6 @@ const ADD_STEPS = [
     parts: ["assets"],
   },
 ];
-
-/** The way back at the foot of each step, in the words of that step's sheet. */
-const BACK_LABELS = {
-  personal: "Back to previous saved section",
-  employment: "Back to previous section",
-  payroll: "Back",
-};
 
 /** Parts of a step the Add Employee sheets do not draw, nor a saved record's tabs. */
 const ADD_ONLY_SKIPS = ["identity", "socialProtection"];
@@ -1399,15 +1393,23 @@ const toFormData = (record) =>
  * same sidebar, the same code - only the record differs.
  */
 /**
- * Back to the top of the form: of the Add Employee pop-up while adding (the
- * pop-up is what scrolls then), of the page otherwise.
+ * Back to the top of the form: of the Add Employee window's content while
+ * adding (that, and on a short screen the part around it, is what scrolls
+ * then), of the page otherwise.
  */
 const scrollToTop = () => {
-  const box = document.getElementById("add-employee-dialog");
-  (box || window).scrollTo({ top: 0, behavior: "smooth" });
+  const boxes = ["add-employee-middle", "add-employee-scroll"]
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+  if (!boxes.length) window.scrollTo({ top: 0, behavior: "smooth" });
+  boxes.forEach((box) => box.scrollTo({ top: 0 }));
 };
 
-export default function EmployeeForm({ self }) {
+/**
+ * `onDirtyChange` is told, while adding, whether anything has been entered
+ * that is not yet in a saved draft - so the window can ask before closing.
+ */
+export default function EmployeeForm({ self, onDirtyChange }) {
   const navigate = useNavigate();
   const { id } = useParams();
 
@@ -1566,6 +1568,11 @@ export default function EmployeeForm({ self }) {
    * not kept in it: a browser cannot hold them.
    */
   const DRAFT_KEY = "sadeed:add-employee-draft";
+  // What the window opened with, and what the last draft held: the two
+  // states closing it would lose nothing from.
+  const openedWith = useRef(null);
+  if (openedWith.current === null) openedWith.current = JSON.stringify(formData);
+  const [draftKept, setDraftKept] = useState(null);
   const [draftSavedAt, setDraftSavedAt] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
   const writeDraft = () => {
@@ -1574,6 +1581,7 @@ export default function EmployeeForm({ self }) {
         DRAFT_KEY,
         JSON.stringify({ formData, saved, savedSteps, step, at: Date.now() })
       );
+      setDraftKept(JSON.stringify(formData));
       setDraftSavedAt(new Date());
     } catch {
       // Storage full or blocked: the page still works, only unkept.
@@ -1586,7 +1594,10 @@ export default function EmployeeForm({ self }) {
     try {
       const kept = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
       if (!kept?.formData) return;
-      setFormData((now) => ({ ...now, ...kept.formData }));
+      // Opened with: so it counts as nothing changed until it is changed.
+      const restored = { ...JSON.parse(openedWith.current), ...kept.formData };
+      setFormData(restored);
+      setDraftKept(JSON.stringify(restored));
       setSaved(kept.saved || {});
       setSavedSteps(kept.savedSteps || []);
       if (ADD_STEPS.some((one) => one.key === kept.step)) setStep(kept.step);
@@ -1596,6 +1607,24 @@ export default function EmployeeForm({ self }) {
       clearDraft();
     }
   }, [isAdding]);
+  /*
+   * Changed since opening, or since the last Save Draft: what closing the
+   * window would lose. Measured against what the window opened with (a
+   * restored draft included) and against the last draft saved. Uploaded
+   * papers count too - a draft cannot keep them.
+   */
+  const now = JSON.stringify(formData);
+  const dirty =
+    isAdding &&
+    (intake.docs.length > 0 || (now !== openedWith.current && now !== draftKept));
+  useEffect(() => {
+    if (onDirtyChange) onDirtyChange(Boolean(dirty));
+  }, [dirty, onDirtyChange]);
+  // A new step opens at its top, whichever way it was reached.
+  useEffect(() => {
+    if (isAdding) scrollToTop();
+  }, [step, isAdding]);
+
   // The draft is kept when Save Draft is pressed - the client's sheet has
   // that button and no automatic saving.
 
@@ -2524,40 +2553,36 @@ export default function EmployeeForm({ self }) {
     </div>
   );
 
-  // The step's way back, and Cancel and Save, at the end of what they act on.
-  // Documents is filed paper by paper, so it has nothing to save here.
-  const stepActions = isAdding && (
-    <div className="flex flex-wrap items-center gap-3">
-      {/* Worded as each step's sheet words it. */}
-      {previousStep && (
-        <Button type="button" variant="ghost" onClick={() => setStep(previousStep.key)}>
-          {step !== "personal" && step in BACK_LABELS && (
-            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-          )}
-          {BACK_LABELS[step] || "Back to previous saved section"}
-        </Button>
-      )}
-      <div className="ms-auto flex items-center gap-3">
-        <Button type="button" variant="ghost" onClick={() => navigate("/employees")}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {/* The last two steps read "Save & Continue →", as their sheets do;
-              the others "Save". */}
-          {["permissions", "assets"].includes(step) ? (
-            <>
-              Save &amp; Continue
-              <ArrowRight className="ms-2 h-4 w-4" aria-hidden="true" />
-            </>
-          ) : (
-            <>
-              <Save className="me-2 h-4 w-4" />
-              Save
-            </>
-          )}
-        </Button>
-      </div>
-    </div>
+  // While adding, the step's actions are not drawn under each step: they
+  // are the window's fixed footer (Back | Save Draft | Continue), which stays
+  // in reach however far the step scrolls.
+  const stepActions = null;
+  const flowNow = flowFor(formData);
+  const lastStep = flowNow[flowNow.length - 1]?.key === step;
+  const addFooter = isAdding && (
+    <AddEmployeeFooter
+      onBack={previousStep ? () => setStep(previousStep.key) : undefined}
+      onSaveDraft={writeDraft}
+      savedAt={draftSavedAt}
+      busy={saving}
+      // The last step's Continue creates the employee.
+      continueLabel={lastStep ? "Create Employee" : "Continue"}
+      // Two different buttons (the key), and the intake's click kept from
+      // going on as a submit: React redraws it as the next step's submit
+      // before the browser finishes the click, which would save that step too.
+      continueProps={
+        step === "setup"
+          ? {
+              key: "intake",
+              type: "button",
+              onClick: (event) => {
+                event.preventDefault();
+                continueFromIntake();
+              },
+            }
+          : { key: "step", type: "submit", form: "employee-form" }
+      }
+    />
   );
 
   const handleSubmit = (e) => {
@@ -2591,17 +2616,31 @@ export default function EmployeeForm({ self }) {
     navigate("/employees");
   };
 
-  return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Adding has no sidebar, so the way back to the list sits beside the
-          title instead. */}
-      {isAdding ? (
-        <AddEmployeeBar
-          savedAt={draftSavedAt}
-          onSaveDraft={writeDraft}
-          note={currentStep.note}
-        />
-      ) : (
+  /*
+   * Add Employee's window (the client's Large Workflow Modal): the title and
+   * the steps fixed at the top, the step's content the one part that
+   * scrolls, and Back | Save Draft | Continue fixed at the foot. On a screen
+   * under 760px high the steps scroll away with the content, so the form
+   * keeps room; the footer stays either way.
+   */
+  const addTop = isAdding && (
+    <div className="shrink-0 space-y-3 px-4 pt-4 sm:px-6">
+      <AddEmployeeBar note={currentStep.note} />
+      <StepTracker
+        compact
+        steps={shownSteps}
+        active={step}
+        states={stepStates}
+        details={stepDetails}
+        canOpen={canOpen}
+        onSelect={setStep}
+      />
+    </div>
+  );
+
+  const page = (
+    <div className={cn(isAdding ? "space-y-4 px-4 pb-6 pt-4 sm:px-6" : "space-y-4 sm:space-y-6")}>
+      {isAdding ? null : (
       /* Page Header.
 
           No back control here: the sidebar's own "All employees" link leads
@@ -2832,14 +2871,6 @@ export default function EmployeeForm({ self }) {
 
           {isAdding && (
             <div className="space-y-2">
-              <StepTracker
-                steps={shownSteps}
-                active={step}
-                states={stepStates}
-                details={stepDetails}
-                canOpen={canOpen}
-                onSelect={setStep}
-              />
               {draftRestored && (
                 <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
                   Your saved draft was restored. Uploaded files are not kept in a draft - upload them again if needed.
@@ -2927,6 +2958,7 @@ export default function EmployeeForm({ self }) {
                 {/* Step one of adding: the papers, read into the profile. */}
                 {shows("intake") && (
                   <DocumentIntake
+                    bare={isAdding}
                     intake={intake}
                     onContinue={continueFromIntake}
                     onCancel={cancelAdding}
@@ -4743,6 +4775,25 @@ export default function EmployeeForm({ self }) {
           </Card>
         </div>
       </div>
+    </div>
+  );
+
+  if (!isAdding) return page;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        id="add-employee-middle"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto [@media(min-height:760px)]:overflow-hidden"
+      >
+        {addTop}
+        <div
+          id="add-employee-scroll"
+          className="[@media(min-height:760px)]:min-h-0 [@media(min-height:760px)]:flex-1 [@media(min-height:760px)]:overflow-y-auto"
+        >
+          {page}
+        </div>
+      </div>
+      {addFooter}
     </div>
   );
 }

@@ -115,6 +115,9 @@ export default function DocumentIntake({
   intake,
   onContinue,
   onCancel,
+  // Drawn without its own Cancel and Continue: the window around it has them
+  // in its fixed footer.
+  bare = false,
   // On a record: the papers already filed, listed first and only viewed.
   filed = [],
   // On a record: its own Cancel and Save in place of Continue.
@@ -468,7 +471,7 @@ export default function DocumentIntake({
           </div>
         )}
 
-        {footer ? (
+        {bare ? null : footer ? (
           <div className="mt-6 border-t pt-4">{footer}</div>
         ) : (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
