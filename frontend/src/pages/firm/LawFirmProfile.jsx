@@ -6,6 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import BackButton from "@/components/shared/BackButton";
 import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { FirmLogo } from "@/components/shared/SidebarLogos";
+import ProfileLayout from "@/components/shared/ProfileLayout";
+import { useFirm } from "@/lib/firm/context";
 import { Building2, Home, LayoutGrid, Layers, Megaphone, Pencil } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
@@ -31,6 +33,7 @@ const SECTIONS = [
 
 
 export default function LawFirmProfile() {
+  const { firmInfo } = useFirm();
   const [query] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,19 +77,24 @@ export default function LawFirmProfile() {
 
   // The client's Firm Profile designs: the side menu from the top, and each
   // section a page of its own beside it, with its own header.
+  // Laid out as Employee Profile is: the page's title across the top, the
+  // sidebar under it, and each section's own trail and heading beside it.
   return (
-    <div className="flex flex-col items-start gap-4 lg:flex-row">
-      <ContextualSidebar
-        id="firm"
-        title="Firm Management"
-        photo={<FirmLogo />}
-        active={current.key}
-        onSelect={goToSection}
-        groups={shown.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}
-      />
-
-      {/* min-w-0 or one wide table would stretch the page past the sidebar. */}
-      <div className="w-full min-w-0 flex-1 space-y-4">
+    <ProfileLayout
+      title="Firm Profile"
+      note="Firm details, key indicators and circulars"
+      sidebar={
+        <ContextualSidebar
+          id="firm"
+          title={firmInfo?.nameEn || "Firm Management"}
+          photo={<FirmLogo />}
+          active={current.key}
+          onSelect={goToSection}
+          groups={shown.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}
+        />
+      }
+    >
+      <div className="space-y-4">
         {current.key === "overview" && (
           <>
             <PageHeader crumb="Dashboard" icon={LayoutGrid} title="Firm Dashboard" note="Administrative overview and key indicators." />
@@ -124,6 +132,6 @@ export default function LawFirmProfile() {
           />
         )}
       </div>
-    </div>
+    </ProfileLayout>
   );
 }

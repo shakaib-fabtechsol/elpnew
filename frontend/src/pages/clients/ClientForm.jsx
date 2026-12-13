@@ -370,7 +370,7 @@ function Choose({ id, value, onChange, options, placeholder = "Please select", i
 
 /* ------------------------------------------------------------------ the form */
 
-export default function ClientForm({ clientId = null, initialStep = null, framed = false, onClose, onSaved }) {
+export default function ClientForm({ clientId = null, initialStep = null, framed = false, headless = false, onClose, onSaved }) {
   const editing = clientId != null;
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(editing);
@@ -702,7 +702,9 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
 
   return (
     <div className="space-y-5">
-      {/* Head: the way back, what this is. */}
+      {/* Head: the way back, what this is. On the client's own page the page
+          above says all of it (headless), as Employee Profile does. */}
+      {!headless && (
       <div className="flex flex-wrap items-center gap-3">
         {/* In a window, the window's own close is the way back. */}
         {!framed && (
@@ -731,6 +733,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
           </Button>
         )}
       </div>
+      )}
 
       <StepTracker steps={STEPS} active={step} states={states} words={STEP_WORDS} details={{}} canOpen={canOpen} onSelect={setStep} label="Add client steps" />
 

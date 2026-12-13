@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import BackButton from "@/components/shared/BackButton";
 import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
+import ProfileLayout from "@/components/shared/ProfileLayout";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -128,28 +129,22 @@ function PartnerRecord({ id }) {
     if (saved) navigate("/business-partners");
   };
 
+  const currentSection = SECTIONS.find((section) => section.key === activeSection) || SECTIONS[0];
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <BackButton fallback="/business-partners" />
-          <div className="rounded-xl bg-primary p-2 sm:p-3">
-            <Handshake className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-primary sm:text-2xl">Business Partner Details</h1>
-            <p className="text-xs text-primary/75 sm:text-sm">{existing.supplierId} - review and modify</p>
-          </div>
-        </div>
-        {activeSection === "information" && (
+    <ProfileLayout
+      title="Business Partner Profile"
+      note="Business partner details, documents and payments"
+      action={
+        activeSection === "information" && (
           <Button type="button" variant="navy" onClick={save} disabled={saving}>
             <Save className="me-2 h-4 w-4" />
             Save Changes
           </Button>
-        )}
-      </div>
-
-      <div className="flex flex-col items-start gap-4 lg:flex-row">
+        )
+      }
+      crumbs={["Administration", "Business Partners", currentSection.label]}
+      sidebar={
         <ContextualSidebar
           id="supplier"
           backTo="/business-partners"
@@ -161,7 +156,8 @@ function PartnerRecord({ id }) {
           onSelect={setActiveSection}
           groups={SECTIONS.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}
         />
-
+      }
+    >
         <div className="w-full min-w-0 flex-1">
           {activeSection === "payments" ? (
             <SupplierPaymentsSection supplier={existing} />
@@ -199,7 +195,6 @@ function PartnerRecord({ id }) {
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ProfileLayout>
   );
 }
