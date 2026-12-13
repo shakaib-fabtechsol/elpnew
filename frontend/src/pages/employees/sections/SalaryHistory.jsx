@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { CheckCircle2, CreditCard } from "lucide-react";
+import { CheckCircle2, CreditCard, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useFirm } from "@/lib/firm/context";
+import { printPayslip } from "@/lib/printPayslip";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import { filterChips, withoutChip } from "@/lib/filterChips";
@@ -42,7 +45,10 @@ export default function SalaryHistory({
   // The way to add, at the end of the toolbar.
   onAdd = null,
   addLabel = "Add Salary",
+  // Whose salaries these are, for the payslip each paid one prints.
+  employee = null,
 }) {
+  const { firmInfo } = useFirm();
   const [filters, setFilters] = useState({});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -173,6 +179,29 @@ export default function SalaryHistory({
           )}
         </>
       ),
+    },
+    {
+      // Once a salary is paid its payslip is there to open, print or save
+      // as a PDF - made from the payment, so it says what was actually paid.
+      key: "actions",
+      header: "Payslip",
+      sort: false,
+      exportValue: () => "",
+      render: (_, row) =>
+        row.status === SALARY_TRANSFERRED && row.salaryNo ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => printPayslip(row, { ...employee, name: employee?.name || row.employee }, firmInfo)}
+            title="Open the payslip to print or save as PDF"
+          >
+            <FileText className="size-4" aria-hidden="true" />
+            Payslip
+          </Button>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
     },
   ];
 

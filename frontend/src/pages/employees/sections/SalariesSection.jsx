@@ -1363,6 +1363,7 @@ export default function SalariesSection({
       {!advanceOnly && (
         <SalaryHistory
           history={history}
+          employee={employee}
           // A request that has not been approved opens back into the form, to
           // be followed, corrected or decided.
           onOpenRequest={canEdit ? trackRequest : null}

@@ -144,6 +144,8 @@ import {
 } from "@/lib/constants";
 import { initialBranches } from "@/pages/firm/firmData";
 import FinancialBenefitsSection from "./sections/FinancialBenefitsSection";
+import SalaryHistory from "./sections/SalaryHistory";
+import { salaryHistory, SALARY_TRANSFERRED } from "./payrollData";
 import EntitlementsSection from "./sections/EntitlementsSection";
 
 
@@ -4326,6 +4328,24 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                         </div>
                       </div>
                     </SectionCard>
+                    )}
+
+                    {/* Every salary paid, each with its payslip - made from
+                        the payment once it is recorded, to print or save. */}
+                    {shows("banking") && isEditMode && (
+                      <SectionCard
+                        title="Payslips"
+                        icon={FileText}
+                        note="A payslip for every salary paid, to view, print or save as PDF"
+                      >
+                        <SalaryHistory
+                          history={salaryHistory.filter(
+                            (row) => String(row.employeeId) === String(record.id) && row.status === SALARY_TRANSFERRED
+                          )}
+                          employee={{ ...formData, name: formData.employeeName }}
+                          addLabel=""
+                        />
+                      </SectionCard>
                     )}
                   </>
                 )}
