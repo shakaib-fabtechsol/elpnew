@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
 import SummaryStrip from "@/components/shared/SummaryStrip";
 import { Button } from "@/components/ui/button";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
-import { Briefcase, FileText } from "lucide-react";
+import { Briefcase, CircleCheck, FileText, Gavel, Tags, UserRound } from "lucide-react";
+import FilterPanel from "@/components/shared/FilterPanel";
+import { filterChips, withoutChip } from "@/lib/filterChips";
 import { useExpenses } from "@/lib/expenses/context";
 import { viewDocument } from "@/lib/api/modules/documents";
 import useDataset from "@/lib/api/useDataset";
@@ -84,6 +85,20 @@ export default function CourtFeePayments() {
 
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [filters, setFilters] = useState({});
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
+  const optionsOf = (key) =>
+    [...new Set(judicialExpenses.map((row) => row[key]).filter(Boolean))].sort().map((name) => ({ value: name, label: name }));
+  const FIELDS = [
+    { key: "status", label: "Status", icon: CircleCheck, type: "checkbox", options: optionsOf("status") },
+    { key: "expenseType", label: "Expense Type", icon: Tags, type: "checkbox", options: optionsOf("expenseType") },
+    { key: "court", label: "Court", icon: Gavel, type: "checkbox", options: optionsOf("court") },
+    { key: "client", label: "Client", icon: UserRound, type: "checkbox", options: optionsOf("client") },
+  ];
+  const shown = judicialExpenses.filter((row) => FIELDS.every((field) => !filters[field.key]?.length || filters[field.key].includes(row[field.key])));
 
   const tiles = judicialTotals(judicialExpenses);
   const all = tiles[0];
@@ -275,24 +290,24 @@ export default function CourtFeePayments() {
         }))}
       />
 
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <DataTable
+      <DataTable
             dataset={dataset}
             columns={columns}
-            data={judicialExpenses}
+            data={shown}
             searchPlaceholder="Ask anything..."
             exportFileName="judicial-authority-expenses.csv"
             enableColumnSearch={false}
             itemLabel="expenses"
             currentPage={currentPage}
-            totalPages={Math.ceil(judicialExpenses.length / pageSize)}
+            totalPages={Math.ceil(shown.length / pageSize)}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
+            filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
+            appliedFilters={filterChips(FIELDS, filters)}
+            onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+            onClearFilters={() => narrow({})}
           />
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
 import SummaryStrip from "@/components/shared/SummaryStrip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
-import { Wallet } from "lucide-react";
+import { CircleDollarSign, FileText, UserRound, Wallet } from "lucide-react";
+import FilterPanel from "@/components/shared/FilterPanel";
+import { filterChips, withoutChip } from "@/lib/filterChips";
 import { useExpenses } from "@/lib/expenses/context";
 import { useSuppliers } from "@/lib/suppliers/context";
 import useDataset from "@/lib/api/useDataset";
@@ -100,12 +101,45 @@ export default function ExpensesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [group, setGroup] = useState("all");
+  const [filters, setFilters] = useState({});
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
 
   const accountFor = (name) => suppliers.find((s) => s.name === name) || null;
 
   const records = expenseRecords(expenses, invoices);
+  const payState = (row) => (row.paid >= row.total - 0.0005 ? "Paid" : row.paid > 0 ? "Partially Paid" : "Unpaid");
+  const asOptions = (names) => names.map((name) => ({ value: name, label: name }));
+  const FIELDS = [
+    {
+      key: "supplier",
+      label: "Business Partner",
+      icon: UserRound,
+      type: "checkbox",
+      options: asOptions([...new Set(records.map((row) => row.supplier).filter(Boolean))].sort()),
+    },
+    { key: "payment", label: "Payment Status", icon: CircleDollarSign, type: "checkbox", options: asOptions(["Paid", "Partially Paid", "Unpaid"]) },
+    {
+      key: "source",
+      label: "Recorded As",
+      icon: FileText,
+      type: "radio",
+      options: [
+        { value: "all", label: "All" },
+        { value: "request", label: "Approved Request" },
+        { value: "expense", label: "Direct Expense" },
+      ],
+    },
+  ];
+  const matches = (row) =>
+    (!filters.supplier?.length || filters.supplier.includes(row.supplier)) &&
+    (!filters.payment?.length || filters.payment.includes(payState(row))) &&
+    (!filters.source || filters.source === "all" || row.source === filters.source);
   const rows = records
     .filter(GROUPS.find((g) => g.key === group)?.match || (() => true))
+    .filter(matches)
     // Newest first to read, though the numbers were given oldest first.
     .slice()
     .reverse();
@@ -147,9 +181,7 @@ export default function ExpensesPage() {
         })}
       />
 
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <DataTable
+      <DataTable
             columns={columns}
             data={rows}
             dataset={dataset}
@@ -162,9 +194,11 @@ export default function ExpensesPage() {
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
+            filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
+            appliedFilters={filterChips(FIELDS, filters)}
+            onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+            onClearFilters={() => narrow({})}
           />
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -358,7 +358,7 @@ export default function PayrollPage() {
     {
       key: "daysWorked",
       header: "Days Paid",
-      align: "center",
+      align: "end",
       exportValue: (row) => row.daysWorked + " / " + row.daysInMonth,
       render: (v, row) => (
         <span className={cn("numeric-value whitespace-nowrap", v < row.daysInMonth && "font-semibold text-amber-700")}>
@@ -380,8 +380,9 @@ export default function PayrollPage() {
     moneyColumn("unpaidLeave", "Unpaid Leave"),
     moneyColumn("penalties", "Penalties"),
     moneyColumn("otherDeduction", "Other Deduction"),
-    moneyColumn("deductions", "Total Deductions", { render: (v) => <Amount value={v} strong className="text-red-700" /> }),
-    moneyColumn("net", "Net Pay", { render: (v) => <Amount value={v} strong className="text-emerald-800" /> }),
+    moneyColumn("deductions", "Total Deductions", { render: (v) => <Amount value={v} strong /> }),
+    // Money in the table's own ink: green and red are kept for statuses.
+    moneyColumn("net", "Net Pay", { render: (v) => <Amount value={v} strong /> }),
     {
       key: "netChange",
       header: prev ? "vs " + prev.label.split(" ")[0] : "vs Last Month",

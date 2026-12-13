@@ -21,7 +21,6 @@ import {
   Calculator,
   Layers,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/shared/PageHeader";
 import DataTable from "@/components/shared/DataTable";
@@ -736,9 +735,7 @@ export default function FinancialRequests() {
         />
       </div>
 
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <DataTable
+      <DataTable
             columns={columns}
             data={shown}
             keepOrder
@@ -760,8 +757,6 @@ export default function FinancialRequests() {
             onClearFilters={() => narrow({})}
             filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
           />
-        </CardContent>
-      </Card>
 
       <RequestWorkflowDialog
         request={open}
