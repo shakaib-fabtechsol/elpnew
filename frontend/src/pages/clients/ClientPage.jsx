@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Building2, FileSignature, Folder, FolderOpen, IdCard, Receipt, Scale, User } from "lucide-react";
-import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
-import { keptClients, readClients } from "@/lib/clients/clientList";
+import ContextualSidebar from "@/components/shared/ContextualSidebar";
+import { PaperAvatar } from "@/components/shared/SidebarLogos";
+import { keptClients, pictureOf, readClients } from "@/lib/clients/clientList";
 import { InlineWindows } from "@/lib/clients/context";
 import ClientForm from "./ClientForm";
 import {
@@ -62,7 +63,7 @@ export default function ClientPage() {
         code={client?.clientNo}
         status={client?.status}
         statusTone={client?.status === "Active" ? "positive" : undefined}
-        photo={<SidebarAvatar icon={client?.type === "Individual" ? User : Building2} />}
+        photo={<PaperAvatar paper={pictureOf(client)} icon={client?.type === "Individual" ? User : Building2} />}
         active={section.key}
         onSelect={select}
         groups={SECTIONS.map(({ key, label, icon }) => ({ key, label, icon, link: true }))}

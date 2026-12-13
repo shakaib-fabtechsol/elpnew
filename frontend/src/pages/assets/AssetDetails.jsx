@@ -1,5 +1,5 @@
 import { useState } from "react";
-import RecordSidebar from "@/components/shared/RecordSidebar";
+import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
 import { useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
   Save,
   TrendingDown,
   X,
+  Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFirm } from "@/lib/firm/context";
@@ -498,7 +499,8 @@ export default function AssetDetails() {
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* The shared record rail, so it narrows to the navy icon-and-name
             rail the same way as every other page. */}
-        <RecordSidebar
+        <ContextualSidebar
+          photo={<SidebarAvatar icon={Package} />}
           id="asset"
           title="Asset Management"
           active={section}

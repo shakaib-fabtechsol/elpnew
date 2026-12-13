@@ -4,7 +4,8 @@ import PageHeader from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import BackButton from "@/components/shared/BackButton";
-import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
+import ContextualSidebar from "@/components/shared/ContextualSidebar";
+import { FirmLogo } from "@/components/shared/SidebarLogos";
 import { Building2, Home, LayoutGrid, Layers, Megaphone, Pencil } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
@@ -78,7 +79,7 @@ export default function LawFirmProfile() {
       <ContextualSidebar
         id="firm"
         title="Firm Management"
-        photo={<SidebarAvatar icon={Building2} />}
+        photo={<FirmLogo />}
         active={current.key}
         onSelect={goToSection}
         groups={shown.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}

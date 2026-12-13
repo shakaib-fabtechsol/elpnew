@@ -25,7 +25,7 @@ import ViewLink from "@/components/shared/ViewLink";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue } from "@/lib/money";
-import { keptClients, readClients } from "@/lib/clients/clientList";
+import { keptClients, pictureOf, readClients } from "@/lib/clients/clientList";
 import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { cn } from "@/lib/utils";
 import ClientForm from "./ClientForm";
@@ -132,14 +132,6 @@ const matches = (client, filters) =>
   (!filters.legal?.length || filters.legal.some((need) => lacks(client, need))) &&
   (!filters.period || filters.period === "all" || thisMonth(client.registrationDate));
 
-/** The pictures a client can have on file: an individual's photo, a company's or entity's logo. */
-const PICTURES = ["Profile Photo", "Company Logo", "Entity Logo"];
-
-/** The client's latest photo or logo on file, or null. */
-const pictureOf = (client) =>
-  [...(client.documents || [])]
-    .filter((paper) => PICTURES.includes(paper.type) && (paper.fileUrl || paper.downloadPath))
-    .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
 
 /**
  * The client's mark: their uploaded photo or logo where one is on file, and

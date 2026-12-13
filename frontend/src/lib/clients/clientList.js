@@ -1,6 +1,15 @@
 import { clientsApi } from "@/lib/api/modules/clients";
 import { getToken } from "@/lib/api/client";
 
+/** The pictures a client can have on file: an individual's photo, a company's or entity's logo. */
+const PICTURES = ["Profile Photo", "Company Logo", "Entity Logo"];
+
+/** The client's latest photo or logo on file, or null. */
+export const pictureOf = (client) =>
+  [...(client?.documents || [])]
+    .filter((paper) => PICTURES.includes(paper.type) && (paper.fileUrl || paper.downloadPath))
+    .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
+
 /**
  * The client list as last read, kept for the visit - and only for the same
  * sign-in, so nobody signing in after someone else sees their list.

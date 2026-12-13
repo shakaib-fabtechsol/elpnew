@@ -156,7 +156,7 @@ function PartnerRecord({ id }) {
           backLabel="Back to Business Partners"
           title={existing.name}
           code={existing.supplierId}
-          photo={<SidebarAvatar icon={Handshake} />}
+          photo={<SidebarAvatar icon={partnerType(existing.partnerType).icon} />}
           active={activeSection}
           onSelect={setActiveSection}
           groups={SECTIONS.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}

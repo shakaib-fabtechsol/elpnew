@@ -489,10 +489,17 @@ export default function ContextualSidebar({
 }
 
 /**
- * The circle at the head of the sidebar for a record without a photo of its
- * own (a client, a business partner, the firm): its icon on the active blue.
+ * The circle at the head of the sidebar: the record's own logo or picture
+ * where one is on file (`src`), and otherwise its icon on the active blue.
  */
-export function SidebarAvatar({ icon: Icon }) {
+export function SidebarAvatar({ icon: Icon, src }) {
+  if (src) {
+    return (
+      <span className="flex size-full items-center justify-center border border-[#E2E8F0] bg-white">
+        <img src={src} alt="" className="size-full object-contain" />
+      </span>
+    );
+  }
   return (
     <span className="flex size-full items-center justify-center bg-[#DCEAF7] text-[#354F6B]">
       {Icon && <Icon strokeWidth={1.5} aria-hidden="true" className="size-[45%]" />}

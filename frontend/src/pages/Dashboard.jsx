@@ -1,5 +1,6 @@
 import { useState } from "react";
-import RecordSidebar from "@/components/shared/RecordSidebar";
+import ContextualSidebar from "@/components/shared/ContextualSidebar";
+import { FirmLogo } from "@/components/shared/SidebarLogos";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -139,7 +140,8 @@ export default function Dashboard() {
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* The shared record rail, so it narrows to the navy icon-and-name
             rail the same way as every other page. */}
-        <RecordSidebar
+        <ContextualSidebar
+          photo={<FirmLogo />}
           id="dashboard"
           title="Dashboard Options"
           active={current.key}
