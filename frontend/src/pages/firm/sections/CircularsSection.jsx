@@ -128,7 +128,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
   // Which card is chosen: every circular, those still waiting on
   // acknowledgements, or the statistics in place of the table.
   const [view, setView] = useState("all");
-  // The end of Firm Profile's trail row, where New Circular is drawn.
+  // The end of Firm Profile's title row, where New Circular is drawn.
   const [actionsHost, setActionsHost] = useState(null);
   useEffect(() => setActionsHost(document.getElementById(PROFILE_ACTIONS)), []);
   // While a call to the server is out, its button waits rather than sending twice.
@@ -511,8 +511,8 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
 
   return (
     <div className="space-y-6">
-      {/* New Circular, at the end of the page's trail (Firm Profile's own
-          title heads the page, as on Employee Profile). */}
+      {/* New Circular, on the Firm Profile title's row - the page's action
+          place, as on every page. */}
       {canEdit && !open && actionsHost &&
         createPortal(
           <Button type="button" variant="default" onClick={startNew}>

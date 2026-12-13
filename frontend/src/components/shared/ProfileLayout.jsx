@@ -14,12 +14,11 @@
  *   action       a button at the end of the title row
  *   sidebar      the <ContextualSidebar /> for the record
  *   crumbs       the trail to the open section, the last being the one open
- *   aside        something at the end of the trail's row
  */
-/** Where a section puts its own action, at the end of the trail's row (a portal). */
+/** Where a section puts its own action, on the page title's row (a portal). */
 export const PROFILE_ACTIONS = "profile-section-actions";
 
-export default function ProfileLayout({ title, note, action, sidebar, crumbs = [], aside, children }) {
+export default function ProfileLayout({ title, note, action, sidebar, crumbs = [], children }) {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* SADEED Page Header: the description under the title, the action at
@@ -29,22 +28,18 @@ export default function ProfileLayout({ title, note, action, sidebar, crumbs = [
           <h1 className="text-xl font-bold text-primary sm:text-2xl">{title}</h1>
           {note && <p className="text-xs text-primary/75 sm:text-sm">{note}</p>}
         </div>
-        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+        {/* The page's action, and a section's own (New Circular, drawn in
+            here through a portal): on the title's row, as on every page. */}
+        <div id={PROFILE_ACTIONS} className="flex shrink-0 items-center gap-2 empty:hidden">
+          {action}
+        </div>
       </div>
 
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {sidebar}
         {/* min-w-0 or one wide table would stretch the page past the sidebar. */}
         <div className="w-full min-w-0 flex-1 space-y-4 sm:space-y-6">
-          {(crumbs.length > 0 || aside) && (
-            <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-              <ProfileCrumbs items={crumbs} />
-              {/* A section's own action (New Circular) is drawn in here. */}
-              <div id={PROFILE_ACTIONS} className="flex items-center gap-2 empty:hidden">
-                {aside}
-              </div>
-            </div>
-          )}
+          {crumbs.length > 0 && <ProfileCrumbs items={crumbs} />}
           {children}
         </div>
       </div>

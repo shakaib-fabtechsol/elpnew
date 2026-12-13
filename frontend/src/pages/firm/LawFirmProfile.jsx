@@ -85,7 +85,7 @@ export default function LawFirmProfile() {
       // The trail to the open section, as Employee Profile has it - the
       // sections no longer head themselves under the page's own title.
       crumbs={["Administration", "Firm Profile", current.label]}
-      aside={
+      action={
         current.key === "information" &&
         isAdmin && (
           <Button type="button" variant="navy" onClick={() => setEditing(true)}>
