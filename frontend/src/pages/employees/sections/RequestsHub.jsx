@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   CalendarDays,
   CircleCheck,
@@ -39,6 +40,7 @@ import {
   detailsOf,
   longDate,
   omr,
+  stagesOf,
   standingOf,
   timelineOf,
 } from "../requestsHub";
@@ -167,7 +169,9 @@ export default function RequestsHub({
   };
   const shown = rows.filter((row) => matches(row, filters));
 
-  const view = (row) => (onView ? onView(row) : setViewing(row));
+  // A request opens on its stages first; management goes on from there to
+  // the request's own screen (Open Request).
+  const view = (row) => setViewing(row);
 
   // The five figures, off the same rows as the table.
   const count = (status) => rows.filter((row) => row.status === status).length;
@@ -218,7 +222,21 @@ export default function RequestsHub({
       exportValue: (row) => [row.number, longDate(row.date)].filter(Boolean).join(" · "),
       render: (value, row) => (
         <>
-          <p className="numeric-value whitespace-nowrap font-semibold text-primary">{value || "—"}</p>
+          {value ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setViewing(row);
+              }}
+              title="See the request's stages"
+              className="numeric-value whitespace-nowrap font-semibold text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {value}
+            </button>
+          ) : (
+            <p className="font-semibold text-primary">—</p>
+          )}
           <Secondary>{longDate(row.date)}</Secondary>
         </>
       ),
@@ -376,9 +394,20 @@ export default function RequestsHub({
         onPageSizeChange={setPageSize}
       />
 
-      {!onView && (
-        <RequestDetailsDialog request={viewing} onClose={() => setViewing(null)} />
-      )}
+      <RequestDetailsDialog
+        request={viewing}
+        onClose={() => setViewing(null)}
+        // For management, the stages lead on to the request's own screen,
+        // where it is decided and paid.
+        onManage={
+          onView
+            ? (one) => {
+                setViewing(null);
+                onView(one);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -388,7 +417,7 @@ export default function RequestsHub({
  * has happened to it. Closing it returns focus to the link that opened it,
  * without moving the page.
  */
-export function RequestDetailsDialog({ request, onClose }) {
+export function RequestDetailsDialog({ request, onClose, onManage }) {
   const opener = useRef(null);
   const Icon = (request && REQUEST_TYPES[request.type]?.icon) || Layers;
   const facts = request ? detailsOf(request) : [];
@@ -425,6 +454,8 @@ export function RequestDetailsDialog({ request, onClose }) {
             </DialogHeader>
 
             <div className="space-y-6 p-6">
+              <RequestStages stages={stagesOf(request)} />
+
               <dl className="grid gap-x-6 gap-y-4 rounded-xl border border-container-border bg-slate-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Fact label="Request No.">{request.number || "–"}</Fact>
                 <Fact label="Request Date">{longDate(request.date) || "–"}</Fact>
@@ -481,11 +512,70 @@ export function RequestDetailsDialog({ request, onClose }) {
 
               <History title="Approval History" events={approvals} />
               <History title="Action History" events={events} />
+
+              {onManage && (
+                <div className="flex justify-end border-t border-container-border pt-4">
+                  <Button type="button" variant="navy" onClick={() => onManage(request)}>
+                    Open Request
+                  </Button>
+                </div>
+              )}
             </div>
           </>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+const STAGE_DOT = {
+  done: "border-emerald-600 bg-emerald-600 text-white",
+  current: "border-amber-500 bg-amber-50 text-amber-700",
+  stopped: "border-red-600 bg-red-600 text-white",
+  waiting: "border-container-border bg-card text-muted-foreground",
+};
+const STAGE_LINE = { done: "bg-emerald-600", current: "bg-container-border", stopped: "bg-container-border", waiting: "bg-container-border" };
+const STAGE_WORD = { done: "Done", current: "In progress", stopped: "Stopped", waiting: "Not yet" };
+
+/** Where the request stands: its stages, left to right, each with its date and who. */
+export function RequestStages({ stages }) {
+  return (
+    <section aria-label="Request stages" className="rounded-xl border border-container-border p-4">
+      <h3 className="mb-4 text-sm font-bold text-primary">Request Stages</h3>
+      <ol className="grid gap-4 sm:flex sm:gap-0">
+        {stages.map((stage, index) => {
+          const Mark = stage.state === "done" ? CircleCheck : stage.state === "stopped" ? CircleX : stage.state === "current" ? Clock3 : null;
+          return (
+            <li key={stage.key} className="relative flex gap-3 sm:flex-1 sm:flex-col sm:items-center sm:gap-2 sm:text-center">
+              {index < stages.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className={cn("absolute hidden h-0.5 sm:start-[calc(50%+18px)] sm:top-[15px] sm:block sm:w-[calc(100%-36px)]", STAGE_LINE[stage.state])}
+                />
+              )}
+              <span
+                aria-hidden="true"
+                className={cn("relative flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold", STAGE_DOT[stage.state])}
+              >
+                {Mark ? <Mark className="size-4" /> : index + 1}
+              </span>
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold text-primary">
+                  {stage.title}
+                  <span className="sr-only"> - {STAGE_WORD[stage.state]}</span>
+                </p>
+                {(stage.at || stage.by) && (
+                  <p className="text-xs text-muted-foreground">{[longDate(stage.at), stage.by].filter(Boolean).join(" · ")}</p>
+                )}
+                {stage.note && (
+                  <p className={cn("mt-0.5 text-xs", stage.state === "stopped" ? "text-red-700" : "text-amber-700")}>{stage.note}</p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 

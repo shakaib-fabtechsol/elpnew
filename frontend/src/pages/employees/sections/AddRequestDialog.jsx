@@ -38,7 +38,7 @@ import { InvoiceStrip } from "./InvoiceIntake";
 import EmployeeOffboardingSection from "@/pages/offboarding/EmployeeOffboardingSection";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { money } from "@/lib/money";
-import { StatusPill } from "./RequestsHub";
+import { RequestDetailsDialog, StatusPill } from "./RequestsHub";
 import { REQUEST_GROUPS, REQUEST_TYPES, groupOf, longDate, omr, typesIn } from "../requestsHub";
 
 /**
@@ -1037,6 +1037,8 @@ const HISTORY_SHOWN = 4;
 /** The employee's earlier requests of this kind: the latest few, and View All for the rest. */
 function TypeHistory({ label, rows }) {
   const [all, setAll] = useState(false);
+  // The request whose stages are open, over this window.
+  const [viewing, setViewing] = useState(null);
   const shown = all ? rows : rows.slice(0, HISTORY_SHOWN);
   return (
     <section aria-label={label + " history"} className="rounded-xl border border-container-border bg-card">
@@ -1071,7 +1073,18 @@ function TypeHistory({ label, rows }) {
                   <tr key={row.id} className="border-b border-container-border last:border-0">
                     <td className="whitespace-nowrap px-3 py-2 text-primary">{longDate(row.date) || "—"}</td>
                     <td className="px-3 py-2 text-primary">
-                      <p className="numeric-value font-medium">{row.number || "—"}</p>
+                      {row.number && row.record ? (
+                        <button
+                          type="button"
+                          onClick={() => setViewing(row)}
+                          title="See the request's stages"
+                          className="numeric-value font-medium text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {row.number}
+                        </button>
+                      ) : (
+                        <p className="numeric-value font-medium">{row.number || "—"}</p>
+                      )}
                       {row.detail && <p className="text-xs text-muted-foreground">{row.detail}</p>}
                     </td>
                     <td className="numeric-value whitespace-nowrap px-3 py-2 text-primary">{row.amount != null ? money(row.amount) : "—"}</td>
@@ -1086,6 +1099,7 @@ function TypeHistory({ label, rows }) {
         ) : (
           <p className="px-4 pb-4 text-sm text-muted-foreground">No earlier {label.toLowerCase()} requests.</p>
         )}
+      <RequestDetailsDialog request={viewing} onClose={() => setViewing(null)} />
     </section>
   );
 }

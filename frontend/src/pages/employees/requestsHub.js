@@ -498,3 +498,55 @@ export function standingOf(one) {
     fileNo: r.caseFileNo || r.fileNo || "",
   };
 }
+
+/**
+ * The stages a request goes through, in order, and how far it has come:
+ * Submitted, Under Review, the decision, and - for money - Paid. A request
+ * rejected or returned stops at the decision, which says so.
+ *
+ * Each stage: { key, title, state: "done" | "current" | "stopped" | "waiting", at, by, note }.
+ */
+export function stagesOf(one) {
+  const events = timelineOf(one);
+  const standing = standingOf(one);
+  const r = one.record || {};
+  const status = one.status;
+  const submitted = { key: "submitted", title: "Submitted", state: "done", at: one.date, by: one.employee };
+
+  const reviewEvent = events.find((event) => /department|review/i.test(event.title));
+  const decisionEvent = events.findLast((event) => /approv|reject|return|declin|decid/i.test(event.title));
+  const decided = status === "Approved" || status === "Rejected" || status === "On Hold";
+
+  const review = {
+    key: "review",
+    title: "Under Review",
+    state: decided || reviewEvent ? "done" : "current",
+    at: reviewEvent?.at || "",
+    by: reviewEvent?.by || "",
+    note: decided || reviewEvent ? "" : "Waiting for management",
+  };
+
+  const decision = {
+    key: "decision",
+    title: status === "Rejected" ? "Rejected" : status === "On Hold" ? "Returned" : "Approved",
+    state: status === "Approved" ? "done" : status === "Rejected" || status === "On Hold" ? "stopped" : "waiting",
+    at: standing.decidedOn || decisionEvent?.at || "",
+    by: decisionEvent?.by || "",
+    note: status === "Rejected" || status === "On Hold" ? standing.reason : "",
+  };
+
+  const stages = [submitted, review, decision];
+  // Money asked for is paid after it is approved; a leave or a letter is not.
+  if (one.amount != null && one.source !== "leave" && one.source !== "entitlement") {
+    const paid = standing.paidOn;
+    stages.push({
+      key: "paid",
+      title: "Paid",
+      state: paid ? "done" : status === "Approved" ? "current" : "waiting",
+      at: paid || "",
+      by: paid ? r.paidBy || "Finance" : "",
+      note: !paid && status === "Approved" ? "Waiting for payment" : "",
+    });
+  }
+  return stages;
+}
