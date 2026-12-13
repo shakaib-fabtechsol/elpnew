@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import BackButton from "@/components/shared/BackButton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { FirmLogo } from "@/components/shared/SidebarLogos";
 import ProfileLayout from "@/components/shared/ProfileLayout";
@@ -55,25 +55,6 @@ export default function LawFirmProfile() {
   const current = shown.find((s) => s.key === activeSection) || shown[0];
   const isAdmin = canEditFirmSettings(CURRENT_USER.role);
 
-  // Setting up or changing the firm: the wizard, under the page's own name.
-  if (editing) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <BackButton fallback="/dashboard" onBack={() => setEditing(false)} />
-          <div className="rounded-xl bg-primary p-2 sm:p-3">
-            <Building2 className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
-          </div>
-          <div className="page-title-row">
-            <h1 className="text-xl font-bold text-primary sm:text-2xl">Firm Profile</h1>
-            <p className="text-xs text-primary/75 sm:text-sm">Create and manage firm information, partners and branches.</p>
-          </div>
-        </div>
-        <FirmSetupWizard onClose={() => setEditing(false)} />
-      </div>
-    );
-  }
-
   // The client's Firm Profile designs: the side menu from the top, and each
   // section a page of its own beside it, with its own header.
   // Laid out as Employee Profile is: the page's title across the top, the
@@ -105,6 +86,24 @@ export default function LawFirmProfile() {
         />
       }
     >
+      {/* Setting up or changing the firm: the wizard in a large pop-up over
+          the page (the SADEED large workflow modal, as Add Employee). */}
+      <Dialog open={editing} onOpenChange={(next) => !next && setEditing(false)}>
+        <DialogContent
+          aria-describedby={undefined}
+          onInteractOutside={(event) => event.preventDefault()}
+          className="flex max-h-[94vh] w-[min(1500px,96vw)] max-w-none flex-col gap-4 overflow-y-auto"
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Building2 className="size-5" strokeWidth={1.75} aria-hidden="true" />
+              Edit Firm Information
+            </DialogTitle>
+          </DialogHeader>
+          {editing && <FirmSetupWizard onClose={() => setEditing(false)} />}
+        </DialogContent>
+      </Dialog>
+
       <div className="space-y-4">
         {current.key === "overview" && <OverviewSection onNavigateSection={goToSection} />}
         {current.key === "information" && (

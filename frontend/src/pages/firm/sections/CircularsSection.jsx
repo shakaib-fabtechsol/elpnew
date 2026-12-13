@@ -54,7 +54,8 @@ import CircularDetails from "./CircularDetails";
 import CircularCompliance from "./CircularCompliance";
 import { useFirm } from "@/lib/firm/context";
 import { GENERAL_BRANCH } from "../firmData";
-import { checkRequired } from "@/components/shared/formFields";
+import { checkRequired, FORM_DIALOG } from "@/components/shared/formFields";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import DateField from "@/components/shared/DateField";
 import { shortName } from "@/lib/shortName";
@@ -370,18 +371,22 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
 
   /* ------------------------------------------------- issuing or correcting */
 
-  // Rendered above the list rather than in place of it: a new circular is
-  // numbered after the ones already issued, so they stay in view.
-  const form =
-    open && canEdit ? (
-      <Card>
-        <CardContent className="space-y-5 p-4 sm:p-6">
-          {/* The way back out of the form, in the same place and with the
-              same mark as on every page that opens over another. */}
-          <FormHeading
-            icon={Megaphone}
-            title={editing ? "Correct Circular" : "New Circular"}
-          />
+  // A pop-up over the list (as every add and edit in SADEED is), so the
+  // circulars already issued stay where they are behind it.
+  const form = (
+    <Dialog open={Boolean(open && canEdit)} onOpenChange={(next) => !next && close()}>
+      <DialogContent
+        className={FORM_DIALOG}
+        aria-describedby={undefined}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Megaphone className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            {editing ? "Correct Circular" : "New Circular"}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-5">
 
           <div className="form-grid">
             <div className="space-y-2">
@@ -503,9 +508,10 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
               {editing ? "Issue Corrected Circular" : "Issue Circular"}
             </Button>
           </div>
-        </CardContent>
-      </Card>
-    ) : null;
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 
   /* ------------------------------------------------------ what is on file */
 
@@ -513,7 +519,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
     <div className="space-y-6">
       {/* New Circular, on the Firm Profile title's row - the page's action
           place, as on every page. */}
-      {canEdit && !open && actionsHost &&
+      {canEdit && actionsHost &&
         createPortal(
           <Button type="button" variant="default" onClick={startNew}>
             <Plus className="me-2 h-4 w-4" aria-hidden="true" />
@@ -522,8 +528,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
           actionsHost
         )}
 
-      {!open && (
-        <div className={STAT_GRID}>
+      <div className={STAT_GRID}>
           <StatCard
             compact
             icon={ClipboardList}
@@ -558,11 +563,10 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
               active={view === "stats"}
             />
           )}
-        </div>
-      )}
+      </div>
 
       {/* Statistics: where acknowledgement stands, in place of the table. */}
-      {canEdit && !open && view === "stats" && (
+      {canEdit && view === "stats" && (
         <CircularCompliance
           version={circulars.length + ":" + circulars.reduce((sum, one) => sum + (one.acknowledgements?.length || 0), 0)}
         />
