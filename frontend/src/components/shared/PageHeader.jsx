@@ -75,14 +75,13 @@ export default function PageHeader({
         </nav>
       )}
 
-      {/* SADEED Page Header: the icon, the title and the description on one
-          row, 12px apart, the action at the other end of it. Short of room,
-          the description moves under the title first (never squeezed); the
-          action takes a row of its own only once even the title alone and
-          the action no longer fit side by side. */}
+      {/* SADEED Page Header: the icon and the title, the description under
+          the title, and the action at the other end of the row. Short of
+          room the action takes a row of its own rather than squeezing the
+          title or the description. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        {/* At least as wide as the title, and otherwise taking what is left:
-            so the description wraps inside it before the action moves. */}
+        {/* At least as wide as the title, and otherwise taking what is left,
+            so the action moves to its own row before the title is squeezed. */}
         <div className="flex min-w-min grow basis-0 gap-3">
           {backTo && (
             <button
@@ -98,7 +97,7 @@ export default function PageHeader({
           {/* The rule down the start, then the icon, then the name - the same
               three-part heading the form containers use, one size up. */}
           <span aria-hidden="true" className="w-1 shrink-0 self-stretch rounded-full bg-primary" />
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
+          <div className="flex min-w-0 flex-col gap-1">
             <h1 className="flex items-center gap-2.5 whitespace-nowrap text-xl font-bold text-primary sm:text-2xl">
               {Icon && <Icon strokeWidth={1.5} className="size-6 shrink-0 sm:size-7" aria-hidden="true" />}
               {title}

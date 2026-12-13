@@ -2,7 +2,7 @@
  * The SADEED page with a Contextual Sidebar, laid out as Employee Profile is:
  * inside the normal page (the top bar and the module's tabs stay above it),
  *
- *   the page's title and its note on one row across the top (its action,
+ *   the page's title with its note under it, across the top (its action,
  *   if any, at the end of that row);
  *   under it the sidebar, and beside the sidebar the open section - headed
  *   by the trail to it.
@@ -22,9 +22,8 @@ export const PROFILE_ACTIONS = "profile-section-actions";
 export default function ProfileLayout({ title, note, action, sidebar, crumbs = [], aside, children }) {
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* SADEED Page Header: title and description on one row, the action
-          at its other end; the description moves under the title first,
-          the action to a row of its own only when even that will not fit. */}
+      {/* SADEED Page Header: the description under the title, the action at
+          the other end of the row - on a row of its own when there is no room. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="page-title-row min-w-min grow basis-0">
           <h1 className="text-xl font-bold text-primary sm:text-2xl">{title}</h1>

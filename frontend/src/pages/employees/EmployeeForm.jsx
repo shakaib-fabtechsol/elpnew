@@ -2618,7 +2618,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                 <span className="font-semibold text-primary" aria-current="page">Circulars</span>
               </nav>
             )}
-            {/* SADEED Page Header: the title and its description on one row. */}
+            {/* SADEED Page Header: the description under the title. */}
             <div className="page-title-row">
             <div className="flex flex-wrap items-center gap-3">
               {activeSection === "circulars" && (

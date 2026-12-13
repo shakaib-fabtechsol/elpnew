@@ -1065,15 +1065,12 @@ input:autofill[aria-invalid="true"]:focus-visible {
 }
 
 /*
- * SADEED Page Header, for a page that draws its own title: the title and its
- * description on one row, 12px apart. Short of room, the description moves
- * under the title rather than being squeezed.
+ * SADEED Page Header, for a page that draws its own title: the description
+ * under the title, and the title kept on one line rather than squeezed.
  */
 .page-title-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 12px;
+  flex-direction: column;
   row-gap: 4px;
 }
 .page-title-row > h1 {
