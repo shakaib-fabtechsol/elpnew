@@ -1,5 +1,6 @@
-import { Briefcase, Users, Wallet, Landmark, FileText, Scale } from "lucide-react";
-import { Fragment } from "react";
+import { Briefcase, Users, Wallet, Landmark, FileText, Scale, LayoutGrid } from "lucide-react";
+import { Fragment, useState } from "react";
+import { cn } from "@/lib/utils";
 import { SectionCard, Tile } from "@/components/shared/panels";
 import { useFirm } from "@/lib/firm/context";
 import {
@@ -17,12 +18,60 @@ import {
  * records the other sections manage, so the overview cannot drift out of step
  * with them, and each one links through to where the detail lives.
  */
+/**
+ * The Dashboard's parts as clickable cards (the client, 12 Dec 2026): the
+ * same figures as before, organised so each part can be opened on its own.
+ * Overview shows them all.
+ */
+const VIEWS = [
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "cases", label: "Cases", icon: Briefcase },
+  { key: "clients", label: "Clients", icon: Users },
+  { key: "financial", label: "Financial", icon: Wallet },
+  { key: "banks", label: "Bank Accounts", icon: Landmark },
+  { key: "documents", label: "Documents", icon: FileText },
+];
+
+function ViewCards({ value, onChange }) {
+  return (
+    <div role="tablist" aria-label="Dashboard parts" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      {VIEWS.map(({ key, label, icon }) => {
+        const Icon = icon;
+        const chosen = value === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={chosen}
+            onClick={() => onChange(key)}
+            className={cn(
+              "flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[10px] border px-3 py-4 text-sm font-semibold transition-colors duration-150",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              chosen
+                ? "border-[#354F6B] bg-[#354F6B] text-white"
+                : "border-container-border bg-card text-[#35495A] hover:bg-[#F8FAFC]"
+            )}
+          >
+            <Icon strokeWidth={1.5} className="size-6" aria-hidden="true" />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function OverviewSection({ onNavigateSection }) {
   const firm = useFirm();
   const figures = overviewFigures(firm);
+  const [view, setView] = useState("overview");
+  const show = (key) => view === "overview" || view === key;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <ViewCards value={view} onChange={setView} />
+      {show("cases") && (
       <SectionCard title="Cases" icon={Briefcase}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="Total Cases" value={figures.cases.total} to="/litigation" />
@@ -45,7 +94,9 @@ export default function OverviewSection({ onNavigateSection }) {
           ))}
         </div>
       </SectionCard>
+      )}
 
+      {show("clients") && (
       <SectionCard title="Clients" icon={Users}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="Total Clients" value={figures.clients.total} to="/clients" />
@@ -54,7 +105,9 @@ export default function OverviewSection({ onNavigateSection }) {
           <Tile label="Clients with Outstanding Payments" value={figures.clients.withOutstanding} tone="warning" to="/finance?status=Pending" />
         </div>
       </SectionCard>
+      )}
 
+      {show("financial") && (
       <SectionCard title="Financial" icon={Wallet}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="Total Invoiced" value={money(figures.financial.totalInvoiced)} to="/finance" />
@@ -63,8 +116,10 @@ export default function OverviewSection({ onNavigateSection }) {
           <Tile label="Total Expenses" value={money(figures.financial.totalExpenses)} tone="warning" to="/banking" />
         </div>
       </SectionCard>
+      )}
 
       {/* Section 8: what each client and case has been invoiced, paid and owes */}
+      {show("financial") && (
       <SectionCard title="Client and Case Balances" icon={Scale}>
         <div className="overflow-x-auto">
           <table className="sheet-table w-full min-w-[560px] border text-sm">
@@ -125,7 +180,9 @@ export default function OverviewSection({ onNavigateSection }) {
           </table>
         </div>
       </SectionCard>
+      )}
 
+      {show("banks") && (
       <SectionCard title="Bank Accounts" icon={Landmark}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile
@@ -144,7 +201,9 @@ export default function OverviewSection({ onNavigateSection }) {
           ))}
         </div>
       </SectionCard>
+      )}
 
+      {show("documents") && (
       <SectionCard title="Documents" icon={FileText}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Tile
@@ -167,6 +226,7 @@ export default function OverviewSection({ onNavigateSection }) {
           />
         </div>
       </SectionCard>
+      )}
     </div>
   );
 }

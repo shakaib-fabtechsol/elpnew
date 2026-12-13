@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import PageHeader from "@/components/shared/PageHeader";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import BackButton from "@/components/shared/BackButton";
 import RecordSidebar from "@/components/shared/RecordSidebar";
-import { Building2, Home, Layers, Megaphone } from "lucide-react";
+import { Building2, Home, LayoutGrid, Layers, Megaphone, Pencil } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { can } from "@/lib/access";
@@ -27,7 +30,19 @@ const SECTIONS = [
 
 
 export default function LawFirmProfile() {
-  const [activeSection, setActiveSection] = useState("overview");
+  const [query] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // A link may ask for a section (?section=circulars) - + Create > New
+  // Circular does, with &new=1 to open the form.
+  const asked = SECTIONS.some((section) => section.key === query.get("section")) ? query.get("section") : null;
+  const [activeSection, setActiveSection] = useState(asked || "overview");
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== lastAsked) {
+    setLastAsked(asked);
+    if (asked) setActiveSection(asked);
+  }
+  const openNew = query.get("new") === "1" ? location.key : null;
   const [editing, setEditing] = useState(false);
 
   // The Dashboard links into the papers, which are kept under Information.
@@ -37,52 +52,76 @@ export default function LawFirmProfile() {
   const current = shown.find((s) => s.key === activeSection) || shown[0];
   const isAdmin = canEditFirmSettings(CURRENT_USER.role);
 
-  return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex items-center gap-3">
-        <BackButton fallback="/dashboard" onBack={editing ? () => setEditing(false) : undefined} />
-        <div className="rounded-xl bg-primary p-2 sm:p-3">
-          <Building2 className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-primary sm:text-2xl">Firm Profile</h1>
-          <p className="text-xs text-primary/75 sm:text-sm">
-            {editing ? "Create and manage firm information, partners and branches." : "Manage firm information, branches and circulars."}
-          </p>
-        </div>
-      </div>
-
-      {editing ? (
-        <FirmSetupWizard onClose={() => setEditing(false)} />
-      ) : (
-        <div className="flex flex-col items-start gap-4 lg:flex-row">
-          <RecordSidebar
-            id="firm"
-            title="Firm Management"
-            active={current.key}
-            onSelect={goToSection}
-            groups={shown.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}
-          />
-
-          {/* min-w-0 or one wide table would stretch the page past the sidebar. */}
-          <div className="w-full min-w-0 flex-1">
-            <Card>
-              <CardContent className="p-4 sm:p-6">
-                {current.key === "overview" && (
-                  <>
-                    <div className="mb-6 border-b pb-3">
-                      <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">Dashboard</h2>
-                    </div>
-                    <OverviewSection onNavigateSection={goToSection} />
-                  </>
-                )}
-                {current.key === "information" && <FirmInformationSection canEdit={isAdmin} onEdit={() => setEditing(true)} />}
-                {current.key === "circulars" && <CircularsSection canEdit={isAdmin || can("circulars.create", "circulars.edit")} />}
-              </CardContent>
-            </Card>
+  // Setting up or changing the firm: the wizard, under the page's own name.
+  if (editing) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <BackButton fallback="/dashboard" onBack={() => setEditing(false)} />
+          <div className="rounded-xl bg-primary p-2 sm:p-3">
+            <Building2 className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-primary sm:text-2xl">Firm Profile</h1>
+            <p className="text-xs text-primary/75 sm:text-sm">Create and manage firm information, partners and branches.</p>
           </div>
         </div>
-      )}
+        <FirmSetupWizard onClose={() => setEditing(false)} />
+      </div>
+    );
+  }
+
+  // The client's Firm Profile designs: the side menu from the top, and each
+  // section a page of its own beside it, with its own header.
+  return (
+    <div className="flex flex-col items-start gap-4 lg:flex-row">
+      <RecordSidebar
+        id="firm"
+        title="Firm Management"
+        active={current.key}
+        onSelect={goToSection}
+        groups={shown.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}
+      />
+
+      {/* min-w-0 or one wide table would stretch the page past the sidebar. */}
+      <div className="w-full min-w-0 flex-1 space-y-4">
+        {current.key === "overview" && (
+          <>
+            <PageHeader crumb="Dashboard" icon={LayoutGrid} title="Firm Dashboard" note="Administrative overview and key indicators." />
+            <OverviewSection onNavigateSection={goToSection} />
+          </>
+        )}
+        {current.key === "information" && (
+          <>
+            <PageHeader
+              crumb="Information"
+              icon={Layers}
+              title="Firm Information"
+              note="Company details, owners and branches."
+              action={
+                isAdmin && (
+                  <Button type="button" variant="navy" onClick={() => setEditing(true)}>
+                    <Pencil className="size-4" aria-hidden="true" />
+                    Edit Information
+                  </Button>
+                )
+              }
+            />
+            <Card>
+              <CardContent className="p-4 sm:p-6">
+                <FirmInformationSection />
+              </CardContent>
+            </Card>
+          </>
+        )}
+        {current.key === "circulars" && (
+          <CircularsSection
+            canEdit={isAdmin || can("circulars.create", "circulars.edit")}
+            openNew={openNew}
+            onOpened={() => navigate("/settings/firm?section=circulars", { replace: true })}
+          />
+        )}
+      </div>
     </div>
   );
 }

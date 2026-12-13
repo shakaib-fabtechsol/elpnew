@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, CircleCheck, ClipboardPlus, CloudUpload, FileText, Info, MousePointerClick, Plus, Scale, Sparkles, UserPlus, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, CircleCheck, ClipboardPlus, CloudUpload, FileText, Info, Megaphone, MousePointerClick, Plus, Scale, Sparkles, UserPlus, UserRound, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
@@ -14,6 +14,7 @@ import { useRequestRows } from "@/pages/employees/sections/RequestsHub";
 import { REQUEST_TYPES } from "@/pages/employees/requestsHub";
 import { reloadDataset } from "@/lib/api/session";
 import { can } from "@/lib/access";
+import { canEditFirmSettings } from "@/lib/permissions";
 
 /**
  * Smart Add and Smart Request, the two tabs of the + Create window opened
@@ -62,6 +63,16 @@ const CHOICES = [
     tone: "bg-orange-50 text-orange-600",
     to: "/litigation/register",
     allowed: () => true,
+  },
+  {
+    // Opens Firm Profile > Circulars with the new circular's form open.
+    key: "circular",
+    title: "New Circular",
+    note: "Issue a circular to employees and track who has acknowledged it.",
+    icon: Megaphone,
+    tone: "bg-sky-50 text-sky-700",
+    to: "/settings/firm?section=circulars&new=1",
+    allowed: () => canEditFirmSettings(CURRENT_USER.role) || can("circulars.create"),
   },
 ];
 
@@ -174,7 +185,7 @@ function SmartAddPanel({ onClose }) {
             <h3 className="text-xl font-bold text-primary">What would you like to add?</h3>
             <p className="text-primary/75">Choose the type of record you want to add to the system.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {CHOICES.filter((one) => one.allowed()).map((one) => {
               const Icon = one.icon;
               return (

@@ -1,6 +1,5 @@
 import { UploadIconButton } from "@/components/shared/FileDrop";
-import {
-  useState } from "react";
+import { useEffect, useState } from "react";
 import UploadIcon from "@/components/shared/UploadIcon";
 import { Button } from "@/components/ui/button";
 import FormHeading from "@/components/shared/FormHeading";
@@ -30,7 +29,12 @@ import {
   FileCheck,
   FileText,
   Megaphone,
+  ClipboardList,
+  MailWarning,
+  BarChart3,
 } from "lucide-react";
+import PageHeader from "@/components/shared/PageHeader";
+import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
 import { cn } from "@/lib/utils";
 import {
   useCirculars,
@@ -40,6 +44,7 @@ import {
   STATUS_TONE,
   nextCircularNo,
   acknowledgementCount,
+  audienceFor,
   formatDate,
   today,
 } from "@/lib/circulars/context";
@@ -98,7 +103,7 @@ function FieldLabel({ htmlFor, children }) {
  * because the whole value of a circular is being able to prove afterwards what
  * was said, when, and who saw it.
  */
-export default function CircularsSection({ canEdit }) {
+export default function CircularsSection({ canEdit, openNew, onOpened }) {
   const { circulars, audit, issueCircular, reviseCircular, cancelCircular } =
     useCirculars();
   const { branches } = useFirm();
@@ -118,6 +123,9 @@ export default function CircularsSection({ canEdit }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [showAudit, setShowAudit] = useState(false);
+  // Which card is chosen: every circular, those still waiting on
+  // acknowledgements, or the statistics in place of the table.
+  const [view, setView] = useState("all");
   // While a call to the server is out, its button waits rather than sending twice.
   const [busy, setBusy] = useState(false);
   const send = async (call) => {
@@ -142,6 +150,16 @@ export default function CircularsSection({ canEdit }) {
     setEditing(null);
     setAdding(true);
   };
+
+  // Opened from + Create > New Circular: the form opens at once, and the
+  // address forgets the request so a reload does not open it again.
+  useEffect(() => {
+    if (!openNew || !canEdit) return;
+    startNew();
+    onOpened?.();
+    // Only a new request to add counts here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNew]);
 
   const startEdit = (circular) => {
     setDraft({
@@ -216,9 +234,14 @@ export default function CircularsSection({ canEdit }) {
     setFilters(next);
     setCurrentPage(1);
   };
+  // In force and not yet acknowledged by everyone it was issued to.
+  const waiting = (c) => c.status === ACTIVE && c.acknowledgements.length < audienceFor(c).length;
+  const pendingCount = circulars.filter(waiting).length;
+
   const listed = circulars
     .filter(
       (c) =>
+        (view !== "pending" || waiting(c)) &&
         (!filters.targetGroup?.length || filters.targetGroup.includes(c.targetGroup)) &&
         (!filters.status?.length || filters.status.includes(c.status))
     )
@@ -483,21 +506,59 @@ export default function CircularsSection({ canEdit }) {
 
   return (
     <div className="space-y-6">
-      {/* The section's own heading, so the way to add to it sits on the
-          same line rather than costing a row of its own. */}
-      {/* One heading at a time: this row gives way to the form's own heading
-          while a circular is being written. */}
+      {/* The page's own header (the client's Circulars design): the way to
+          issue a circular at the top, on the title's row. */}
+      <PageHeader
+        crumb="Circulars"
+        icon={Megaphone}
+        title="Circulars"
+        note="Issue and manage firm circulars and track employee acknowledgements."
+        onAdd={canEdit && !open ? startNew : undefined}
+        addLabel="New Circular"
+        addVariant="default"
+      />
+
       {!open && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-          <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">
-            Circulars
-          </h2>
+        <div className={STAT_GRID}>
+          <StatCard
+            compact
+            icon={ClipboardList}
+            tone="blue"
+            label="All Circulars"
+            description="View and manage all issued circulars."
+            value={circulars.length}
+            status={dataset.status}
+            onClick={() => setView("all")}
+            active={view === "all"}
+          />
+          <StatCard
+            compact
+            icon={MailWarning}
+            tone="orange"
+            label="Pending Acknowledgements"
+            description="Circulars not yet acknowledged by employees."
+            value={pendingCount}
+            status={dataset.status}
+            onClick={() => setView("pending")}
+            active={view === "pending"}
+          />
+          {canEdit && (
+            <StatCard
+              compact
+              icon={BarChart3}
+              tone="purple"
+              label="Statistics"
+              description="Compliance insights and analytics."
+              value=""
+              onClick={() => setView("stats")}
+              active={view === "stats"}
+            />
+          )}
         </div>
       )}
 
-      {/* For whoever manages circulars: where acknowledgement stands, counted
-          again whenever a circular is issued or acknowledged. */}
-      {canEdit && !open && (
+      {/* Statistics: where acknowledgement stands, in place of the table. */}
+      {canEdit && !open && view === "stats" && (
         <CircularCompliance
           version={circulars.length + ":" + circulars.reduce((sum, one) => sum + (one.acknowledgements?.length || 0), 0)}
         />
@@ -505,10 +566,10 @@ export default function CircularsSection({ canEdit }) {
 
       {form}
 
+      {view !== "stats" && (
       <div>
-        <p className="mb-2 text-lg font-bold text-primary">Issued Circulars</p>
         {/* The standard toolbar: search, Filters, Columns, rows per page,
-            Excel - and the way to add at the end of it. */}
+            Excel. Adding is in the page header. */}
         <DataTable
           columns={columns}
           data={listed}
@@ -523,14 +584,13 @@ export default function CircularsSection({ canEdit }) {
           onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
           onClearFilters={() => narrow({})}
           filters={<FilterPanel fields={fields} value={filters} onChange={narrow} />}
-          onAdd={canEdit && !open ? startNew : undefined}
-          addLabel="New Circular"
           currentPage={currentPage}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
           onPageSizeChange={setPageSize}
         />
       </div>
+      )}
 
       {/* Everything that has happened, kept whether or not anyone looks */}
       <div>

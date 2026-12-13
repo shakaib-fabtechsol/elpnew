@@ -28,7 +28,7 @@ const FACTS = [
  * Firm Profile > Information: the firm's details, its owner or partners and
  * its branches, as read. Edit opens the three-step wizard that changes them.
  */
-export default function FirmInformationSection({ canEdit, onEdit }) {
+export default function FirmInformationSection() {
   const { firmInfo, partners, branches } = useFirm();
   const owner = firmInfo.companyType !== "Company";
   const person = owner ? "Owner" : "Partner";
@@ -36,16 +36,7 @@ export default function FirmInformationSection({ canEdit, onEdit }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-container-border pb-3">
-        <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">Information</h2>
-        {canEdit && (
-          <Button type="button" variant="navy" onClick={onEdit}>
-            <Pencil className="size-4" aria-hidden="true" />
-            Edit Information
-          </Button>
-        )}
-      </div>
-
+      {/* The heading and Edit Information are in the page header above. */}
       <section className="space-y-3">
         <Heading icon={Building2}>Company Information</Heading>
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
