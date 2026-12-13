@@ -48,7 +48,7 @@ export default function SystemSettings() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={SlidersHorizontal}
         title="System Settings"

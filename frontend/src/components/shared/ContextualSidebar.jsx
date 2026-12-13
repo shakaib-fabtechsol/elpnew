@@ -434,7 +434,7 @@ export default function ContextualSidebar({
         aria-label={title ? title + " sections" : "Record sections"}
         data-collapsed={narrowed ? "true" : undefined}
         className={cn(
-          "hidden shrink-0 self-start overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] lg:sticky lg:top-[calc(var(--app-header)+20px)] lg:flex",
+          "hidden shrink-0 self-start overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] lg:sticky lg:top-[calc(var(--app-header)+16px)] lg:flex",
           // Full height: a rail that stops short reads as a box that failed to load.
           "lg:h-[calc(100vh-var(--app-header)-32px)]",
           "transition-[width] duration-[180ms] ease-out motion-reduce:transition-none",

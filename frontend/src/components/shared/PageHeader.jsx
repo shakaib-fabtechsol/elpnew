@@ -40,10 +40,15 @@ export default function PageHeader({
   return (
     // Set in by the same amount the card below it insets its own contents, so
     // the trail, the rule and the table all begin on one line down the page.
-    <div className={cn("space-y-2 px-4 sm:px-6", className)}>
+    // On the page's own edge: the cards and the table under it are not set
+    // in a box of their own (SADEED Design System, Page Spacing).
+    <div className={cn("space-y-2", className)}>
       {/* Which menu this page came out of, and which page it is. Quiet above
           the title, because it answers where rather than what. */}
-      {trail?.section && (
+      {/* Only on a page opened inside another (Bank Accounts, a statement):
+          on a main page the header's own tabs already say where it is, so a
+          trail there repeats them and costs a line (SADEED Design System). */}
+      {trail?.section && crumb && (
         // Flush with the rule below it, so the head of the page has one left
         // edge rather than a trail set in from the title it belongs to.
         <nav aria-label="Breadcrumb" className="text-sm">
@@ -70,7 +75,7 @@ export default function PageHeader({
         </nav>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex gap-3">
           {backTo && (
             <button
@@ -111,7 +116,7 @@ export default function PageHeader({
         {(action || onAdd) && (
           // Centred on the title's own line (32px high from sm up), so the
           // action and the page's name read across as one row.
-          <div className="flex shrink-0 items-center gap-2 sm:h-8">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:h-8 lg:flex-nowrap">
             {action}
             {onAdd && (
               <Button type="button" variant={addVariant} onClick={onAdd}>

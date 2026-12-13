@@ -149,7 +149,7 @@ function PartnerRecord({ id }) {
         )}
       </div>
 
-      <div className="flex flex-col items-start gap-4 sm:gap-6 lg:flex-row">
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
         <RecordSidebar
           id="supplier"
           backTo="/business-partners"

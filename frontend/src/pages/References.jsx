@@ -136,7 +136,7 @@ export default function References() {
     : rows.filter(r => r.category === selectedCategory);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={BookOpen}
         title="References"

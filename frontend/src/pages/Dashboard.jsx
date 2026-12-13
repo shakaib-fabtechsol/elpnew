@@ -136,7 +136,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="flex flex-col items-start gap-4 sm:gap-6 lg:flex-row">
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* The shared record rail, so it narrows to the navy icon-and-name
             rail the same way as every other page. */}
         <RecordSidebar

@@ -104,9 +104,8 @@ export default function OtherReceipts({ accounts, reloadAccounts }) {
         addLabel="Add Other Receipt"
       />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
-          <StatCards count={2} className="max-w-3xl">
+      <div className="space-y-4">
+          <StatCards count={2}>
             <StatCard compact icon={Database} tone="blue" label="Total Receipts" value={rows.length} status={receipts.status} />
             <StatCard compact icon={ArrowDown} tone="green" label="Total Inflows" value={money(total)} status={receipts.status} />
           </StatCards>
@@ -130,8 +129,7 @@ export default function OtherReceipts({ accounts, reloadAccounts }) {
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
           />
-        </CardContent>
-      </Card>
+      </div>
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className={"p-0 " + FORM_DIALOG}>

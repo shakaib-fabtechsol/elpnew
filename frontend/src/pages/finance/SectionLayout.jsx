@@ -24,7 +24,7 @@ export default function SectionLayout({ id, title, icon, groups }) {
       .sort((a, b) => b.length - a.length)[0] || "";
 
   return (
-    <div className="flex flex-col items-start gap-4 sm:gap-6 lg:flex-row">
+    <div className="flex flex-col items-start gap-4 lg:flex-row">
       <RecordSidebar
         id={id}
         title={title}
@@ -41,7 +41,7 @@ export default function SectionLayout({ id, title, icon, groups }) {
         groups={groups}
       />
 
-      <div className="w-full min-w-0 flex-1 space-y-4 sm:space-y-6">
+      <div className="w-full min-w-0 flex-1 space-y-4">
         <Outlet />
       </div>
     </div>

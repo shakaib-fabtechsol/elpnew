@@ -358,7 +358,7 @@ export default function AssetsPage() {
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Box}
         title="Assets"

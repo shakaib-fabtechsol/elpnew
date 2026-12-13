@@ -227,29 +227,16 @@ export function StatCard({
 }
 
 /** How many columns a row of cards takes, by how many cards it holds. */
-const COLUMNS = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-3",
-  4: "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
-  5: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
-  6: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6",
-  // Clients' seven cards: one row on a wide screen, as its sheet draws them.
-  7: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7",
-};
+/**
+ * The one grid every row of summary cards stands in (SADEED, 14 Dec 2026):
+ * five columns on a desktop whatever the number of cards, so a card is the
+ * same width on every page - a page with fewer cards leaves the rest of the
+ * row empty rather than stretching its cards. Three, two and one a row as
+ * the screen narrows.
+ */
+export const STAT_GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
 
-/** A row of Standard Cards, equal widths, wrapping as the screen narrows. */
+// eslint-disable-next-line no-unused-vars -- count is kept so existing callers stay valid
 export function StatCards({ count, className, children }) {
-  return (
-    <div
-      className={cn(
-        "grid gap-3",
-        COLUMNS[Math.min(count || 4, 7)] || COLUMNS[4],
-        count > 7 && "xl:grid-cols-4 2xl:grid-cols-8",
-        className
-      )}
-    >
-      {children}
-    </div>
-  );
+  return <div className={cn(STAT_GRID, className)}>{children}</div>;
 }

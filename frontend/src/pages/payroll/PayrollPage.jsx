@@ -327,7 +327,7 @@ export default function PayrollPage() {
   const label = MONTHS[Number(month.slice(5, 7)) - 1] + " " + month.slice(0, 4);
 
   return (
-    <>
+    <div className="space-y-4">
       <PageHeader
         icon={Banknote}
         title="Payroll"
@@ -356,8 +356,7 @@ export default function PayrollPage() {
           <LoadError label={"the " + label + " payroll"} onRetry={payroll.reload} />
         </Card>
       ) : (
-        <Card>
-          <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
+        <div className="space-y-4">
             <StatCards count={5}>
               <StatCard compact icon={Users} tone="blue" label="Employees in Payroll" value={rows.length} status={payroll.status} />
               <StatCard compact icon={Wallet} tone="purple" label="Total Gross (OMR)" value={amountValue(total("gross"))} status={payroll.status} />
@@ -411,8 +410,7 @@ export default function PayrollPage() {
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
             />
-          </CardContent>
-        </Card>
+        </div>
       )}
 
       <PayslipDialog line={viewing} monthLabel={data?.label || label} payrollStatus={status} onClose={() => setViewing(null)} />
@@ -463,7 +461,7 @@ export default function PayrollPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 

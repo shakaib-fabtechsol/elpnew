@@ -115,7 +115,7 @@ export default function ExpensesPage() {
   const columns = expenseColumns({ accountFor });
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Wallet}
         title="Expenses"

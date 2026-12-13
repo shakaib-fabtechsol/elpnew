@@ -384,7 +384,7 @@ export default function SuppliersPage() {
   const listed = listing && (suppliers.find((partner) => partner.id === listing.partner.id) || listing.partner);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Handshake}
         title="Business Partners"
@@ -394,8 +394,7 @@ export default function SuppliersPage() {
         addVariant="default"
       />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
+      <div className="space-y-4">
           <StatCards count={cards.length}>
             {cards.map(({ key, ...card }) => (
               <StatCard key={key} {...card} compact status={dataset.status} />
@@ -419,8 +418,7 @@ export default function SuppliersPage() {
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
           />
-        </CardContent>
-      </Card>
+      </div>
 
       <AddPartnerDialog open={adding} onClose={() => navigate("/business-partners")} />
 

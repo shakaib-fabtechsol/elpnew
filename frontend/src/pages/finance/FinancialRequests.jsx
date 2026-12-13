@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/shared/PageHeader";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
-import { StatCard } from "@/components/shared/StatCard";
+import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -640,7 +640,7 @@ export default function FinancialRequests() {
   const status = list.status === "loading" ? "loading" : list.status === "failed" ? "failed" : undefined;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Coins}
         title="Financial Requests"
@@ -658,12 +658,11 @@ export default function FinancialRequests() {
       {/* The client's sheet: Court Expenses first, then Pending Approval,
           Accounting Review and Processed Requests - all one size, and Court
           Expenses with its total beside the count (the client, 10 Dec). */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={STAT_GRID}>
         <StatCard
           icon={Gavel}
           tone="purple"
           label="Court Expenses"
-          description="Court fees and litigation expenses"
           // The total up beside the count, not in a strip under it, so the
           // card stays short (the client, 10 Dec; as the sheet draws it).
           value={

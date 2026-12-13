@@ -836,9 +836,6 @@ export default function EmployeesList({ adding = false }) {
     // summary cards, and 16px from the cards to the table toolbar.
     <div className="space-y-4">
       <PageHeader
-        // The cards and the table are not set in a box of their own here, so
-        // the header starts on their edge rather than set in.
-        className="px-0 sm:px-0"
         icon={Users}
         title="Employees"
         note="Manage employee information"

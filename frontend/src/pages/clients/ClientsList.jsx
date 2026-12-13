@@ -514,7 +514,7 @@ export default function ClientsList() {
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Users}
         title="Clients"
@@ -524,8 +524,7 @@ export default function ClientsList() {
         addVariant="default"
       />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
+      <div className="space-y-4">
           <StatCards count={cards.length}>
             {cards.map(({ key, ...card }) => (
               <StatCard key={key} {...card} compact status={status} />
@@ -551,8 +550,7 @@ export default function ClientsList() {
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}
           />
-        </CardContent>
-      </Card>
+      </div>
 
       {/* Add New Client over the list, as Add Employee is: the list stays where it was. */}
       <Dialog open={adding} onOpenChange={(next) => !next && navigate("/clients")}>

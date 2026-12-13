@@ -106,7 +106,7 @@ export default function InvoicesList() {
   const visibleInvoices = apply(invoices);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Wallet}
         title="Invoices"

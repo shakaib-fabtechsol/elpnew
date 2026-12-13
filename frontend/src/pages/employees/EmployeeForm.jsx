@@ -2644,7 +2644,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
       </div>
       )}
 
-      <div className="flex flex-col items-start gap-4 sm:gap-6 lg:flex-row">
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* Standard 07: the sides of this file, grouped, and belonging to
             this employee alone - the name at its head says whose file is
             open, and the list under it goes nowhere else. */}

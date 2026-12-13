@@ -157,9 +157,8 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
         addLabel="Add Bank Account"
       />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
-          <StatCards count={2} className="max-w-3xl">
+      <div className="space-y-4">
+          <StatCards count={2}>
             <StatCard compact icon={Database} tone="blue" label="Bank Accounts" value={accounts.length} status={accountsStatus} />
             <StatCard compact icon={Wallet} tone="blue" label="Total Book Balance" value={money(total)} status={accountsStatus} />
           </StatCards>
@@ -185,8 +184,7 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
           />
-        </CardContent>
-      </Card>
+      </div>
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className={"p-0 " + FORM_DIALOG}>

@@ -294,7 +294,7 @@ export default function RecordSidebar({
         "hidden w-full shrink-0 self-start rounded-container border md:block",
         // Full height rather than only as tall as its links: a rail that stops
         // short reads as a box that failed to load.
-        "lg:sticky lg:top-[calc(var(--app-header)+20px)] lg:h-[calc(100vh-var(--app-header)-32px)] lg:overflow-y-auto",
+        "lg:sticky lg:top-[calc(var(--app-header)+16px)] lg:h-[calc(100vh-var(--app-header)-32px)] lg:overflow-y-auto",
         // The same background narrowed and open (the client's final
         // specification); narrowed, only the icons.
         RAIL_BG,

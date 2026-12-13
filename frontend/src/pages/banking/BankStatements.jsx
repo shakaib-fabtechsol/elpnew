@@ -540,8 +540,7 @@ export default function BankStatements({ accounts }) {
         }
       />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
+      <div className="space-y-4">
           {/* How it works - a guide, not a process of its own. */}
           <ol className="grid gap-3 rounded-xl border border-container-border bg-[#F8FAFC] p-4 md:grid-cols-4">
             {STEPS.map((step, i) => (
@@ -595,8 +594,7 @@ export default function BankStatements({ accounts }) {
               matched and reviewed in Bank Transactions.
             </span>
           </p>
-        </CardContent>
-      </Card>
+      </div>
 
       <ImportDialog
         open={importing}

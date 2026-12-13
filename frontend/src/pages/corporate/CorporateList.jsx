@@ -90,7 +90,7 @@ export default function CorporateList() {
   const [currentPage, setCurrentPage] = useState(1);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={Briefcase}
         title="Corporate Matters"

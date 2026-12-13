@@ -76,8 +76,7 @@ export default function BankAccountDetails() {
           )
         }
       />
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:space-y-6 sm:p-6">
+      <div className="space-y-4">
           {account && (
             <div className="flex flex-wrap items-center gap-3">
               <BankMark account={account} size="size-12" />
@@ -116,8 +115,7 @@ export default function BankAccountDetails() {
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
           />
-        </CardContent>
-      </Card>
+      </div>
     </>
   );
 }
