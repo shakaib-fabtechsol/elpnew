@@ -2618,6 +2618,8 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                 <span className="font-semibold text-primary" aria-current="page">Circulars</span>
               </nav>
             )}
+            {/* SADEED Page Header: the title and its description on one row. */}
+            <div className="page-title-row">
             <div className="flex flex-wrap items-center gap-3">
               {activeSection === "circulars" && (
                 <Megaphone className="size-7 text-primary" strokeWidth={1.6} aria-hidden="true" />
@@ -2637,6 +2639,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
             <p className="text-xs text-primary/75 sm:text-sm">
               {isProfile || isRequests || isManagement ? fileHeading.note : current.note}
             </p>
+            </div>
           </div>
         </div>
         {/* No Save up here: it sits at the end of the form it saves, where

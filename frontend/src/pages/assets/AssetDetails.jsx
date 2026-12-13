@@ -480,7 +480,7 @@ export default function AssetDetails() {
           <div className="rounded-xl bg-primary p-2 sm:p-3">
             <Box className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
           </div>
-          <div>
+          <div className="page-title-row">
             <h1 className="text-xl font-bold text-primary sm:text-2xl">Asset Details</h1>
             <p className="text-xs text-primary/75 sm:text-sm">
               {asset.assetNo + (asset.name ? " - " + asset.name : "") + " - review and modify"}

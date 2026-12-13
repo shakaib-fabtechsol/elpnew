@@ -475,7 +475,7 @@ export default function LeaseDetails() {
           <div className="rounded-xl bg-primary p-2 sm:p-3">
             <Home className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
           </div>
-          <div>
+          <div className="page-title-row">
             <h1 className="text-xl font-bold text-primary sm:text-2xl">Lease Details</h1>
             <p className="text-xs text-primary/75 sm:text-sm">
               {(lease.contractNo || "New lease") + " - review and modify"}

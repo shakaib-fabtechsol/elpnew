@@ -75,14 +75,21 @@ export default function PageHeader({
         </nav>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex gap-3">
+      {/* SADEED Page Header: the icon, the title and the description on one
+          row, 12px apart, the action at the other end of it. Short of room,
+          the description moves under the title first (never squeezed); the
+          action takes a row of its own only once even the title alone and
+          the action no longer fit side by side. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        {/* At least as wide as the title, and otherwise taking what is left:
+            so the description wraps inside it before the action moves. */}
+        <div className="flex min-w-min grow basis-0 gap-3">
           {backTo && (
             <button
               type="button"
               onClick={() => navigate(backTo)}
               title={"Back to " + (trail?.page || "the list")}
-              className="mt-1 flex size-9 shrink-0 items-center justify-center self-start rounded-md text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex size-9 shrink-0 items-center justify-center self-center rounded-md text-primary transition-colors hover:bg-menu-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="size-5" aria-hidden="true" />
               <span className="sr-only">Back to {trail?.page || "the list"}</span>
@@ -90,33 +97,22 @@ export default function PageHeader({
           )}
           {/* The rule down the start, then the icon, then the name - the same
               three-part heading the form containers use, one size up. */}
-          <span
-            aria-hidden="true"
-            className="mt-1 w-1 shrink-0 self-stretch rounded-full bg-primary"
-          />
-          <div className="min-w-0">
-            <h1 className="flex items-center gap-2.5 text-xl font-bold text-primary sm:text-2xl">
-              {Icon && (
-                <Icon
-                  strokeWidth={1.5}
-                  className="size-6 shrink-0 sm:size-7"
-                  aria-hidden="true"
-                />
-              )}
+          <span aria-hidden="true" className="w-1 shrink-0 self-stretch rounded-full bg-primary" />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
+            <h1 className="flex items-center gap-2.5 whitespace-nowrap text-xl font-bold text-primary sm:text-2xl">
+              {Icon && <Icon strokeWidth={1.5} className="size-6 shrink-0 sm:size-7" aria-hidden="true" />}
               {title}
             </h1>
-            {note && (
-              <p className="mt-1 text-xs text-primary/75 sm:text-sm">{note}</p>
-            )}
+            {/* Secondary to the title; no room is kept for it when absent. */}
+            {note && <p className="text-xs text-primary/75 sm:text-sm">{note}</p>}
           </div>
         </div>
 
         {/* `action` is for a page needing something other than adding, or more
             than one thing; `onAdd` is the ordinary case written short. */}
         {(action || onAdd) && (
-          // Centred on the title's own line (32px high from sm up), so the
-          // action and the page's name read across as one row.
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:h-8 lg:flex-nowrap">
+          // On the title's row, at its other end; a row of its own when narrow.
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:flex-nowrap">
             {action}
             {onAdd && (
               <Button type="button" variant={addVariant} onClick={onAdd}>

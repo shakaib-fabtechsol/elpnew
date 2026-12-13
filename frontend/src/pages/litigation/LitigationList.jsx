@@ -129,7 +129,7 @@ export default function LitigationList() {
           <div className="p-2 sm:p-3 rounded-xl bg-primary">
             <Scale className="h-5 w-5 sm:h-6 sm:w-6 text-primary-foreground" />
           </div>
-          <div>
+          <div className="page-title-row">
             <h1 className="text-xl sm:text-2xl font-bold text-primary">
               Running Cases
             </h1>

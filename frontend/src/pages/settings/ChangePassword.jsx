@@ -160,7 +160,7 @@ export default function ChangePassword() {
         <div className="rounded-xl bg-secondary p-3">
           <KeyRound className="h-6 w-6 text-secondary-foreground" />
         </div>
-        <div>
+        <div className="page-title-row">
           <h1 className="text-xl font-bold text-primary sm:text-2xl">
             Change Password
           </h1>

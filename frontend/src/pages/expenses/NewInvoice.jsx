@@ -26,7 +26,7 @@ export default function NewInvoice() {
         <div className="rounded-xl bg-primary p-2 sm:p-3">
           <ReceiptText className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
         </div>
-        <div>
+        <div className="page-title-row">
           <h1 className="text-xl font-bold text-primary sm:text-2xl">
             New Payment Request
           </h1>

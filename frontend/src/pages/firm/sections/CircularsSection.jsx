@@ -32,8 +32,10 @@ import {
   ClipboardList,
   MailWarning,
   BarChart3,
+  Plus,
 } from "lucide-react";
-import PageHeader from "@/components/shared/PageHeader";
+import { createPortal } from "react-dom";
+import { PROFILE_ACTIONS } from "@/components/shared/ProfileLayout";
 import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
 import { cn } from "@/lib/utils";
 import {
@@ -126,6 +128,9 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
   // Which card is chosen: every circular, those still waiting on
   // acknowledgements, or the statistics in place of the table.
   const [view, setView] = useState("all");
+  // The end of Firm Profile's trail row, where New Circular is drawn.
+  const [actionsHost, setActionsHost] = useState(null);
+  useEffect(() => setActionsHost(document.getElementById(PROFILE_ACTIONS)), []);
   // While a call to the server is out, its button waits rather than sending twice.
   const [busy, setBusy] = useState(false);
   const send = async (call) => {
@@ -506,17 +511,16 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
 
   return (
     <div className="space-y-6">
-      {/* The page's own header (the client's Circulars design): the way to
-          issue a circular at the top, on the title's row. */}
-      <PageHeader
-        crumb="Circulars"
-        icon={Megaphone}
-        title="Circulars"
-        note="Issue and manage firm circulars and track employee acknowledgements."
-        onAdd={canEdit && !open ? startNew : undefined}
-        addLabel="New Circular"
-        addVariant="default"
-      />
+      {/* New Circular, at the end of the page's trail (Firm Profile's own
+          title heads the page, as on Employee Profile). */}
+      {canEdit && !open && actionsHost &&
+        createPortal(
+          <Button type="button" variant="default" onClick={startNew}>
+            <Plus className="me-2 h-4 w-4" aria-hidden="true" />
+            New Circular
+          </Button>,
+          actionsHost
+        )}
 
       {!open && (
         <div className={STAT_GRID}>

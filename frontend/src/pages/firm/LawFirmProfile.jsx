@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import PageHeader from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import BackButton from "@/components/shared/BackButton";
@@ -8,7 +7,7 @@ import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { FirmLogo } from "@/components/shared/SidebarLogos";
 import ProfileLayout from "@/components/shared/ProfileLayout";
 import { useFirm } from "@/lib/firm/context";
-import { Building2, Home, LayoutGrid, Layers, Megaphone, Pencil } from "lucide-react";
+import { Building2, Home, Layers, Megaphone, Pencil } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { can } from "@/lib/access";
@@ -65,7 +64,7 @@ export default function LawFirmProfile() {
           <div className="rounded-xl bg-primary p-2 sm:p-3">
             <Building2 className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
           </div>
-          <div>
+          <div className="page-title-row">
             <h1 className="text-xl font-bold text-primary sm:text-2xl">Firm Profile</h1>
             <p className="text-xs text-primary/75 sm:text-sm">Create and manage firm information, partners and branches.</p>
           </div>
@@ -83,6 +82,18 @@ export default function LawFirmProfile() {
     <ProfileLayout
       title="Firm Profile"
       note="Firm details, key indicators and circulars"
+      // The trail to the open section, as Employee Profile has it - the
+      // sections no longer head themselves under the page's own title.
+      crumbs={["Administration", "Firm Profile", current.label]}
+      aside={
+        current.key === "information" &&
+        isAdmin && (
+          <Button type="button" variant="navy" onClick={() => setEditing(true)}>
+            <Pencil className="size-4" aria-hidden="true" />
+            Edit Information
+          </Button>
+        )
+      }
       sidebar={
         <ContextualSidebar
           id="firm"
@@ -95,28 +106,9 @@ export default function LawFirmProfile() {
       }
     >
       <div className="space-y-4">
-        {current.key === "overview" && (
-          <>
-            <PageHeader crumb="Dashboard" icon={LayoutGrid} title="Firm Dashboard" note="Administrative overview and key indicators." />
-            <OverviewSection onNavigateSection={goToSection} />
-          </>
-        )}
+        {current.key === "overview" && <OverviewSection onNavigateSection={goToSection} />}
         {current.key === "information" && (
           <>
-            <PageHeader
-              crumb="Information"
-              icon={Layers}
-              title="Firm Information"
-              note="Company details, owners and branches."
-              action={
-                isAdmin && (
-                  <Button type="button" variant="navy" onClick={() => setEditing(true)}>
-                    <Pencil className="size-4" aria-hidden="true" />
-                    Edit Information
-                  </Button>
-                )
-              }
-            />
             <Card>
               <CardContent className="p-4 sm:p-6">
                 <FirmInformationSection />
