@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\FirmBankAccountController;
 use App\Http\Controllers\Api\FirmProfileController;
 use App\Http\Controllers\Api\GeneralRequestController;
 use App\Http\Controllers\Api\InvoiceAnalysisController;
+use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
@@ -238,6 +239,10 @@ Route::prefix('v1')->group(function () {
         Route::delete('clients/{client}/contracts/{contract}', [ClientController::class, 'destroyContract']);
         Route::get('clients/{client}/cases', [ClientController::class, 'cases']);
         Route::get('clients/{client}/invoices', [ClientController::class, 'invoices']);
+
+        /* ------------------------------------------------ Finance > Invoices */
+        Route::get('invoices', [InvoiceController::class, 'index']);
+        Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->whereNumber('invoice');
 
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  CalendarClock,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -122,6 +123,8 @@ const EMPTY = {
   iban: "",
   accountWithIban: "",
   swift: "",
+  // Invoice Payment Terms (Days): each invoice is due this many days after its date.
+  paymentTermsDays: "",
   contractType: "",
   contract: { name: "", contractNo: "", signingDate: "", effectiveDate: "", expiryDate: "", renewalType: "", paymentTerms: "" },
   poaStatus: "",
@@ -151,6 +154,14 @@ const FIELD_LABELS = {
   poaExpiry: "POA Expiry Date",
   poaBranch: "Branch",
   poaStatus: "Power of Attorney Status",
+  paymentTermsDays: "Invoice Payment Terms (Days)",
+};
+
+/** "13 Jan 2027": today plus the payment terms. */
+const dueFromToday = (days) => {
+  const due = new Date();
+  due.setDate(due.getDate() + Number(days || 0));
+  return due.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 };
 
 const isBlank = (value) => value === "" || value === null || value === undefined || (Array.isArray(value) && value.length === 0);
@@ -589,6 +600,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
     Object.keys(body).forEach((key) => {
       if (body[key] === "") body[key] = null;
     });
+    if (body.paymentTermsDays != null) body.paymentTermsDays = Number(body.paymentTermsDays);
     if (body.contract) body.contract = Object.fromEntries(Object.entries(body.contract).map(([key, value]) => [key, value === "" ? null : value]));
     body.conflictCheck = conflict?.result ? { result: conflict.result, checkedAt: new Date().toISOString() } : null;
     return body;
@@ -625,7 +637,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
   /** On the client's page: the step's own fields saved. */
   const STEP_FIELDS = {
     information: ["type", "registrationDate", "nameAr", "nameEn", "referenceNo", "referenceExpiry", "poaNo", "poaExpiry", "languages", "emails", "phones", "notifyEmail", "notifyWhatsapp"],
-    billing: ["vatRegistered", "vatNo", "vatExpiry", "tin", "tinExpiry", "firmBankAccountId", "bankName", "accountNo", "iban", "accountWithIban", "swift"],
+    billing: ["vatRegistered", "vatNo", "vatExpiry", "tin", "tinExpiry", "paymentTermsDays", "firmBankAccountId", "bankName", "accountNo", "iban", "accountWithIban", "swift"],
     contracts: ["contractType"],
     poa: ["poaStatus", "poaNo", "poaExpiry", "poaBranch"],
     documents: ["type"],
@@ -1120,6 +1132,30 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
                     <DateField value={values.tinExpiry || ""} onChange={(e) => set("tinExpiry", e.target.value)} />
                   </Field>
                 </div>
+              </div>
+            </Block>
+            <Block title="Billing & Payment Terms" note="The payment period agreed with the client. Each invoice's due date is counted from it." icon={CalendarClock}>
+              <div className="form-grid">
+                <Field
+                  label="Invoice Payment Terms (Days)"
+                  error={errorOf("billing", "paymentTermsDays")}
+                  hint={
+                    values.paymentTermsDays !== "" && values.paymentTermsDays != null
+                      ? "An invoice dated today would be due on " + dueFromToday(values.paymentTermsDays) + "."
+                      : "For example 30: an invoice is due 30 days after its date."
+                  }
+                >
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={365}
+                    value={values.paymentTermsDays ?? ""}
+                    onChange={(e) => set("paymentTermsDays", e.target.value === "" ? "" : String(Math.min(365, Math.max(0, Math.trunc(Number(e.target.value)) || 0))))}
+                    placeholder="Enter number of days"
+                    className="numeric-value"
+                  />
+                </Field>
               </div>
             </Block>
             <Block title="Our Receiving Bank Account (for Invoice Payments)" note="This is the firm's bank account that will appear on client invoices for payment." icon={Landmark}>

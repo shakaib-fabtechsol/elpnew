@@ -293,7 +293,9 @@ class ClientController extends Controller
      */
     public function invoices(Client $client): JsonResponse
     {
-        $rows = $client->invoices()->orderByDesc('invoice_date')->orderByDesc('id')->get()->map->toRow();
+        $rows = $client->invoices()->orderByDesc('invoice_date')->orderByDesc('id')->get()
+            ->each(fn ($invoice) => $invoice->setRelation('client', $client))
+            ->map->toRow();
 
         return response()->json(['data' => $rows, 'meta' => ['clientNo' => $client->client_no]]);
     }
@@ -339,6 +341,7 @@ class ClientController extends Controller
             'iban' => [$req(), 'nullable', 'string', 'max:40'],
             'accountWithIban' => [$req(), 'nullable', 'string', 'max:60'],
             'swift' => [$req(), 'nullable', 'string', 'max:20'],
+            'paymentTermsDays' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:365'],
             'contractType' => [$req(), Rule::in(Client::CONTRACT_TYPES)],
             'contract' => ['sometimes', 'nullable', 'array'],
             ...collect($this->contractRules())->mapWithKeys(fn ($rule, $key) => ['contract.'.$key => $key === 'name'
@@ -363,6 +366,7 @@ class ClientController extends Controller
             'vatRegistered' => 'vat_registered', 'vatNo' => 'vat_no', 'vatExpiry' => 'vat_expiry', 'tin' => 'tin',
             'tinExpiry' => 'tin_expiry', 'firmBankAccountId' => 'firm_bank_account_id', 'bankName' => 'bank_name',
             'accountNo' => 'account_no', 'iban' => 'iban', 'accountWithIban' => 'account_with_iban', 'swift' => 'swift',
+            'paymentTermsDays' => 'payment_terms_days',
             'contractType' => 'contract_type', 'poaStatus' => 'poa_status', 'poaNo' => 'poa_no', 'poaExpiry' => 'poa_expiry',
             'poaBranch' => 'poa_branch', 'conflictCheck' => 'conflict_check',
         ];
