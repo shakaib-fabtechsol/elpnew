@@ -227,16 +227,13 @@ export function StatCard({
 }
 
 /**
- * The one grid every row of summary cards stands in (SADEED Visual Identity,
- * 14 Dec 2026): a card is a fifth of the row wherever a fifth is wide enough,
- * so it is the same width on every page and a page with fewer cards leaves
- * the rest of the row empty rather than stretching them. Where a fifth would
- * be narrower than 220px - a narrow screen, or a page with a side menu - the
- * cards move to the next row instead of squeezing their content. Sized by the
- * space the row actually has (the `stat-grid` rule in index.css), not by the
- * screen, and 12px apart. Cards in a row stand equally tall.
+ * The one grid every row of summary cards stands in (SADEED, 14 Dec 2026):
+ * five columns on a desktop whatever the number of cards, so a card is the
+ * same width on every page - a page with fewer cards leaves the rest of the
+ * row empty rather than stretching its cards. Three, two and one a row as
+ * the screen narrows.
  */
-export const STAT_GRID = "stat-grid";
+export const STAT_GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
 
 // eslint-disable-next-line no-unused-vars -- count is kept so existing callers stay valid
 export function StatCards({ count, className, children }) {
