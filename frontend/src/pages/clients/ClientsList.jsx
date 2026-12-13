@@ -204,7 +204,6 @@ export default function ClientsList() {
   // the table at once; the fresh copy replaces it quietly when it arrives.
   const [clients, setClients] = useState(() => keptList() || []);
   const [status, setStatus] = useState(() => (keptList() ? "ready" : "loading"));
-  const [viewing, setViewing] = useState(null); // { client, step }
   // A window over the list: { client, kind: "contracts" | "legal" | "other" | "cases" | "invoices" }.
   const [listing, setListing] = useState(null);
   const [filters, setFilters] = useState({ status: "Active" });
@@ -318,13 +317,9 @@ export default function ClientsList() {
 
   /* ---------------------------------------------------------- the table */
   // A client opens over the list, to be read and changed, on the step asked for.
-  const open = (client, step) => setViewing({ client, step: step || "information" });
-  // Whatever was changed inside the client (a logo, a paper) is read back
-  // when it closes, so the list shows it at once.
-  const closeViewing = () => {
-    setViewing(null);
-    load();
-  };
+  // A client opens on their own page, inside SADEED's usual frame (the main
+  // and Administration bars stay on top), like an employee's profile does.
+  const open = (client) => navigate("/clients/" + client.id);
   const columns = [
     {
       key: "name",
@@ -577,29 +572,6 @@ export default function ClientsList() {
                 load();
                 navigate("/clients");
               }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* One client, over the list: everything on record, open to be changed. */}
-      <Dialog open={Boolean(viewing)} onOpenChange={(next) => !next && closeViewing()}>
-        <DialogContent
-          aria-describedby={undefined}
-          onInteractOutside={(event) => event.preventDefault()}
-          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
-        >
-          <DialogHeader>
-            <DialogTitle>{viewing?.client.name}</DialogTitle>
-          </DialogHeader>
-          {viewing && (
-            <ClientForm
-              key={viewing.client.id + viewing.step}
-              framed
-              clientId={viewing.client.id}
-              initialStep={viewing.step}
-              onClose={closeViewing}
-              onSaved={load}
             />
           )}
         </DialogContent>
