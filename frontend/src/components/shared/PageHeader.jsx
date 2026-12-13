@@ -1,8 +1,11 @@
+import { useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trailFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { InsideProfile, PROFILE_ACTIONS } from "./profileContext";
 
 /**
  * The head of a page: where it sits, what it is, what it holds, and what can
@@ -36,6 +39,35 @@ export default function PageHeader({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const trail = trailFor(pathname);
+  // Inside a page with a Contextual Sidebar the page's own title heads it and
+  // the trail sits beside the sidebar (as on Employee Profile): this header
+  // then draws only its buttons, on that title's row.
+  const inside = useContext(InsideProfile);
+  const [host, setHost] = useState(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the row is drawn by the layout above, found once it is on the page
+    if (inside) setHost(document.getElementById(PROFILE_ACTIONS));
+  }, [inside]);
+  if (inside) {
+    const buttons = (
+      <>
+        {backTo && (
+          <Button type="button" variant="outline" onClick={() => navigate(backTo)}>
+            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            Back to {trail?.subPage || trail?.page || "the list"}
+          </Button>
+        )}
+        {action}
+        {onAdd && (
+          <Button type="button" variant={addVariant} onClick={onAdd}>
+            <Plus className="me-2 h-4 w-4" />
+            {addLabel}
+          </Button>
+        )}
+      </>
+    );
+    return host && (backTo || action || onAdd) ? createPortal(buttons, host) : null;
+  }
 
   return (
     // Set in by the same amount the card below it insets its own contents, so

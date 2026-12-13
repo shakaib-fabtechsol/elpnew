@@ -1,6 +1,10 @@
 import { useState } from "react";
-import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
-import { useNavigate, useParams } from "react-router-dom";
+import ContextualSidebar, {
+  SidebarAvatar,
+} from "@/components/shared/ContextualSidebar";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import ProfileLayout from "@/components/shared/ProfileLayout";
+import { trailFor } from "@/lib/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +28,13 @@ import { cn } from "@/lib/utils";
 import { useFirm } from "@/lib/firm/context";
 import { useSuppliers } from "@/lib/suppliers/context";
 import { useAssets } from "@/lib/assets/context";
-import { Field, FieldLabel, Choice, Worked, Attach } from "@/pages/leases/fields";
+import {
+  Field,
+  FieldLabel,
+  Choice,
+  Worked,
+  Attach,
+} from "@/pages/leases/fields";
 import { omr, shortDate, todayIso } from "@/pages/leases/leaseData";
 import {
   ASSET_STATUS,
@@ -50,9 +60,26 @@ import {
  * invoice at a time, each saved as it is entered.
  */
 const SECTIONS = [
-  { key: "information", label: "Asset Information", icon: Box, editable: true, note: "What the asset is, and the documents kept with it" },
-  { key: "expenses", label: "Asset Expenses", icon: ReceiptText, note: "Purchase, maintenance and other costs of this asset" },
-  { key: "depreciation", label: "Depreciation", icon: TrendingDown, editable: true, note: "How the asset loses value over its useful life" },
+  {
+    key: "information",
+    label: "Asset Information",
+    icon: Box,
+    editable: true,
+    note: "What the asset is, and the documents kept with it",
+  },
+  {
+    key: "expenses",
+    label: "Asset Expenses",
+    icon: ReceiptText,
+    note: "Purchase, maintenance and other costs of this asset",
+  },
+  {
+    key: "depreciation",
+    label: "Depreciation",
+    icon: TrendingDown,
+    editable: true,
+    note: "How the asset loses value over its useful life",
+  },
 ];
 
 const STATUS_OPTIONS = ["active", "maintenance", "disposed"].map((key) => ({
@@ -84,20 +111,31 @@ const draftFrom = (asset) =>
     : null;
 
 /** Only digits and one decimal point, for amounts, rates and years. */
-const decimal = (value) => value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+const decimal = (value) =>
+  value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
 
 /** "1 Year", "5 Years". */
 const years = (count) => count + (count === 1 ? " Year" : " Years");
 
 /** A typed field, with anything that belongs beside the input (an upload) after it. */
-function TextField({ id, label, required, value, onChange, placeholder, type, inputMode, max, hint, children }) {
+function TextField({
+  id,
+  label,
+  required,
+  value,
+  onChange,
+  placeholder,
+  type,
+  inputMode,
+  max,
+  hint,
+  children,
+}) {
   // Dates are typed DD/MM/YYYY, never in the browser's own order.
   const Control = type === "date" ? DateField : Input;
   return (
     <Field>
-      <FieldLabel htmlFor={id}>
-        {label}
-      </FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {/* The hint hangs below the input rather than taking room in the
           field: fields sit on the row's bottom edge, so a hint in the flow
           would lift this input above the ones beside it. Where fields stack,
@@ -147,10 +185,30 @@ const supplierOptions = (suppliers, current) =>
  */
 function AssetExpenseForm({ asset, suppliers, onCancel, onSave }) {
   const [draft, setDraft] = useState(() => {
-    const purchased = (asset.expenses || []).some((e) => isPurchaseCategory(e.category));
+    const purchased = (asset.expenses || []).some((e) =>
+      isPurchaseCategory(e.category),
+    );
     return purchased
-      ? { category: "Asset Maintenance & Repairs", subcategory: "", invoiceNo: "", invoiceDate: "", amount: "", vatApplied: true, payee: asset.supplier || "", invoiceFile: "" }
-      : { category: asset.category || "Fixed Asset Purchase", subcategory: asset.subcategory || "", invoiceNo: asset.invoiceNo || "", invoiceDate: asset.purchaseDate || "", amount: "", vatApplied: true, payee: asset.supplier || "", invoiceFile: asset.invoiceFile || "" };
+      ? {
+          category: "Asset Maintenance & Repairs",
+          subcategory: "",
+          invoiceNo: "",
+          invoiceDate: "",
+          amount: "",
+          vatApplied: true,
+          payee: asset.supplier || "",
+          invoiceFile: "",
+        }
+      : {
+          category: asset.category || "Fixed Asset Purchase",
+          subcategory: asset.subcategory || "",
+          invoiceNo: asset.invoiceNo || "",
+          invoiceDate: asset.purchaseDate || "",
+          amount: "",
+          vatApplied: true,
+          payee: asset.supplier || "",
+          invoiceFile: asset.invoiceFile || "",
+        };
   });
   const [error, setError] = useState("");
 
@@ -161,25 +219,49 @@ function AssetExpenseForm({ asset, suppliers, onCancel, onSave }) {
   const hasAmount = Number(draft.amount) > 0;
 
   const save = () => {
-    if (!draft.category || !draft.subcategory || !draft.payee || !draft.invoiceNo.trim() || !draft.invoiceDate || !hasAmount) {
+    if (
+      !draft.category ||
+      !draft.subcategory ||
+      !draft.payee ||
+      !draft.invoiceNo.trim() ||
+      !draft.invoiceDate ||
+      !hasAmount
+    ) {
       setError("Complete every field marked * before saving.");
       return;
     }
-    onSave({ ...draft, invoiceNo: draft.invoiceNo.trim(), amount: Number(draft.amount) });
+    onSave({
+      ...draft,
+      invoiceNo: draft.invoiceNo.trim(),
+      amount: Number(draft.amount),
+    });
   };
 
   return (
     <Panel title="Add Expense" icon={ReceiptText}>
       <div className="space-y-6">
         <div className="form-grid">
-          <Worked id="assetExpenseType" label="Expense Type" value={FIXED_ASSET_EXPENSES} />
+          <Worked
+            id="assetExpenseType"
+            label="Expense Type"
+            value={FIXED_ASSET_EXPENSES}
+          />
           <Choice
             id="assetExpenseCategory"
             label="Category"
             required
             value={draft.category}
-            onChange={(value) => setDraft((prev) => ({ ...prev, category: value, subcategory: "" }))}
-            options={ASSET_EXPENSE_CATEGORIES.map((c) => ({ value: c.name, label: c.name }))}
+            onChange={(value) =>
+              setDraft((prev) => ({
+                ...prev,
+                category: value,
+                subcategory: "",
+              }))
+            }
+            options={ASSET_EXPENSE_CATEGORIES.map((c) => ({
+              value: c.name,
+              label: c.name,
+            }))}
           />
           <Choice
             id="assetExpenseSubcategory"
@@ -187,7 +269,10 @@ function AssetExpenseForm({ asset, suppliers, onCancel, onSave }) {
             required
             value={draft.subcategory}
             onChange={(value) => set("subcategory", value)}
-            options={subcategoriesIn(ASSET_EXPENSE_CATEGORIES, draft.category).map((s) => ({ value: s, label: s }))}
+            options={subcategoriesIn(
+              ASSET_EXPENSE_CATEGORIES,
+              draft.category,
+            ).map((s) => ({ value: s, label: s }))}
             disabled={!draft.category}
           />
           <Choice
@@ -241,11 +326,17 @@ function AssetExpenseForm({ asset, suppliers, onCancel, onSave }) {
               type="button"
               variant="outline"
               aria-pressed={draft.vatApplied}
-              title={draft.vatApplied ? "VAT charged - click if this invoice has no VAT" : "No VAT - click to charge 5% VAT"}
+              title={
+                draft.vatApplied
+                  ? "VAT charged - click if this invoice has no VAT"
+                  : "No VAT - click to charge 5% VAT"
+              }
               onClick={() => set("vatApplied", !draft.vatApplied)}
               className={cn(
                 "shrink-0 gap-1 px-2.5",
-                draft.vatApplied ? "text-primary" : "text-muted-foreground line-through"
+                draft.vatApplied
+                  ? "text-primary"
+                  : "text-muted-foreground line-through",
               )}
             >
               <Percent className="h-3.5 w-3.5" />5 %
@@ -283,12 +374,18 @@ function AssetExpenseForm({ asset, suppliers, onCancel, onSave }) {
 /** Everything spent on the asset, the latest invoice first, with what it all comes to. */
 function AssetExpensesTable({ expenses }) {
   const rows = [...expenses].sort(
-    (x, y) => (y.invoiceDate || "").localeCompare(x.invoiceDate || "") || y.id - x.id
+    (x, y) =>
+      (y.invoiceDate || "").localeCompare(x.invoiceDate || "") || y.id - x.id,
   );
-  const sum = (pick) => rows.reduce((total, expense) => total + pick(expense), 0);
+  const sum = (pick) =>
+    rows.reduce((total, expense) => total + pick(expense), 0);
 
   if (rows.length === 0) {
-    return <EmptyState>No expenses have been recorded for this asset yet.</EmptyState>;
+    return (
+      <EmptyState>
+        No expenses have been recorded for this asset yet.
+      </EmptyState>
+    );
   }
 
   return (
@@ -307,13 +404,21 @@ function AssetExpensesTable({ expenses }) {
         </thead>
         <tbody>
           {rows.map((expense, index) => (
-            <tr key={expense.id} className="border-b align-top transition-colors hover:bg-primary/5">
+            <tr
+              key={expense.id}
+              className="border-b align-top transition-colors hover:bg-primary/5"
+            >
               <td className="p-3 text-muted-foreground">{index + 1}</td>
               <td className="p-3">
-                <p className="font-semibold text-primary">{shortDate(expense.invoiceDate)}</p>
+                <p className="font-semibold text-primary">
+                  {shortDate(expense.invoiceDate)}
+                </p>
                 <p>{expense.invoiceNo}</p>
                 {expense.invoiceFile && (
-                  <p title={expense.invoiceFile} className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                  <p
+                    title={expense.invoiceFile}
+                    className="flex items-center gap-1.5 text-xs font-medium text-primary"
+                  >
                     <FileText className="h-3.5 w-3.5 shrink-0" />
                     Invoice
                   </p>
@@ -324,18 +429,32 @@ function AssetExpensesTable({ expenses }) {
                 <p className="text-muted-foreground">{expense.subcategory}</p>
               </td>
               <td className="p-3">{expense.payee}</td>
-              <td className="whitespace-nowrap p-3 text-end">{omr(expense.amount)}</td>
-              <td className="whitespace-nowrap p-3 text-end text-muted-foreground">{omr(expenseVat(expense))}</td>
-              <td className="whitespace-nowrap p-3 text-end font-semibold text-primary">{omr(expenseTotal(expense))}</td>
+              <td className="whitespace-nowrap p-3 text-end">
+                {omr(expense.amount)}
+              </td>
+              <td className="whitespace-nowrap p-3 text-end text-muted-foreground">
+                {omr(expenseVat(expense))}
+              </td>
+              <td className="whitespace-nowrap p-3 text-end font-semibold text-primary">
+                {omr(expenseTotal(expense))}
+              </td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr className="bg-secondary/40 font-semibold text-primary">
-            <td className="p-3" colSpan={4}>Total</td>
-            <td className="whitespace-nowrap p-3 text-end">{omr(sum((e) => Number(e.amount || 0)))}</td>
-            <td className="whitespace-nowrap p-3 text-end">{omr(sum(expenseVat))}</td>
-            <td className="whitespace-nowrap p-3 text-end">{omr(sum(expenseTotal))}</td>
+            <td className="p-3" colSpan={4}>
+              Total
+            </td>
+            <td className="whitespace-nowrap p-3 text-end">
+              {omr(sum((e) => Number(e.amount || 0)))}
+            </td>
+            <td className="whitespace-nowrap p-3 text-end">
+              {omr(sum(expenseVat))}
+            </td>
+            <td className="whitespace-nowrap p-3 text-end">
+              {omr(sum(expenseTotal))}
+            </td>
           </tr>
         </tfoot>
       </table>
@@ -352,6 +471,7 @@ function AssetExpensesTable({ expenses }) {
  */
 export default function AssetDetails() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { id } = useParams();
   const { findAsset, updateAsset, addAssetExpense } = useAssets();
   const { branches } = useFirm();
@@ -388,8 +508,14 @@ export default function AssetDetails() {
     return (
       <Card>
         <CardContent className="p-6">
-          <p className="text-sm text-muted-foreground">That asset no longer exists.</p>
-          <Button type="button" className="mt-4" onClick={() => navigate("/assets")}>
+          <p className="text-sm text-muted-foreground">
+            That asset no longer exists.
+          </p>
+          <Button
+            type="button"
+            className="mt-4"
+            onClick={() => navigate("/assets")}
+          >
             Back to Assets
           </Button>
         </CardContent>
@@ -435,16 +561,28 @@ export default function AssetDetails() {
     }));
 
   const save = () => {
-    if (!draft.branchId || !draft.name.trim() || !draft.category || !draft.subcategory) {
+    if (
+      !draft.branchId ||
+      !draft.name.trim() ||
+      !draft.category ||
+      !draft.subcategory
+    ) {
       setSection("information");
-      setError("Asset Information needs a branch, an asset name, a category and an asset type.");
+      setError(
+        "Asset Information needs a branch, an asset name, a category and an asset type.",
+      );
       return;
     }
     const rate = Number(draft.rate || 0);
     const life = Number(draft.usefulLife || 0);
-    if ((draft.rate && !(rate > 0 && rate <= 100)) || (draft.usefulLife && !(life > 0))) {
+    if (
+      (draft.rate && !(rate > 0 && rate <= 100)) ||
+      (draft.usefulLife && !(life > 0))
+    ) {
       setSection("depreciation");
-      setError("The depreciation rate must be more than 0 and at most 100, and the useful life more than 0 years.");
+      setError(
+        "The depreciation rate must be more than 0 and at most 100, and the useful life more than 0 years.",
+      );
       return;
     }
     setError("");
@@ -472,34 +610,28 @@ export default function AssetDetails() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <BackButton fallback="/assets" />
-          <div className="rounded-xl bg-primary p-2 sm:p-3">
-            <Box className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
-          </div>
-          <div className="page-title-row">
-            <h1 className="text-xl font-bold text-primary sm:text-2xl">Asset Details</h1>
-            <p className="text-xs text-primary/75 sm:text-sm">
-              {asset.assetNo + (asset.name ? " - " + asset.name : "") + " - review and modify"}
-            </p>
-          </div>
-        </div>
-        {/* Only where there are fields to save. */}
-        {current.editable && (
+    // Laid out as Employee Profile is: the title on top, the SADEED
+    // Contextual Sidebar under it, the trail beside it.
+    <ProfileLayout
+      title="Asset Profile"
+      note="Asset details, expenses and documents"
+      action={
+        // Only where there are fields to save.
+        current.editable && (
           <Button type="button" onClick={save}>
             <Save className="me-2 h-4 w-4" />
             Save Changes
           </Button>
-        )}
-      </div>
-
-      <div className="flex flex-col items-start gap-4 lg:flex-row">
-        {/* The shared record rail, so it narrows to the navy icon-and-name
-            rail the same way as every other page. */}
+        )
+      }
+      crumbs={[trailFor(pathname)?.section, "Assets", current.label].filter(
+        Boolean,
+      )}
+      sidebar={
         <ContextualSidebar
+          backTo="/assets"
+          backLabel="Back to Assets"
+          code={asset.assetNo}
           photo={<SidebarAvatar icon={Package} />}
           id="asset"
           title="Asset Management"
@@ -515,289 +647,332 @@ export default function AssetDetails() {
             icon: option.icon,
           }))}
         />
-
-        {/* min-w-0 or a wide table in here would stretch the whole page */}
-        <div className="w-full min-w-0 flex-1">
-          <Card>
-            <CardContent className="space-y-6 p-4 sm:p-6">
-              {/* The way to add is not here: it sits on the row above the
+      }
+    >
+      <Card>
+        <CardContent className="space-y-6 p-4 sm:p-6">
+          {/* The way to add is not here: it sits on the row above the
                   table it adds to, where every list in the system has it. */}
-              <FormHeading title={current.label} note={current.note} icon={current.icon} />
+          <FormHeading
+            title={current.label}
+            note={current.note}
+            icon={current.icon}
+          />
 
-              {error && current.editable && <p className="text-sm text-destructive">{error}</p>}
+          {error && current.editable && (
+            <p className="text-sm text-destructive">{error}</p>
+          )}
 
-              {section === "information" && (
-                <div className="space-y-6">
-                  <div className="form-grid">
-                    <Worked id="assetNo" label="Asset No." value={asset.assetNo} />
-                    <Choice
-                      id="assetBranch"
-                      label="Branch"
-                      required
-                      value={draft.branchId}
-                      onChange={(value) => set("branchId", value)}
-                      options={branches.map((branch) => ({ value: String(branch.id), label: branch.name }))}
-                      placeholder="Select Branch"
-                    />
-                    <TextField
-                      id="assetName"
-                      label="Asset Name"
-                      required
-                      value={draft.name}
-                      onChange={(value) => set("name", value)}
-                      placeholder="e.g. Laptop"
-                    />
-                    <Choice
-                      id="assetStatus"
-                      label="Status"
-                      value={draft.status}
-                      onChange={(value) => set("status", value)}
-                      options={STATUS_OPTIONS}
-                    />
-                  </div>
+          {section === "information" && (
+            <div className="space-y-6">
+              <div className="form-grid">
+                <Worked id="assetNo" label="Asset No." value={asset.assetNo} />
+                <Choice
+                  id="assetBranch"
+                  label="Branch"
+                  required
+                  value={draft.branchId}
+                  onChange={(value) => set("branchId", value)}
+                  options={branches.map((branch) => ({
+                    value: String(branch.id),
+                    label: branch.name,
+                  }))}
+                  placeholder="Select Branch"
+                />
+                <TextField
+                  id="assetName"
+                  label="Asset Name"
+                  required
+                  value={draft.name}
+                  onChange={(value) => set("name", value)}
+                  placeholder="e.g. Laptop"
+                />
+                <Choice
+                  id="assetStatus"
+                  label="Status"
+                  value={draft.status}
+                  onChange={(value) => set("status", value)}
+                  options={STATUS_OPTIONS}
+                />
+              </div>
 
-                  {/* What kind of asset it is: the category and type it was booked under. */}
-                  <div className="form-grid">
-                    <Choice
-                      id="assetCategory"
-                      label="Category"
-                      required
-                      value={draft.category}
-                      onChange={(value) => setDraft((prev) => ({ ...prev, category: value, subcategory: "" }))}
-                      options={ASSET_CATEGORIES.map((c) => ({ value: c.name, label: c.name }))}
-                    />
-                    <Choice
-                      id="assetType"
-                      label="Asset Type"
-                      required
-                      value={draft.subcategory}
-                      onChange={(value) => set("subcategory", value)}
-                      options={subcategoriesIn(ASSET_CATEGORIES, draft.category).map((s) => ({ value: s, label: s }))}
-                      disabled={!draft.category}
-                    />
-                    <TextField
-                      id="assetBrandModel"
-                      label="Brand & Model"
-                      value={draft.brandModel}
-                      onChange={(value) => set("brandModel", value)}
-                      placeholder="e.g. Dell Latitude 5440"
-                    />
-                    <TextField
-                      id="assetSerialNo"
-                      label="Serial No."
-                      value={draft.serialNo}
-                      onChange={(value) => set("serialNo", value)}
-                      placeholder="e.g. DL5440-9823"
-                    />
-                  </div>
+              {/* What kind of asset it is: the category and type it was booked under. */}
+              <div className="form-grid">
+                <Choice
+                  id="assetCategory"
+                  label="Category"
+                  required
+                  value={draft.category}
+                  onChange={(value) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      category: value,
+                      subcategory: "",
+                    }))
+                  }
+                  options={ASSET_CATEGORIES.map((c) => ({
+                    value: c.name,
+                    label: c.name,
+                  }))}
+                />
+                <Choice
+                  id="assetType"
+                  label="Asset Type"
+                  required
+                  value={draft.subcategory}
+                  onChange={(value) => set("subcategory", value)}
+                  options={subcategoriesIn(
+                    ASSET_CATEGORIES,
+                    draft.category,
+                  ).map((s) => ({ value: s, label: s }))}
+                  disabled={!draft.category}
+                />
+                <TextField
+                  id="assetBrandModel"
+                  label="Brand & Model"
+                  value={draft.brandModel}
+                  onChange={(value) => set("brandModel", value)}
+                  placeholder="e.g. Dell Latitude 5440"
+                />
+                <TextField
+                  id="assetSerialNo"
+                  label="Serial No."
+                  value={draft.serialNo}
+                  onChange={(value) => set("serialNo", value)}
+                  placeholder="e.g. DL5440-9823"
+                />
+              </div>
 
-                  <div className="form-grid">
+              <div className="form-grid">
+                <TextField
+                  id="assetInvoiceDate"
+                  label="Invoice Date"
+                  type="date"
+                  max={todayIso()}
+                  value={draft.purchaseDate}
+                  onChange={(value) => set("purchaseDate", value)}
+                />
+                <TextField
+                  id="assetInvoiceNo"
+                  label="Invoice Number"
+                  value={draft.invoiceNo}
+                  onChange={(value) => set("invoiceNo", value)}
+                  placeholder="e.g. INV-001"
+                >
+                  <Attach
+                    id="assetInvoiceFile"
+                    file={draft.invoiceFile}
+                    onFile={(name) => set("invoiceFile", name)}
+                    what="invoice copy"
+                  />
+                </TextField>
+                <TextField
+                  id="assetGuaranteeNo"
+                  label="Guarantee Number"
+                  value={draft.guaranteeNo}
+                  onChange={(value) => set("guaranteeNo", value)}
+                  placeholder="Guarantee Number"
+                >
+                  <Attach
+                    id="assetGuaranteeFile"
+                    file={draft.guaranteeFile}
+                    onFile={(name) => set("guaranteeFile", name)}
+                    what="guarantee"
+                  />
+                </TextField>
+                <Choice
+                  id="assetSupplier"
+                  label="Business Partner"
+                  value={draft.supplier}
+                  onChange={(value) => set("supplier", value)}
+                  options={supplierOptions(suppliers, draft.supplier)}
+                  placeholder="Please select"
+                />
+              </div>
+
+              <Panel title="Documents" icon={FileText}>
+                <div className="space-y-4">
+                  <div className="form-grid items-end">
                     <TextField
-                      id="assetInvoiceDate"
-                      label="Invoice Date"
-                      type="date"
-                      max={todayIso()}
-                      value={draft.purchaseDate}
-                      onChange={(value) => set("purchaseDate", value)}
-                    />
-                    <TextField
-                      id="assetInvoiceNo"
-                      label="Invoice Number"
-                      value={draft.invoiceNo}
-                      onChange={(value) => set("invoiceNo", value)}
-                      placeholder="e.g. INV-001"
+                      id="assetDocumentName"
+                      label="Document Name"
+                      value={documentName}
+                      onChange={setDocumentName}
+                      placeholder="e.g. Delivery Note"
                     >
                       <Attach
-                        id="assetInvoiceFile"
-                        file={draft.invoiceFile}
-                        onFile={(name) => set("invoiceFile", name)}
-                        what="invoice copy"
+                        id="assetDocumentFile"
+                        file={documentFile}
+                        onFile={setDocumentFile}
+                        what="document"
                       />
                     </TextField>
-                    <TextField
-                      id="assetGuaranteeNo"
-                      label="Guarantee Number"
-                      value={draft.guaranteeNo}
-                      onChange={(value) => set("guaranteeNo", value)}
-                      placeholder="Guarantee Number"
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={addDocument}
+                      disabled={!documentName.trim() || !documentFile}
+                      className="justify-self-start"
                     >
-                      <Attach
-                        id="assetGuaranteeFile"
-                        file={draft.guaranteeFile}
-                        onFile={(name) => set("guaranteeFile", name)}
-                        what="guarantee"
-                      />
-                    </TextField>
-                    <Choice
-                      id="assetSupplier"
-                      label="Business Partner"
-                      value={draft.supplier}
-                      onChange={(value) => set("supplier", value)}
-                      options={supplierOptions(suppliers, draft.supplier)}
-                      placeholder="Please select"
-                    />
+                      <Plus className="me-2 h-4 w-4" />
+                      Add Document
+                    </Button>
                   </div>
 
-                  <Panel title="Documents" icon={FileText}>
-                    <div className="space-y-4">
-                      <div className="form-grid items-end">
-                        <TextField
-                          id="assetDocumentName"
-                          label="Document Name"
-                          value={documentName}
-                          onChange={setDocumentName}
-                          placeholder="e.g. Delivery Note"
-                        >
-                          <Attach
-                            id="assetDocumentFile"
-                            file={documentFile}
-                            onFile={setDocumentFile}
-                            what="document"
-                          />
-                        </TextField>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={addDocument}
-                          disabled={!documentName.trim() || !documentFile}
-                          className="justify-self-start"
-                        >
-                          <Plus className="me-2 h-4 w-4" />
-                          Add Document
-                        </Button>
-                      </div>
-
-                      {draft.documents.length === 0 ? (
-                        <EmptyState>No documents have been uploaded for this asset.</EmptyState>
-                      ) : (
-                        <div className="overflow-x-auto rounded-lg border">
-                          <table className="sheet-table w-full min-w-140 border text-sm">
-                            <thead>
-                              <tr className="border-b bg-secondary/60 text-start text-primary">
-                                <th className="p-3 font-semibold">No.</th>
-                                <th className="p-3 font-semibold">Document</th>
-                                <th className="p-3 font-semibold">File</th>
-                                <th className="p-3 font-semibold">Uploaded On</th>
-                                <th className="p-3" />
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {draft.documents.map((document, index) => (
-                                <tr key={document.id} className="border-b transition-colors last:border-0 hover:bg-primary/5">
-                                  <td className="p-3 text-muted-foreground">{index + 1}</td>
-                                  <td className="p-3 font-semibold text-primary">{document.name}</td>
-                                  <td className="p-3">
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <FileText className="h-4 w-4 shrink-0 text-primary" />
-                                      {document.file}
-                                    </span>
-                                  </td>
-                                  <td className="whitespace-nowrap p-3">{shortDate(document.uploadedOn)}</td>
-                                  <td className="p-3 text-end">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                      title={"Remove " + document.name}
-                                      onClick={() => removeDocument(document.id)}
-                                    >
-                                      <X className="h-4 w-4" />
-                                      <span className="sr-only">Remove {document.name}</span>
-                                    </Button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                    </div>
-                  </Panel>
-                </div>
-              )}
-
-              {section === "expenses" && (
-                <div className="space-y-6">
-                  {addingExpense && (
-                    <AssetExpenseForm
-                      asset={asset}
-                      suppliers={suppliers}
-                      onCancel={() => setAddingExpense(false)}
-                      onSave={(expense) => {
-                        addAssetExpense(asset.id, expense);
-                        setAddingExpense(false);
-                      }}
-                    />
-                  )}
-
-                  {/* The way to add, on the row above the list. */}
-                  {!addingExpense && (
-                    <div className="flex justify-end">
-                      <Button variant="outline"
-                        type="button"
-                        onClick={() => setAddingExpense(true)}
-                      >
-                        <Plus className="me-2 h-4 w-4" />
-                        Add Expense
-                      </Button>
+                  {draft.documents.length === 0 ? (
+                    <EmptyState>
+                      No documents have been uploaded for this asset.
+                    </EmptyState>
+                  ) : (
+                    <div className="overflow-x-auto rounded-lg border">
+                      <table className="sheet-table w-full min-w-140 border text-sm">
+                        <thead>
+                          <tr className="border-b bg-secondary/60 text-start text-primary">
+                            <th className="p-3 font-semibold">No.</th>
+                            <th className="p-3 font-semibold">Document</th>
+                            <th className="p-3 font-semibold">File</th>
+                            <th className="p-3 font-semibold">Uploaded On</th>
+                            <th className="p-3" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {draft.documents.map((document, index) => (
+                            <tr
+                              key={document.id}
+                              className="border-b transition-colors last:border-0 hover:bg-primary/5"
+                            >
+                              <td className="p-3 text-muted-foreground">
+                                {index + 1}
+                              </td>
+                              <td className="p-3 font-semibold text-primary">
+                                {document.name}
+                              </td>
+                              <td className="p-3">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <FileText className="h-4 w-4 shrink-0 text-primary" />
+                                  {document.file}
+                                </span>
+                              </td>
+                              <td className="whitespace-nowrap p-3">
+                                {shortDate(document.uploadedOn)}
+                              </td>
+                              <td className="p-3 text-end">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  title={"Remove " + document.name}
+                                  onClick={() => removeDocument(document.id)}
+                                >
+                                  <X className="h-4 w-4" />
+                                  <span className="sr-only">
+                                    Remove {document.name}
+                                  </span>
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
+                </div>
+              </Panel>
+            </div>
+          )}
 
-                  <AssetExpensesTable expenses={asset.expenses || []} />
+          {section === "expenses" && (
+            <div className="space-y-6">
+              {addingExpense && (
+                <AssetExpenseForm
+                  asset={asset}
+                  suppliers={suppliers}
+                  onCancel={() => setAddingExpense(false)}
+                  onSave={(expense) => {
+                    addAssetExpense(asset.id, expense);
+                    setAddingExpense(false);
+                  }}
+                />
+              )}
+
+              {/* The way to add, on the row above the list. */}
+              {!addingExpense && (
+                <div className="flex justify-end">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => setAddingExpense(true)}
+                  >
+                    <Plus className="me-2 h-4 w-4" />
+                    Add Expense
+                  </Button>
                 </div>
               )}
 
-              {section === "depreciation" && (
-                <div className="space-y-6">
-                  <div className="form-grid">
-                    <Choice
-                      id="assetDepreciationMethod"
-                      label="Depreciation Method"
-                      required
-                      value={draft.depreciationMethod}
-                      onChange={(value) => set("depreciationMethod", value)}
-                      options={DEPRECIATION_METHODS.map((m) => ({ value: m, label: m }))}
-                    />
-                    <TextField
-                      id="assetDepreciationRate"
-                      label="Annual Depreciation Rate (%)"
-                      inputMode="decimal"
-                      value={draft.rate}
-                      onChange={(value) => set("rate", decimal(value))}
-                      placeholder="e.g. 20"
-                    />
-                    <TextField
-                      id="assetUsefulLife"
-                      label="Useful Life (Years)"
-                      inputMode="decimal"
-                      value={draft.usefulLife}
-                      onChange={(value) => set("usefulLife", decimal(value))}
-                      placeholder="e.g. 5"
-                    />
-                  </div>
+              <AssetExpensesTable expenses={asset.expenses || []} />
+            </div>
+          )}
 
-                  {/* Where the asset stands today, from the settings above. */}
-                  <div className="form-grid">
-                    <Worked id="assetCost" label="Cost (OMR)" value={cost > 0 ? omr(cost) : ""} />
-                    <Worked id="assetYearsInUse" label="Years in Use" value={draft.purchaseDate ? years(inUse) : ""} />
-                    <Worked
-                      id="assetAccumulated"
-                      label="Accumulated Depreciation (OMR)"
-                      value={cost > 0 ? omr(accumulatedDepreciation(preview)) : ""}
-                    />
-                    <Worked
-                      id="assetNetBookValue"
-                      label="Net Book Value (OMR)"
-                      value={cost > 0 ? omr(netBookValue(preview)) : ""}
-                    />
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+          {section === "depreciation" && (
+            <div className="space-y-6">
+              <div className="form-grid">
+                <Choice
+                  id="assetDepreciationMethod"
+                  label="Depreciation Method"
+                  required
+                  value={draft.depreciationMethod}
+                  onChange={(value) => set("depreciationMethod", value)}
+                  options={DEPRECIATION_METHODS.map((m) => ({
+                    value: m,
+                    label: m,
+                  }))}
+                />
+                <TextField
+                  id="assetDepreciationRate"
+                  label="Annual Depreciation Rate (%)"
+                  inputMode="decimal"
+                  value={draft.rate}
+                  onChange={(value) => set("rate", decimal(value))}
+                  placeholder="e.g. 20"
+                />
+                <TextField
+                  id="assetUsefulLife"
+                  label="Useful Life (Years)"
+                  inputMode="decimal"
+                  value={draft.usefulLife}
+                  onChange={(value) => set("usefulLife", decimal(value))}
+                  placeholder="e.g. 5"
+                />
+              </div>
+
+              {/* Where the asset stands today, from the settings above. */}
+              <div className="form-grid">
+                <Worked
+                  id="assetCost"
+                  label="Cost (OMR)"
+                  value={cost > 0 ? omr(cost) : ""}
+                />
+                <Worked
+                  id="assetYearsInUse"
+                  label="Years in Use"
+                  value={draft.purchaseDate ? years(inUse) : ""}
+                />
+                <Worked
+                  id="assetAccumulated"
+                  label="Accumulated Depreciation (OMR)"
+                  value={cost > 0 ? omr(accumulatedDepreciation(preview)) : ""}
+                />
+                <Worked
+                  id="assetNetBookValue"
+                  label="Net Book Value (OMR)"
+                  value={cost > 0 ? omr(netBookValue(preview)) : ""}
+                />
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </ProfileLayout>
   );
 }

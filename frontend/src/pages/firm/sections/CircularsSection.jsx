@@ -35,7 +35,7 @@ import {
   Plus,
 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { PROFILE_ACTIONS } from "@/components/shared/ProfileLayout";
+import { PROFILE_ACTIONS } from "@/components/shared/profileContext";
 import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
 import { cn } from "@/lib/utils";
 import {

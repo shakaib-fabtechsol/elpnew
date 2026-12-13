@@ -1,17 +1,22 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
+import ProfileLayout from "@/components/shared/ProfileLayout";
+import { trailFor } from "@/lib/navigation";
 
 /**
- * A Finance tab that holds several pages (Taxes, Accounting Records): its own
- * side menu, drawn the way Banking's always was, beside whichever of its
- * pages is open. The pages keep their own addresses, so a link to one of
- * them still lands on it - now with the menu beside it.
+ * A Finance tab that holds several pages (Taxes, Accounting Records), laid
+ * out as Employee Profile is: the tab's title and description across the
+ * top, the SADEED Contextual Sidebar under it, and beside the sidebar the
+ * trail to the open page, then the page. The pages keep their own addresses,
+ * so a link to one of them still lands on it - with the menu beside it. Their
+ * own headers give way to the title on top, and their buttons go on its row.
  *
- * `groups` is the SADEED Contextual Sidebar's: a page of its own is `{ key: path, link: true }`,
- * a heading over several is `{ key, items: [{ key: path, label }] }`. The page
- * open is the entry whose path the address is, or sits below.
+ * `groups` is the SADEED Contextual Sidebar's: a page of its own is
+ * `{ key: path, link: true }`, a heading over several is
+ * `{ key, items: [{ key: path, label }] }`. The page open is the entry whose
+ * path the address is, or sits below.
  */
-export default function SectionLayout({ id, title, icon, groups }) {
+export default function SectionLayout({ id, title, note, icon, groups }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -22,20 +27,28 @@ export default function SectionLayout({ id, title, icon, groups }) {
       .filter((path) => pathname === path || pathname.startsWith(path + "/"))
       .sort((a, b) => b.length - a.length)[0] || "";
 
-  return (
-    <div className="flex flex-col items-start gap-4 lg:flex-row">
-      <ContextualSidebar
-        id={id}
-        title={title}
-        photo={<SidebarAvatar icon={icon} />}
-        active={active}
-        onSelect={(path) => navigate(path)}
-        groups={groups}
-      />
+  // The trail: Finance / the tab / the group (Banking) / the page.
+  const group = groups.find((one) => (one.link ? one.key === active : one.items.some((item) => item.key === active)));
+  const page = group?.link ? group.label : group?.items.find((item) => item.key === active)?.label;
+  const crumbs = [trailFor(pathname)?.section || "Finance", title, group && !group.link ? group.label : null, page].filter(Boolean);
 
-      <div className="w-full min-w-0 flex-1 space-y-4">
-        <Outlet />
-      </div>
-    </div>
+  return (
+    <ProfileLayout
+      title={title}
+      note={note}
+      crumbs={crumbs}
+      sidebar={
+        <ContextualSidebar
+          id={id}
+          title={title}
+          photo={<SidebarAvatar icon={icon} />}
+          active={active}
+          onSelect={(path) => navigate(path)}
+          groups={groups}
+        />
+      }
+    >
+      <Outlet />
+    </ProfileLayout>
   );
 }

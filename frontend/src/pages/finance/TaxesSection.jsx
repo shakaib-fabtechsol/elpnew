@@ -12,7 +12,7 @@ const GROUPS = [
 ];
 
 export default function TaxesSection() {
-  return <SectionLayout id="taxes" title="Taxes" icon={Percent} groups={GROUPS} />;
+  return <SectionLayout id="taxes" title="Taxes" note="Income tax and VAT returns" icon={Percent} groups={GROUPS} />;
 }
 
 /** /taxes itself opens on Income Tax. */

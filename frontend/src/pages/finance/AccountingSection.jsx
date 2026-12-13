@@ -21,7 +21,7 @@ const GROUPS = [
 ];
 
 export default function AccountingSection() {
-  return <SectionLayout id="accounting" title="Accounting Records" icon={BookOpen} groups={GROUPS} />;
+  return <SectionLayout id="accounting" title="Accounting Records" note="Banking, commissions and expense reports" icon={BookOpen} groups={GROUPS} />;
 }
 
 /** /accounting itself: Banking, for whoever may see it, else Commissions. */

@@ -15,11 +15,11 @@
  *   sidebar      the <ContextualSidebar /> for the record
  *   crumbs       the trail to the open section, the last being the one open
  */
-/** Where a section puts its own action, on the page title's row (a portal). */
-export const PROFILE_ACTIONS = "profile-section-actions";
+import { InsideProfile, PROFILE_ACTIONS } from "./profileContext";
 
 export default function ProfileLayout({ title, note, action, sidebar, crumbs = [], children }) {
   return (
+    <InsideProfile.Provider value>
     <div className="space-y-4 sm:space-y-6">
       {/* SADEED Page Header: the description under the title, the action at
           the other end of the row - on a row of its own when there is no room. */}
@@ -44,6 +44,7 @@ export default function ProfileLayout({ title, note, action, sidebar, crumbs = [
         </div>
       </div>
     </div>
+    </InsideProfile.Provider>
   );
 }
 

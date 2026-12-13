@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { FirmLogo } from "@/components/shared/SidebarLogos";
+import ProfileLayout from "@/components/shared/ProfileLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -105,21 +106,12 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-primary p-2 sm:p-3">
-            <LayoutDashboard className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
-          </div>
-          <div className="page-title-row">
-            <h1 className="text-xl font-bold text-primary sm:text-2xl">Dashboard</h1>
-            <p className="text-xs text-primary/75 sm:text-sm">
-              Welcome back, {shortName(CURRENT_USER.name)}
-            </p>
-          </div>
-        </div>
-
+    // Laid out as Employee Profile is (the SADEED pages with a Contextual
+    // Sidebar): the title on top, the sidebar under it, the trail beside it.
+    <ProfileLayout
+      title="Dashboard"
+      note={"Welcome back, " + shortName(CURRENT_USER.name)}
+      action={
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">Viewing as</span>
           <Select value={role} onValueChange={setRole}>
@@ -135,11 +127,9 @@ export default function Dashboard() {
             </SelectContent>
           </Select>
         </div>
-      </div>
-
-      <div className="flex flex-col items-start gap-4 lg:flex-row">
-        {/* The shared record rail, so it narrows to the navy icon-and-name
-            rail the same way as every other page. */}
+      }
+      crumbs={["Dashboard", current.label]}
+      sidebar={
         <ContextualSidebar
           photo={<FirmLogo />}
           id="dashboard"
@@ -153,11 +143,8 @@ export default function Dashboard() {
             icon: option.icon,
           }))}
         />
-
-        {/* min-w-0 or the column will not shrink: a flex child sizes itself to
-            its widest content by default, so one wide chart in here would
-            stretch the whole page and push the menu off screen. */}
-        <div className="w-full min-w-0 flex-1 space-y-4 sm:space-y-6">
+      }
+    >
           {current.key === "general" ? (
             <>
               {/* Quick search and quick actions */}
@@ -250,8 +237,6 @@ export default function Dashboard() {
           ) : (
             only[current.key]
           )}
-        </div>
-      </div>
-    </div>
+    </ProfileLayout>
   );
 }

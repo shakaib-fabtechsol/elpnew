@@ -1,3 +1,4 @@
+import PageHeader from "@/components/shared/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -270,35 +271,29 @@ export default function VatPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-primary p-2 sm:p-3">
-            <Percent className="h-5 w-5 text-primary-foreground sm:h-6 sm:w-6" />
+      {/* Page Header: the year picker is its action (on Taxes' title row). */}
+      <PageHeader
+        icon={Percent}
+        title="Value Added Tax (VAT)"
+        note="VAT returns, and the VAT on every invoice behind them"
+        action={
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Year</span>
+            <Select value={year} onValueChange={chooseYear}>
+              <SelectTrigger id="vatYear" className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {years.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <div className="page-title-row">
-            <h1 className="text-xl font-bold text-primary sm:text-2xl">Value Added Tax (VAT)</h1>
-            <p className="text-xs text-primary/75 sm:text-sm">
-              VAT returns, and the VAT on every invoice behind them
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Year</span>
-          <Select value={year} onValueChange={chooseYear}>
-            <SelectTrigger id="vatYear" className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {years.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        }
+      />
 
       <SummaryStrip
         items={[
