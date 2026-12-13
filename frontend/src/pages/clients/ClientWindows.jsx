@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { InlineWindows } from "@/lib/clients/context";
 import {
   BookUser,
   Briefcase,
@@ -57,7 +58,23 @@ const typeLabel = (client) => (client?.type === "Other Entity" ? "Entity" : clie
 
 /* ------------------------------------------------------------ the window */
 
+
 function ClientWindow({ open, onClose, icon: Icon, title, subtitle, wide, children }) {
+  const inline = useContext(InlineWindows);
+  if (inline) {
+    return (
+      <section className="space-y-4 rounded-[10px] border border-container-border bg-white p-4 sm:p-6">
+        <header>
+          <h2 className="flex items-center gap-2 text-xl font-bold text-primary">
+            {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />}
+            {title}
+          </h2>
+          <p className="text-[15px] text-muted-foreground">{subtitle}</p>
+        </header>
+        {children}
+      </section>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -214,15 +231,19 @@ const statusField = (options) => ({
 
 /** Print, at the start; Close, at the end. */
 function WindowFooter({ onPrint, onClose }) {
+  // On the client's page there is nothing to close: the sidebar moves on.
+  const inline = useContext(InlineWindows);
   return (
     <div className="flex items-center gap-3 border-t border-container-border pt-4">
       <Button type="button" variant="outline" onClick={onPrint}>
         <Printer aria-hidden="true" />
         Print
       </Button>
-      <Button type="button" variant="cancel" className="ms-auto" onClick={onClose}>
-        Close
-      </Button>
+      {!inline && (
+        <Button type="button" variant="cancel" className="ms-auto" onClick={onClose}>
+          Close
+        </Button>
+      )}
     </div>
   );
 }

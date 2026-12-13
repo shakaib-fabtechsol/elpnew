@@ -837,7 +837,7 @@ export default function EmployeesList({ adding = false }) {
     <div className="space-y-4">
       <PageHeader
         icon={Users}
-        title="Employees"
+        title="Human Resources"
         note="Manage employee information"
         // Offered only to somebody who may add an employee.
         onAdd={can("employees.create") ? () => navigate("/employees/create") : undefined}

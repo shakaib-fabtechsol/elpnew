@@ -23,7 +23,7 @@ const PAGES = [
   [/^\/(dashboard)?$/, "Dashboard"],
 
   // Human Resources
-  [/^\/employees$/, "Employees"],
+  [/^\/employees$/, "Human Resources"],
   [/^\/employees\/create$/, "Add Employee"],
   [/^\/employees\/[^/]+$/, "Employee Profile"],
   [/^\/offboarding\/[^/]+$/, "Offboarding Case"],

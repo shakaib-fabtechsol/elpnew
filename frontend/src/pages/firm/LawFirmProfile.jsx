@@ -4,7 +4,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import BackButton from "@/components/shared/BackButton";
-import RecordSidebar from "@/components/shared/RecordSidebar";
+import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
 import { Building2, Home, LayoutGrid, Layers, Megaphone, Pencil } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
@@ -75,9 +75,10 @@ export default function LawFirmProfile() {
   // section a page of its own beside it, with its own header.
   return (
     <div className="flex flex-col items-start gap-4 lg:flex-row">
-      <RecordSidebar
+      <ContextualSidebar
         id="firm"
         title="Firm Management"
+        photo={<SidebarAvatar icon={Building2} />}
         active={current.key}
         onSelect={goToSection}
         groups={shown.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}

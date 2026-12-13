@@ -10,3 +10,9 @@ export function useClients() {
   }
   return value;
 }
+
+/**
+ * Set on a client's own page, where the client windows are its sections:
+ * drawn in the page beside the sidebar instead of over the Clients list.
+ */
+export const InlineWindows = createContext(false);

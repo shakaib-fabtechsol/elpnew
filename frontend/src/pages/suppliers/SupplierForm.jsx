@@ -4,7 +4,7 @@ import { useGoBack } from "@/lib/useGoBack";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import BackButton from "@/components/shared/BackButton";
-import RecordSidebar from "@/components/shared/RecordSidebar";
+import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -38,8 +38,8 @@ import {
  * /business-partners/create opens Add Business Partner over the list.
  */
 const SECTIONS = [
-  { key: "information", label: "Business Partner Information", icon: FileText },
-  { key: "payments", label: "Business Partner Payments", icon: Wallet },
+  { key: "information", label: "Partner Information", icon: FileText },
+  { key: "payments", label: "Payments", icon: Wallet },
 ];
 
 export default function SupplierForm() {
@@ -150,12 +150,13 @@ function PartnerRecord({ id }) {
       </div>
 
       <div className="flex flex-col items-start gap-4 lg:flex-row">
-        <RecordSidebar
+        <ContextualSidebar
           id="supplier"
           backTo="/business-partners"
-          backLabel="All business partners"
+          backLabel="Back to Business Partners"
           title={existing.name}
-          subtitle="Business Partner Details"
+          code={existing.supplierId}
+          photo={<SidebarAvatar icon={Handshake} />}
           active={activeSection}
           onSelect={setActiveSection}
           groups={SECTIONS.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}

@@ -1,14 +1,85 @@
+import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Building2, FileSignature, Folder, FolderOpen, IdCard, Receipt, Scale, User } from "lucide-react";
+import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
+import { keptClients, readClients } from "@/lib/clients/clientList";
+import { InlineWindows } from "@/lib/clients/context";
 import ClientForm from "./ClientForm";
+import {
+  CasesWindow,
+  ContractsWindow,
+  InvoicesWindow,
+  LegalDocumentsWindow,
+  OtherDocumentsWindow,
+} from "./ClientWindows";
 
-/** A client's own page: Add New Client's six steps as tabs, each saved on its own. */
+/** The sides of a client's file, in the SADEED Contextual Sidebar. */
+const SECTIONS = [
+  { key: "info", label: "Client Information", icon: IdCard },
+  { key: "contracts", label: "Contracts", icon: FileSignature, window: ContractsWindow },
+  { key: "legal", label: "Legal Documents", icon: Scale, window: LegalDocumentsWindow },
+  { key: "other", label: "Other Documents", icon: FolderOpen, window: OtherDocumentsWindow },
+  { key: "cases", label: "Cases", icon: Folder, window: CasesWindow },
+  { key: "invoices", label: "Invoices", icon: Receipt, window: InvoicesWindow },
+];
+
+/**
+ * A client's own page: the SADEED Contextual Sidebar, as on Employee Profile,
+ * with Client Information (Add New Client's six steps, each saved on its own)
+ * and the client's contracts, documents, cases and invoices beside it.
+ */
 export default function ClientPage() {
   const { id } = useParams();
-  const [query] = useSearchParams();
+  const [query, setQuery] = useSearchParams();
   const navigate = useNavigate();
+  const section = SECTIONS.find((one) => one.key === query.get("section")) || SECTIONS[0];
+  const find = (list) => list?.find((one) => one.id === Number(id)) || null;
+  const [client, setClient] = useState(() => find(keptClients()));
+
+  useEffect(() => {
+    let live = true;
+    readClients()
+      .then((list) => live && setClient(find(list)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read again only for another client
+  }, [id]);
+
+  const select = (key) =>
+    setQuery(key === "info" ? {} : { section: key }, { replace: true });
+
+  const Window = section.window;
   return (
-    <div className="space-y-4">
-      <ClientForm key={id} clientId={Number(id)} initialStep={query.get("step")} onClose={() => navigate("/clients")} />
+    <div className="flex flex-col items-start gap-4 lg:flex-row">
+      <ContextualSidebar
+        key={id}
+        id={"client-" + id}
+        backTo="/clients"
+        backLabel="Back to Clients"
+        title={client?.name || "Client"}
+        code={client?.clientNo}
+        status={client?.status}
+        statusTone={client?.status === "Active" ? "positive" : undefined}
+        photo={<SidebarAvatar icon={client?.type === "Individual" ? User : Building2} />}
+        active={section.key}
+        onSelect={select}
+        groups={SECTIONS.map(({ key, label, icon }) => ({ key, label, icon, link: true }))}
+      />
+
+      {/* min-w-0 or one wide table would stretch the page past the sidebar. */}
+      <div className="w-full min-w-0 flex-1 space-y-4">
+        {Window ? (
+          client && (
+            <InlineWindows.Provider value>
+              <Window key={section.key} client={client} onClose={() => select("info")} />
+            </InlineWindows.Provider>
+          )
+        ) : (
+          <ClientForm key={id} clientId={Number(id)} initialStep={query.get("step")} onClose={() => navigate("/clients")} />
+        )}
+      </div>
     </div>
   );
 }
