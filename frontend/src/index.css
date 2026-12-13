@@ -1063,3 +1063,14 @@ input:-webkit-autofill[aria-invalid="true"]:focus-visible {
 input:autofill[aria-invalid="true"]:focus-visible {
   box-shadow: 0 0 0 1000px var(--field-background) inset, var(--error-ring);
 }
+
+/*
+ * SADEED's row of statistical / summary cards (StatCard.jsx, STAT_GRID): a
+ * fifth of the row each when a fifth is at least 220px; otherwise as many
+ * 220px-or-wider cards as fit, the rest on the next row. 12px apart.
+ */
+.stat-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(220px, calc((100% - 48px) / 5))), 1fr));
+}
