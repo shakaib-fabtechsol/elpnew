@@ -349,14 +349,20 @@ export default function EmployeeCircularsSection({ employee }) {
     const isUnread = row.standing === UNREAD;
     if (previous && (previous.standing === UNREAD) === isUnread) return null;
     const Icon = isUnread ? Eye : Clock3;
-    // As the client drew them: a red bar over the unread, a green one over the read.
+    // A red bar over the unread, a green one over the read - in the soft
+    // tints the cards' strips wear.
     return (
-      <tr className={cn("border-b border-container-border", isUnread ? "bg-[#C00000]" : "bg-[#2E5A1C]")}>
+      <tr className={cn("border-b border-container-border", isUnread ? "bg-red-50" : "bg-emerald-50")}>
         <td colSpan={colSpan} className="px-4 py-2">
-          <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-white">
+          <span
+            className={cn(
+              "flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide",
+              isUnread ? "text-red-700" : "text-emerald-700"
+            )}
+          >
             <Icon className="size-4" aria-hidden="true" />
             {isUnread ? "Unread" : "Read"}
-            <span className="font-normal normal-case tracking-normal text-white/80">
+            <span className="font-normal normal-case tracking-normal opacity-80">
               {isUnread ? "· All departments" : "· Latest first"}
             </span>
           </span>
