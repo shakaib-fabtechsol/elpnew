@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Employee;
+use App\Models\FirmBankAccount;
+use App\Models\Notice;
+use App\Models\User;
 use App\Models\Leave;
 use App\Models\Loan;
 use App\Models\SalaryAdvance;
@@ -20,6 +23,14 @@ class PayrollTest extends ApiTestCase
     private function month(string $who = 'admin', string $month = '2026-10'): array
     {
         return $this->as($who)->getJson($this->api('payroll?month='.$month))->assertOk()->json('data');
+    }
+
+    /** What recording a payment needs besides the month and date: the account and the transfer reference. */
+    private function paid(array $body): array
+    {
+        $account = FirmBankAccount::query()->firstOrCreate(['account_number' => '0100123456789'], ['bank_name' => 'Bank Muscat', 'account_name' => 'The Firm']);
+
+        return $body + ['bankAccountId' => $account->id, 'reference' => 'TRF-001'];
     }
 
     private function line(array $payroll, int $employeeId): ?array
@@ -119,7 +130,7 @@ class PayrollTest extends ApiTestCase
         $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
         $this->assertEqualsWithDelta(802, $this->line($this->month(), 4)['gross'], 0.001);
 
-        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertUnprocessable();
+        $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertUnprocessable();
         $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()
             ->assertJsonPath('data.status', 'Approved')->assertJsonPath('data.approvedAt', fn ($at) => filled($at));
 
@@ -130,10 +141,10 @@ class PayrollTest extends ApiTestCase
         // And the month is no longer prepared employee by employee.
         $this->as('admin')->postJson($this->api('salaries'), ['employeeId' => 4, 'month' => 10, 'year' => 2026])->assertUnprocessable();
 
-        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-20'])->assertUnprocessable();
-        $paid = $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertOk()
+        $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-20']))->assertUnprocessable();
+        $paid = $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk()
             ->assertJsonPath('data.status', 'Paid')->assertJsonPath('data.paidOn', '2026-10-09')->json('data');
-        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertUnprocessable();
+        $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertUnprocessable();
 
         // Each line became the employee's salary for the month.
         $this->assertSame(22, SalaryPayment::where('year', 2026)->where('month', 10)->where('status', SalaryPayment::TRANSFERRED)->count());
@@ -155,7 +166,7 @@ class PayrollTest extends ApiTestCase
 
         $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-09'])->assertOk();
         $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-09'])->assertOk();
-        $this->as('admin')->postJson($this->api('payroll/pay'), ['month' => '2026-09', 'paidOn' => '2026-09-30'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-09', 'paidOn' => '2026-09-30']))->assertOk();
         $this->assertSame(1, SalaryPayment::where('employee_id', 1)->where('year', 2026)->where('month', 9)->count());
     }
 
@@ -172,9 +183,55 @@ class PayrollTest extends ApiTestCase
 
         // Management approves.
         $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk();
-        $this->as('accounts')->postJson($this->api('payroll/pay'), ['month' => '2026-10', 'paidOn' => '2026-10-09'])->assertOk()
+        $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk()
             ->assertJsonPath('data.paidBy', fn ($name) => filled($name));
 
         $this->as('admin')->getJson($this->api('payroll?month=2026-13'))->assertUnprocessable();
+    }
+
+    public function test_submitted_returned_approved_held_and_paid_in_parts(): void
+    {
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk()
+            ->assertJsonPath('data.status', 'Pending Approval');
+        // Management is told it is waiting.
+        $this->assertTrue(Notice::where('kind', 'payroll-approval')->exists());
+        // Pending: not recalculated until it is returned.
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertUnprocessable();
+
+        // Returned needs a reason, and goes back to draft.
+        $this->as('accounts')->postJson($this->api('payroll/return'), ['month' => '2026-10', 'reason' => 'x'])->assertForbidden();
+        $this->as('admin')->postJson($this->api('payroll/return'), ['month' => '2026-10'])->assertUnprocessable();
+        $this->as('admin')->postJson($this->api('payroll/return'), ['month' => '2026-10', 'reason' => 'Check the advances'])->assertOk()
+            ->assertJsonPath('data.status', 'Draft')->assertJsonPath('data.returnReason', 'Check the advances');
+
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $month = $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()->json('data');
+        $this->assertSame('Unpaid', $month['payment']['state']);
+        $this->assertNotEmpty($month['history']);
+
+        // A salary held needs a reason and is left out of the payment.
+        $held = $this->line($month, 4)['id'];
+        $this->as('accounts')->postJson($this->api('payroll/hold'), ['month' => '2026-10', 'lineId' => $held])->assertUnprocessable();
+        $this->as('accounts')->postJson($this->api('payroll/hold'), ['month' => '2026-10', 'lineId' => $held, 'reason' => 'Clearance pending'])->assertOk();
+
+        // Paid for one employee first, then everybody else not held.
+        $one = $this->line($month, 1)['id'];
+        $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09', 'lineIds' => [$one]]))->assertOk()
+            ->assertJsonPath('data.status', 'Partially Paid')->assertJsonPath('data.payment.state', 'Partially Paid');
+        $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk()
+            ->assertJsonPath('data.status', 'Partially Paid')->assertJsonPath('data.payment.held', 1);
+        $this->assertNull(SalaryPayment::where('employee_id', 4)->where('year', 2026)->where('month', 10)->first());
+        // In the bank account's name, so Bank Transactions shows it.
+        $this->assertStringContainsString('6789', (string) SalaryPayment::where('employee_id', 1)->where('month', 10)->value('bank_account'));
+
+        // Released and paid: the month is fully paid.
+        $this->as('accounts')->postJson($this->api('payroll/release'), ['month' => '2026-10', 'lineId' => $held])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk()
+            ->assertJsonPath('data.status', 'Paid')->assertJsonPath('data.payment.state', 'Fully Paid');
+
+        // An employee with a login is told the salary was deposited.
+        $users = User::whereNotNull('employee_id')->pluck('id');
+        $this->assertSame($users->count(), Notice::where('kind', 'salary-deposited')->whereIn('user_id', $users)->count());
     }
 }

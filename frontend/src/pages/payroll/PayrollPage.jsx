@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
+  AlertTriangle,
+  ArrowLeftRight,
   BadgeCheck,
   Banknote,
   Building2,
@@ -7,10 +10,19 @@ import {
   CircleCheck,
   CircleDollarSign,
   ClipboardCheck,
+  Clock3,
   HandCoins,
+  History,
   Info,
+  Lock,
   MapPin,
   MinusCircle,
+  Paperclip,
+  PauseCircle,
+  Send,
+  ShieldCheck,
+  Undo2,
+  Unlock,
   Users,
   Wallet,
 } from "lucide-react";
@@ -19,6 +31,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import DateField from "@/components/shared/DateField";
+import FileDrop from "@/components/shared/FileDrop";
+import PaperDownload from "@/components/shared/PaperDownload";
 import FilterPanel from "@/components/shared/FilterPanel";
 import MonthPicker from "@/components/shared/MonthPicker";
 import PageHeader from "@/components/shared/PageHeader";
@@ -27,6 +41,7 @@ import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { LoadError } from "@/components/shared/TableStates";
 import { checkRequired, Field, FORM_DIALOG, FormGrid } from "@/components/shared/formFields";
 import { payrollApi } from "@/lib/api/modules/payroll";
+import { firmAccounts } from "@/lib/api/modules/clients";
 import { attempt, notify } from "@/lib/api/notice";
 import { can } from "@/lib/access";
 import { filterChips, withoutChip } from "@/lib/filterChips";
@@ -41,7 +56,11 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
  * Every figure comes from the server, worked out from the records SADEED
  * already holds (the employee's salary and allowances, loans, advances,
  * leave and penalties). A month goes Draft (calculated, recalculated at will)
- * -> Approved (by management; locked) -> Paid (on a date).
+ * -> Pending Approval (submitted; SADEED does it itself on the 24th and tells
+ * management) -> Approved (locked; amendments are approved again) ->
+ * Partially Paid / Paid (the bank transfer recorded, all at once or a few at a
+ * time; a salary can be held with a reason). The buttons and the fifth card
+ * follow the stage and what the person may do.
  *
  * Permissions: System Permissions > Finance > Payroll Run (`salaries`).
  */
@@ -77,7 +96,9 @@ const dateTime = (iso) =>
 const STATUS = {
   "Not Calculated": { tone: "slate", chip: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
   Draft: { tone: "amber", chip: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
+  "Pending Approval": { tone: "orange", chip: "bg-orange-100 text-orange-900", dot: "bg-orange-500" },
   Approved: { tone: "blue", chip: "bg-blue-100 text-blue-900", dot: "bg-blue-600" },
+  "Partially Paid": { tone: "purple", chip: "bg-violet-100 text-violet-900", dot: "bg-violet-600" },
   Paid: { tone: "green", chip: "bg-emerald-100 text-emerald-900", dot: "bg-emerald-600" },
 };
 
@@ -161,7 +182,15 @@ function useMonth(month) {
 }
 
 export default function PayrollPage() {
-  const [month, setMonth] = useState(thisMonth);
+  // A notice opens the month it is about (?month=YYYY-MM).
+  const [query] = useSearchParams();
+  const asked = /^\d{4}-\d{2}$/.test(query.get("month") || "") ? query.get("month") : null;
+  const [month, setMonth] = useState(() => asked || thisMonth());
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== lastAsked) {
+    setLastAsked(asked);
+    if (asked) setMonth(asked);
+  }
   const payroll = useMonth(month);
   const data = payroll.data;
   const status = data?.status || "Not Calculated";
@@ -171,9 +200,12 @@ export default function PayrollPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [viewing, setViewing] = useState(null);
-  const [confirm, setConfirm] = useState(null); // "calculate" | "approve" | "pay"
-  const [paidOn, setPaidOn] = useState(todayIso);
+  // "calculate" | "submit" | "approve" | "return" | "reopen" | "pay" | "hold"
+  const [confirm, setConfirm] = useState(null);
+  const [holding, setHolding] = useState(null);
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const fields = useMemo(() => {
     const options = (key) => [...new Set(lines.map((l) => l[key]).filter(Boolean))].sort().map((v) => ({ value: v, label: v }));
@@ -196,77 +228,114 @@ export default function PayrollPage() {
     );
   }
 
-  const run = async () => {
-    if (confirm === "pay" && !checkRequired(document.getElementById("payroll-pay-form"))) return;
+  const open = (what, line = null) => {
+    setReason("");
+    setHolding(line);
+    setConfirm(what);
+  };
+
+  const DONE = {
+    calculate: (saved) => "The " + saved.label + " payroll is calculated as a draft.",
+    submit: (saved) => "The " + saved.label + " payroll is submitted. Management has been notified to review and approve it.",
+    approve: (saved) => "The " + saved.label + " payroll is approved. Its figures are now locked.",
+    return: (saved) => "The " + saved.label + " payroll is returned for revision.",
+    reopen: (saved) => "The " + saved.label + " payroll is unlocked for amendment. It needs approval again.",
+    hold: () => "The salary is on hold and will be left out of payment.",
+    release: () => "The salary is released and can be paid.",
+  };
+
+  const run = async (what = confirm, line = holding) => {
+    if (["return", "reopen", "hold"].includes(what) && !reason.trim()) {
+      notify("A reason is required.");
+      return;
+    }
     setBusy(true);
     const call = {
       calculate: () => payrollApi.calculate(month),
+      submit: () => payrollApi.submit(month),
       approve: () => payrollApi.approve(month),
-      pay: () => payrollApi.pay(month, paidOn),
-    }[confirm];
+      return: () => payrollApi.sendBack(month, reason.trim()),
+      reopen: () => payrollApi.reopen(month, reason.trim()),
+      hold: () => payrollApi.hold(month, line.id, reason.trim()),
+      release: () => payrollApi.release(month, line.id),
+    }[what];
     const saved = await attempt(call);
     setBusy(false);
     if (saved) {
       payroll.replace(saved);
-      notify(
-        {
-          calculate: "The " + saved.label + " payroll is calculated as a draft.",
-          approve: "The " + saved.label + " payroll is approved. Its figures are now locked.",
-          pay: "The " + saved.label + " payroll is marked as paid.",
-        }[confirm],
-        "success"
-      );
+      notify(DONE[what](saved), "success");
       setConfirm(null);
     }
   };
 
+  // The buttons follow the stage the month is at and what the person may do.
   const actions = [];
   if ((status === "Not Calculated" || status === "Draft") && mayCalculate()) {
     actions.push(
-      <Button key="calc" variant={status === "Draft" ? "outline" : "navy"} onClick={() => setConfirm("calculate")} disabled={!data}>
+      <Button key="calc" variant={status === "Draft" ? "outline" : "navy"} onClick={() => open("calculate")} disabled={!data}>
         <Calculator className="me-2 size-4" aria-hidden="true" />
         {status === "Draft" ? "Recalculate" : "Calculate Payroll"}
       </Button>
     );
   }
-  if (status === "Draft" && mayApprove()) {
+  if (status === "Draft" && mayCalculate()) {
     actions.push(
-      <Button key="approve" variant="navy" onClick={() => setConfirm("approve")}>
+      <Button key="submit" variant="navy" onClick={() => open("submit")}>
+        <Send className="me-2 size-4" aria-hidden="true" />
+        Submit for Approval
+      </Button>
+    );
+  }
+  if (status === "Pending Approval" && mayApprove()) {
+    actions.push(
+      <Button key="return" variant="outline" onClick={() => open("return")}>
+        <Undo2 className="me-2 size-4" aria-hidden="true" />
+        Return
+      </Button>,
+      <Button key="approve" variant="navy" onClick={() => open("approve")}>
         <ClipboardCheck className="me-2 size-4" aria-hidden="true" />
         Approve
       </Button>
     );
   }
-  if (status === "Approved" && mayPay()) {
+  // Amended only before anything is paid from it.
+  if (status === "Approved" && mayApprove() && !lines.some((line) => line.salaryNo)) {
     actions.push(
-      <Button
-        key="pay"
-        variant="navy"
-        onClick={() => {
-          setPaidOn(todayIso());
-          setConfirm("pay");
-        }}
-      >
+      <Button key="reopen" variant="outline" onClick={() => open("reopen")}>
+        <Unlock className="me-2 size-4" aria-hidden="true" />
+        Amend
+      </Button>
+    );
+  }
+  if ((status === "Approved" || status === "Partially Paid") && mayPay() && data?.payment?.toPay > 0) {
+    actions.push(
+      <Button key="pay" variant="navy" onClick={() => open("pay")}>
         <BadgeCheck className="me-2 size-4" aria-hidden="true" />
-        Mark as Paid
+        Record Payment
       </Button>
     );
   }
 
-  // The card says where the month stands; the line under the cards says who
-  // moved it there, and when.
+  // The fifth card: where the month stands, and what happens next.
+  const pay = data?.payment;
   const cardValue = status === "Not Calculated" ? "Preview" : status;
   const cardNote = {
     "Not Calculated": "Not calculated yet",
-    Draft: "Can be recalculated",
-    Approved: "Figures locked",
-    Paid: data?.paidOn ? "Paid " + longDate(data.paidOn) : "",
+    Draft: data?.returnReason ? "Returned - revise and submit again" : "Ready to submit for approval",
+    "Pending Approval": "Waiting for management's approval",
+    Approved: "Locked · ready for payment",
+    "Partially Paid": pay ? pay.paid + " paid · " + pay.toPay + " to pay" + (pay.held ? " · " + pay.held + " held" : "") : "",
+    Paid: data?.paidOn ? "Fully paid · " + longDate(data.paidOn) : "Fully paid",
   }[status];
   const audit = [
     data?.calculatedAt && "Calculated " + dateTime(data.calculatedAt) + (data.calculatedBy ? " by " + data.calculatedBy : ""),
+    data?.submittedAt && status !== "Draft" && "Submitted " + dateTime(data.submittedAt) + (data.submittedBy ? " by " + data.submittedBy : ""),
     data?.approvedAt && "Approved " + dateTime(data.approvedAt) + (data.approvedBy ? " by " + data.approvedBy : ""),
-    data?.paidOn && "Paid on " + longDate(data.paidOn) + (data.paidBy ? " by " + data.paidBy : "") + (data.paidAt ? " (marked " + dateTime(data.paidAt) + ")" : ""),
+    data?.paidOn && "Last payment " + longDate(data.paidOn) + (data.paidBy ? " by " + data.paidBy : ""),
   ].filter(Boolean);
+
+  const canHold = (status === "Approved" || status === "Partially Paid") && mayPay();
+  const prev = data?.previous;
 
   const columns = [
     {
@@ -314,17 +383,62 @@ export default function PayrollPage() {
     moneyColumn("deductions", "Total Deductions", { render: (v) => <Amount value={v} strong className="text-red-700" /> }),
     moneyColumn("net", "Net Pay", { render: (v) => <Amount value={v} strong className="text-emerald-800" /> }),
     {
+      key: "netChange",
+      header: prev ? "vs " + prev.label.split(" ")[0] : "vs Last Month",
+      align: "end",
+      sort: "number",
+      exportValue: (row) => (row.netChange == null ? "" : amountValue(row.netChange)),
+      render: (v, row) =>
+        v == null ? (
+          <span className="text-xs text-muted-foreground">{row.changeReasons?.[0] || "-"}</span>
+        ) : Math.abs(v) < 0.001 ? (
+          <span className="text-xs text-muted-foreground">No change</span>
+        ) : (
+          <span className="leading-tight" title={row.changeReasons?.join(", ")}>
+            <span className={cn("numeric-value block whitespace-nowrap font-semibold", v > 0 ? "text-emerald-700" : "text-red-600")}>
+              {v > 0 ? "+" : ""}
+              {amountValue(v)}
+            </span>
+            {row.changeReasons?.length > 0 && <span className="block text-xs text-muted-foreground">{row.changeReasons.join(", ")}</span>}
+          </span>
+        ),
+    },
+    {
+      key: "payment",
+      header: "Payment",
+      sort: false,
+      exportValue: (row) => paymentWord(row),
+      render: (_, row) => <PaymentCell row={row} payrollStatus={status} />,
+    },
+    {
       key: "actions",
       header: "Actions",
       sort: false,
-      render: (_, row) => <ViewLink className="whitespace-nowrap" onClick={() => setViewing(row)}>
-          View Details
-        </ViewLink>,
+      render: (_, row) => (
+        <span className="flex items-center gap-3 whitespace-nowrap">
+          <ViewLink className="whitespace-nowrap" onClick={() => setViewing(row)}>
+            View Details
+          </ViewLink>
+          {canHold && !row.salaryNo && !row.separateSalary && (
+            <button
+              type="button"
+              onClick={() => (row.held ? run("release", row) : open("hold", row))}
+              className={cn(
+                "text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                row.held ? "text-emerald-700" : "text-amber-700"
+              )}
+            >
+              {row.held ? "Release" : "Hold"}
+            </button>
+          )}
+        </span>
+      ),
     },
   ];
 
   const loading = payroll.status === "loading";
   const label = MONTHS[Number(month.slice(5, 7)) - 1] + " " + month.slice(0, 4);
+  const checks = data?.checks || [];
 
   return (
     <div className="space-y-4">
@@ -357,111 +471,527 @@ export default function PayrollPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-            <StatCards count={5}>
-              <StatCard compact icon={Users} tone="blue" label="Employees in Payroll" value={rows.length} status={payroll.status} />
-              <StatCard compact icon={Wallet} tone="purple" label="Total Gross (OMR)" value={amountValue(total("gross"))} status={payroll.status} />
-              <StatCard compact icon={MinusCircle} tone="red" label="Total Deductions (OMR)" value={amountValue(total("deductions"))} status={payroll.status} />
-              <StatCard compact icon={HandCoins} tone="green" label="Total Net Pay (OMR)" value={amountValue(total("net"))} status={payroll.status} />
-              <StatCard
-                compact
-                icon={status === "Paid" ? CircleCheck : CircleDollarSign}
-                tone={STATUS[status]?.tone || "slate"}
-                label={"Status · " + label}
-                value={loading ? "" : cardValue}
-                status={payroll.status}
-                note={cardNote ? { text: cardNote, icon: status === "Paid" || status === "Approved" ? "check" : "dot" } : undefined}
-              />
-            </StatCards>
-
-            {!loading && audit.length > 0 && (
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-primary">
-                <StatusChip status={status} />
-                {audit.map((line, i) => (
-                  <span key={i} className={cn(i > 0 && "border-s border-container-border ps-3")}>
-                    {line}
-                  </span>
-                ))}
-              </p>
-            )}
-
-            {!loading && status === "Not Calculated" && lines.length > 0 && (
-              <p className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-primary">
-                <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />
-                This is a preview from today's records. Calculate the payroll to save it as a draft for approval.
-              </p>
-            )}
-
-            <DataTable
-              columns={columns}
-              data={rows}
-              keepOrder
-              itemLabel="employees"
-              tableId="payroll"
-              exportFileName={"payroll-" + month + ".csv"}
-              isLoading={loading}
-              searchPlaceholder="Search by employee, number, department or branch..."
-              filters={<FilterPanel fields={fields} value={filters} onChange={setFilters} />}
-              appliedFilters={filterChips(fields, filters)}
-              onRemoveFilter={(chip) => setFilters(withoutChip(filters, chip))}
-              onClearFilters={() => setFilters({})}
-              enableColumnSearch={false}
-              currentPage={page}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
+          <StatCards count={5}>
+            <StatCard compact icon={Users} tone="blue" label="Employees in Payroll" value={rows.length} status={payroll.status} />
+            <StatCard compact icon={Wallet} tone="purple" label="Total Gross (OMR)" value={amountValue(total("gross"))} status={payroll.status} />
+            <StatCard compact icon={MinusCircle} tone="red" label="Total Deductions (OMR)" value={amountValue(total("deductions"))} status={payroll.status} />
+            <StatCard compact icon={HandCoins} tone="green" label="Total Net Pay (OMR)" value={amountValue(total("net"))} status={payroll.status} />
+            <StatCard
+              compact
+              icon={status === "Paid" ? CircleCheck : status === "Pending Approval" ? Clock3 : status === "Approved" ? Lock : CircleDollarSign}
+              tone={STATUS[status]?.tone || "slate"}
+              label={"Status · " + label}
+              value={loading ? "" : cardValue}
+              status={payroll.status}
+              note={cardNote ? { text: cardNote, icon: status === "Paid" || status === "Approved" ? "check" : "dot" } : undefined}
             />
+          </StatCards>
+
+          {!loading && audit.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-primary">
+              <StatusChip status={status} />
+              {audit.map((line, i) => (
+                <span key={i} className={cn(i > 0 && "border-s border-container-border ps-3")}>
+                  {line}
+                </span>
+              ))}
+              {data?.history?.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((now) => !now)}
+                  aria-expanded={showHistory}
+                  className="ms-auto inline-flex items-center gap-1.5 text-sm font-semibold text-record-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <History className="size-4" aria-hidden="true" />
+                  {showHistory ? "Hide History" : "History (" + data.history.length + ")"}
+                </button>
+              )}
+            </div>
+          )}
+
+          {!loading && showHistory && <PayrollHistory events={data?.history || []} />}
+
+          {!loading && status === "Draft" && data?.returnReason && (
+            <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+              <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                <span className="font-semibold">Returned for revision</span>
+                {data.returnedBy ? " by " + data.returnedBy : ""}
+                {data.returnedAt ? " on " + dateTime(data.returnedAt) : ""}: {data.returnReason}
+              </span>
+            </p>
+          )}
+
+          {!loading && status === "Not Calculated" && lines.length > 0 && (
+            <p className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-primary">
+              <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />
+              This is a preview from today's records. Calculate the payroll to save it as a draft, then submit it for approval. On the 24th SADEED
+              puts the month up for approval itself and notifies management.
+            </p>
+          )}
+
+          {!loading && lines.length > 0 && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <PayrollChecks checks={checks} />
+              <Comparison data={data} rows={lines} />
+            </div>
+          )}
+
+          <DataTable
+            columns={columns}
+            data={rows}
+            keepOrder
+            itemLabel="employees"
+            tableId="payroll"
+            exportFileName={"payroll-" + month + ".csv"}
+            isLoading={loading}
+            searchPlaceholder="Search by employee, number, department or branch..."
+            filters={<FilterPanel fields={fields} value={filters} onChange={setFilters} />}
+            appliedFilters={filterChips(fields, filters)}
+            onRemoveFilter={(chip) => setFilters(withoutChip(filters, chip))}
+            onClearFilters={() => setFilters({})}
+            enableColumnSearch={false}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       )}
 
       <PayslipDialog line={viewing} monthLabel={data?.label || label} payrollStatus={status} onClose={() => setViewing(null)} />
 
-      <Dialog open={Boolean(confirm)} onOpenChange={(open) => !open && !busy && setConfirm(null)}>
-        <DialogContent className={cn(confirm === "pay" ? FORM_DIALOG : "max-w-xl", "p-0")}>
+      <RecordPaymentDialog
+        open={confirm === "pay"}
+        month={month}
+        label={label}
+        lines={lines}
+        onClose={() => setConfirm(null)}
+        onPaid={(saved) => {
+          payroll.replace(saved);
+          setConfirm(null);
+        }}
+      />
+
+      <Dialog open={Boolean(confirm) && confirm !== "pay"} onOpenChange={(next) => !next && !busy && setConfirm(null)}>
+        <DialogContent className="max-w-xl p-0">
           <DialogHeader>
             <DialogTitle>
-              {{ calculate: status === "Draft" ? "Recalculate Payroll" : "Calculate Payroll", approve: "Approve Payroll", pay: "Mark Payroll as Paid" }[confirm]}
+              {
+                {
+                  calculate: status === "Draft" ? "Recalculate Payroll" : "Calculate Payroll",
+                  submit: "Submit Payroll for Approval",
+                  approve: "Approve Payroll",
+                  return: "Return Payroll for Revision",
+                  reopen: "Amend Approved Payroll",
+                  hold: "Hold Salary",
+                }[confirm]
+              }
             </DialogTitle>
-            <DialogDescription>{label}</DialogDescription>
+            <DialogDescription>{confirm === "hold" && holding ? holding.name + " · " + label : label}</DialogDescription>
           </DialogHeader>
           <div className="space-y-5 px-6 pb-6">
             <div className="text-sm text-primary">
               {confirm === "calculate" &&
                 (status === "Draft"
                   ? "The draft will be worked out again from today's records - salaries, allowances, loans, advances, leave and penalties. The figures shown now will be replaced."
-                  : "The payroll will be worked out from today's records and saved as a draft. It can be recalculated until it is approved.")}
+                  : "The payroll will be worked out from today's records and saved as a draft. It can be recalculated until it is submitted.")}
+              {confirm === "submit" && (
+                <>
+                  The payroll goes to management for approval, and they are notified to review it.
+                  {checks.some((c) => c.level === "error") && (
+                    <span className="mt-3 block rounded-lg bg-red-50 px-3 py-2 text-red-800">
+                      {checks.filter((c) => c.level === "error").length} issue(s) in Payroll Checks should be looked at first.
+                    </span>
+                  )}
+                  <SummaryLine data={data} />
+                </>
+              )}
               {confirm === "approve" && (
                 <>
-                  Approving locks the figures: the payroll can no longer be recalculated, and the month's salaries are paid from it.
+                  Approving locks the figures and records your name, the date and the time. Any amendment before payment needs approval again.
                   <SummaryLine data={data} />
                 </>
               )}
-              {confirm === "pay" && (
-                <>
-                  Each employee's line becomes their salary for {label}: loan installments are recorded as repaid and advances as deducted.
-                  Salaries already paid on their own are left as they are.
-                  <SummaryLine data={data} />
-                </>
-              )}
+              {confirm === "return" && "The payroll goes back to draft for revision. Say what needs to change - the accountant is notified."}
+              {confirm === "reopen" && "The payroll goes back to draft so it can be amended and recalculated. It has to be approved again before it is paid."}
+              {confirm === "hold" &&
+                "This salary is left out of payment until it is released. A reason is required, and the decision must respect the applicable labour law."}
             </div>
-            {confirm === "pay" && (
-              <FormGrid id="payroll-pay-form">
-                <Field id="payrollPaidOn" label="Paid Date" required>
-                  <DateField id="payrollPaidOn" required value={paidOn} max={todayIso()} onChange={(e) => setPaidOn(e.target.value)} />
-                </Field>
-              </FormGrid>
+            {["return", "reopen", "hold"].includes(confirm) && (
+              <Field id="payroll-reason" label="Reason" required>
+                <textarea
+                  id="payroll-reason"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-primary"
+                  placeholder="Write the reason"
+                />
+              </Field>
             )}
             <div className="flex justify-end gap-2">
               <Button variant="cancel" onClick={() => setConfirm(null)} disabled={busy}>
                 Cancel
               </Button>
-              <Button variant="navy" onClick={run} disabled={busy}>
-                {{ calculate: status === "Draft" ? "Recalculate" : "Calculate", approve: "Approve Payroll", pay: "Mark as Paid" }[confirm]}
+              <Button variant={confirm === "return" || confirm === "hold" ? "destructive" : "navy"} onClick={() => run()} disabled={busy}>
+                {
+                  {
+                    calculate: status === "Draft" ? "Recalculate" : "Calculate",
+                    submit: "Submit for Approval",
+                    approve: "Approve Payroll",
+                    return: "Return Payroll",
+                    reopen: "Unlock for Amendment",
+                    hold: "Hold Salary",
+                  }[confirm]
+                }
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** What has happened to the payroll, newest first. */
+function PayrollHistory({ events }) {
+  return (
+    <section aria-label="Payroll history" className="rounded-[10px] border border-container-border bg-card p-4">
+      <h3 className="mb-3 text-sm font-bold text-primary">Payroll History</h3>
+      <ol className="space-y-2.5">
+        {events.map((event, i) => (
+          <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="font-semibold text-primary">{event.action}</span>
+            <span className="text-xs text-muted-foreground">
+              {dateTime(event.at)} · {event.by}
+            </span>
+            {event.note && <span className="w-full text-xs text-primary/80">{event.note}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+const CHECK_LOOK = {
+  error: { icon: AlertTriangle, ink: "text-red-700", dot: "bg-red-600" },
+  warning: { icon: AlertTriangle, ink: "text-amber-700", dot: "bg-amber-500" },
+  info: { icon: Info, ink: "text-blue-700", dot: "bg-blue-600" },
+};
+
+/** Missing bank details, people who left, unusual deductions, salaries already paid, big changes. */
+function PayrollChecks({ checks }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? checks : checks.slice(0, 5);
+  const errors = checks.filter((c) => c.level === "error").length;
+  return (
+    <section aria-label="Payroll checks" className="rounded-[10px] border border-container-border bg-card p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <ShieldCheck className={cn("size-5", checks.length ? "text-amber-600" : "text-emerald-600")} aria-hidden="true" />
+        <h3 className="text-sm font-bold text-primary">Payroll Checks</h3>
+        <span className="text-xs text-muted-foreground">
+          {checks.length ? checks.length + " to review" + (errors ? " · " + errors + " must be fixed" : "") : "Nothing to review"}
+        </span>
+        {checks.length > 5 && (
+          <button type="button" onClick={() => setAll((now) => !now)} className="ms-auto text-sm font-semibold text-record-link hover:underline">
+            {all ? "Show Less" : "View All"}
+          </button>
+        )}
+      </div>
+      {checks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Bank details, employment status, deductions, earlier payments and the change from last month all look right.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {shown.map((check, i) => {
+            const look = CHECK_LOOK[check.level] || CHECK_LOOK.info;
+            return (
+              <li key={i} className="flex items-start gap-2 text-sm">
+                <span aria-hidden="true" className={cn("mt-1.5 size-2 shrink-0 rounded-full", look.dot)} />
+                <span>
+                  <span className="font-semibold text-primary">{check.name}: </span>
+                  <span className={look.ink}>{check.text}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** This month beside last month: the totals, and what moved. */
+function Comparison({ data, rows }) {
+  const prev = data?.previous;
+  if (!prev) return null;
+  const now = data.totals;
+  const items = [
+    ["Employees", now.employees, prev.employees, false],
+    ["Gross", now.gross, prev.gross, true],
+    ["Deductions", now.deductions, prev.deductions, true],
+    ["Net Pay", now.net, prev.net, true],
+  ];
+  const changed = rows.filter((row) => row.netChange != null && Math.abs(row.netChange) >= 0.001).length;
+  return (
+    <section aria-label="Compared with last month" className="rounded-[10px] border border-container-border bg-card p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <ArrowLeftRight className="size-5 text-blue-600" aria-hidden="true" />
+        <h3 className="text-sm font-bold text-primary">Compared with {prev.label}</h3>
+        {prev.exists && <span className="text-xs text-muted-foreground">{changed} employee(s) with a different net pay</span>}
+      </div>
+      {prev.exists ? (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {items.map(([name, a, b, isMoney]) => {
+            const diff = Number(a) - Number(b);
+            return (
+              <div key={name} className="rounded-lg bg-muted/30 p-3">
+                <dt className="text-xs text-muted-foreground">{name}</dt>
+                <dd className="numeric-value font-semibold text-primary">{isMoney ? amountValue(a) : a}</dd>
+                <dd className={cn("numeric-value text-xs", Math.abs(diff) < 0.001 ? "text-muted-foreground" : diff > 0 ? "text-emerald-700" : "text-red-600")}>
+                  {Math.abs(diff) < 0.001 ? "No change" : (diff > 0 ? "+" : "") + (isMoney ? amountValue(diff) : diff)}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      ) : (
+        <p className="text-sm text-muted-foreground">There is no saved payroll for {prev.label} to compare with.</p>
+      )}
+    </section>
+  );
+}
+
+const paymentWord = (row) =>
+  row.separateSalary
+    ? "Paid separately"
+    : row.salaryNo
+      ? "Paid " + longDate(row.paidOn) + (row.paymentReference ? " · " + row.paymentReference : "")
+      : row.held
+        ? "Held: " + row.holdReason
+        : "Unpaid";
+
+/** One salary's payment: paid (when, from which account, the reference), held (why), or still to pay. */
+function PaymentCell({ row, payrollStatus }) {
+  if (row.separateSalary) return <span className="text-xs text-muted-foreground">Paid separately</span>;
+  if (row.salaryNo) {
+    return (
+      <span className="leading-tight">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-emerald-700">
+          <CircleCheck className="size-4" aria-hidden="true" />
+          Paid {longDate(row.paidOn)}
+        </span>
+        <span className="block text-xs text-muted-foreground">{[row.bankAccount, row.paymentReference].filter(Boolean).join(" · ")}</span>
+        {row.hasDocument && (
+          <PaperDownload paper={{ downloadPath: payrollApi.documentPath(row.id), fileName: "payment-" + row.salaryNo }} label="payment document" />
+        )}
+      </span>
+    );
+  }
+  if (row.held) {
+    return (
+      <span className="leading-tight" title={row.holdReason}>
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-amber-700">
+          <PauseCircle className="size-4" aria-hidden="true" />
+          On Hold
+        </span>
+        <span className="block max-w-56 truncate text-xs text-muted-foreground">{row.holdReason}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="whitespace-nowrap text-sm text-muted-foreground">
+      {payrollStatus === "Approved" || payrollStatus === "Partially Paid" ? "To pay" : "Unpaid"}
+    </span>
+  );
+}
+
+/**
+ * Recording the bank transfer already made: the date, the account it went
+ * from, the reference and the bank's document - for every salary still to
+ * pay, or only the ones ticked.
+ */
+function RecordPaymentDialog({ open, month, label, lines, onClose, onPaid }) {
+  const payable = lines.filter((row) => !row.salaryNo && !row.separateSalary && !row.held);
+  const [accounts, setAccounts] = useState([]);
+  const [paidOn, setPaidOn] = useState(todayIso);
+  const [accountId, setAccountId] = useState("");
+  const [reference, setReference] = useState("");
+  const [document, setDocument] = useState(null);
+  const [chosen, setChosen] = useState(null); // null: all
+  const [busy, setBusy] = useState(false);
+  const [lastOpen, setLastOpen] = useState(false);
+
+  // Each opening starts clean, with every salary to pay ticked.
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open) {
+      setPaidOn(todayIso());
+      setReference("");
+      setDocument(null);
+      setChosen(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!open || accounts.length) return;
+    let live = true;
+    firmAccounts()
+      .then((list) => live && setAccounts(list || []))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [open, accounts.length]);
+
+  const ticked = chosen ?? payable.map((row) => row.id);
+  const sum = payable.filter((row) => ticked.includes(row.id)).reduce((acc, row) => acc + Number(row.net || 0), 0);
+  const toggle = (id) => setChosen(ticked.includes(id) ? ticked.filter((one) => one !== id) : [...ticked, id]);
+  const everyone = ticked.length === payable.length;
+
+  const save = async () => {
+    if (!checkRequired(window.document.getElementById("payroll-pay-form"))) return;
+    if (!ticked.length) {
+      notify("Tick at least one salary to pay.");
+      return;
+    }
+    setBusy(true);
+    const saved = await attempt(() =>
+      payrollApi.pay(month, {
+        paidOn,
+        bankAccountId: Number(accountId),
+        reference: reference.trim(),
+        ...(everyone ? {} : { lineIds: ticked }),
+        ...(document ? { document } : {}),
+      })
+    );
+    setBusy(false);
+    if (saved) {
+      notify(
+        ticked.length + (ticked.length === 1 ? " salary" : " salaries") + " recorded as paid. The employees have been notified that their salary was deposited.",
+        "success"
+      );
+      onPaid(saved);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
+      <DialogContent className={cn(FORM_DIALOG, "max-h-[92vh] overflow-y-auto p-0")}>
+        <DialogHeader>
+          <DialogTitle>Record Payment</DialogTitle>
+          <DialogDescription>{label} · after the bank transfer has been made</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-5 px-6 pb-6">
+          <FormGrid id="payroll-pay-form">
+            <Field id="payrollPaidOn" label="Payment Date" required>
+              <DateField id="payrollPaidOn" required value={paidOn} max={todayIso()} onChange={(e) => setPaidOn(e.target.value)} />
+            </Field>
+            <Field id="payrollAccount" label="Paid From (Bank Account)" required>
+              <select
+                id="payrollAccount"
+                required
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-primary"
+              >
+                <option value="">Select bank account</option>
+                {accounts.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.bankName} - {one.accountNumber}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id="payrollReference" label="Transfer Reference" required>
+              <input
+                id="payrollReference"
+                required
+                value={reference}
+                maxLength={80}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder="Bank reference"
+                className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-primary"
+              />
+            </Field>
+            <Field id="payrollDocument" label="Supporting Document">
+              {document ? (
+                <span className="flex h-10 items-center gap-2 rounded-md border border-input px-3 text-sm text-primary">
+                  <Paperclip className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 truncate">{document.name}</span>
+                  <button type="button" onClick={() => setDocument(null)} className="ms-auto text-xs font-semibold text-red-700 hover:underline">
+                    Remove
+                  </button>
+                </span>
+              ) : (
+                <FileDrop
+                  label="Attach the bank's transfer document"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onFiles={([file]) => setDocument(file)}
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground hover:bg-muted/40"
+                >
+                  <Paperclip className="size-4" aria-hidden="true" />
+                  Attach document
+                </FileDrop>
+              )}
+            </Field>
+          </FormGrid>
+
+          <section aria-label="Salaries to pay" className="rounded-xl border border-container-border">
+            <div className="flex flex-wrap items-center gap-3 border-b border-container-border px-4 py-3">
+              <label className="flex items-center gap-2 text-sm font-semibold text-primary">
+                <input
+                  type="checkbox"
+                  checked={everyone}
+                  onChange={() => setChosen(everyone ? [] : payable.map((row) => row.id))}
+                  className="size-4 accent-[#354F6B]"
+                />
+                All salaries to pay ({payable.length})
+              </label>
+              <span className="ms-auto text-sm text-primary">
+                {ticked.length} selected · <span className="numeric-value font-semibold">{money(sum)}</span>
+              </span>
+            </div>
+            <ul className="max-h-64 divide-y divide-container-border overflow-y-auto">
+              {payable.map((row) => (
+                <li key={row.id}>
+                  <label className="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm hover:bg-muted/30">
+                    <input type="checkbox" checked={ticked.includes(row.id)} onChange={() => toggle(row.id)} className="size-4 accent-[#354F6B]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-primary">{row.name}</span>
+                      <span className="ms-2 text-xs text-muted-foreground">{row.empNo}</span>
+                    </span>
+                    <span className="numeric-value text-primary">{amountValue(row.net)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {lines.some((row) => row.held) && (
+              <p className="border-t border-container-border px-4 py-2 text-xs text-amber-800">
+                Salaries on hold are left out until they are released.
+              </p>
+            )}
+          </section>
+
+          <p className="text-xs text-muted-foreground">
+            Each salary becomes the employee's salary for {label} - in their Salaries tab and payslip, and in the bank account's transactions - and the
+            employee is notified that it was deposited.
+          </p>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="cancel" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button variant="navy" onClick={save} disabled={busy || !ticked.length}>
+              {busy ? "Recording…" : "Record Payment"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

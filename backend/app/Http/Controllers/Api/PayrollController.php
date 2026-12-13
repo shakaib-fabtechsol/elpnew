@@ -4,20 +4,26 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Models\FirmBankAccount;
 use App\Models\Loan;
+use App\Models\Notice;
 use App\Models\Payroll;
 use App\Models\PayrollLine;
 use App\Models\SalaryAdvance;
 use App\Models\SalaryPayment;
 use App\Models\User;
 use App\Services\Payroll\PayrollCalculator;
+use App\Services\Permissions\Access;
 use App\Services\RequestWorkflow;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Finance > Payroll: a month's salaries for everybody, in one table.
@@ -28,10 +34,22 @@ use Illuminate\Validation\ValidationException;
  *   approve  approve it - the figures are locked from then on
  *   pay      mark it paid, on a date
  *
- *   GET  payroll?month=YYYY-MM     the month (a live preview until calculated)
- *   POST payroll/calculate         {month}
- *   POST payroll/approve           {month}
- *   POST payroll/pay               {month, paidOn}
+ *   GET  payroll?month=YYYY-MM     the month (a live preview until calculated),
+ *                                  with its checks and last month beside it
+ *   POST payroll/calculate         {month}                     Draft
+ *   POST payroll/submit            {month}                     Draft -> Pending Approval
+ *   POST payroll/approve           {month}                     -> Approved (locked)
+ *   POST payroll/return            {month, reason}             Pending Approval -> Draft
+ *   POST payroll/reopen            {month, reason}             Approved -> Draft (an amendment: approved again)
+ *   POST payroll/hold              {month, lineId, reason}     a salary left out of payment
+ *   POST payroll/release           {month, lineId}
+ *   POST payroll/pay               {month, paidOn, bankAccountId, reference, lineIds?, document?}
+ *
+ * Paying records the bank transfer already made (no bank integration): all
+ * the salaries not yet paid and not held, or the ones chosen. Each becomes
+ * the employee's salary for the month - in their Salaries tab and payslip,
+ * and in the bank account's transactions - and they are told it has been
+ * deposited. Partially Paid until every salary is paid.
  */
 class PayrollController extends Controller
 {
@@ -52,7 +70,7 @@ class PayrollController extends Controller
                 ->map(fn (array $line) => self::shapeLine(new PayrollLine($line)))
                 ->values();
 
-            return response()->json(['data' => $this->shape($month, null, $lines)]);
+            return response()->json(['data' => $this->shape($month, null, $lines, $request)]);
         }
 
         return response()->json(['data' => $this->present($request, $payroll)]);
@@ -67,13 +85,7 @@ class PayrollController extends Controller
             throw ValidationException::withMessages(['month' => 'The payroll for '.self::label($month).' is '.strtolower($payroll->status).': its figures are locked and cannot be recalculated.']);
         }
 
-        DB::transaction(function () use ($payroll, $month, $request) {
-            $payroll->fill(['status' => Payroll::DRAFT, 'calculated_at' => now(), 'calculated_by' => $request->user()->id])->save();
-            $payroll->lines()->delete();
-            foreach ($this->calculator->lines($month) as $line) {
-                $payroll->lines()->create($line);
-            }
-        });
+        $this->calculateFor($payroll, $month, $request->user());
 
         return response()->json(['data' => $this->present($request, $payroll->fresh())]);
     }
@@ -82,16 +94,136 @@ class PayrollController extends Controller
     {
         Gate::authorize('permission', 'salaries.approve');
         $payroll = $this->find($request);
-        if ($payroll->status !== Payroll::DRAFT) {
-            throw ValidationException::withMessages(['month' => 'Only a draft payroll can be approved; this one is '.strtolower($payroll->status).'.']);
+        if (! in_array($payroll->status, [Payroll::DRAFT, Payroll::PENDING], true)) {
+            throw ValidationException::withMessages(['month' => 'Only a payroll waiting for approval can be approved; this one is '.strtolower($payroll->status).'.']);
         }
         if (! $payroll->lines()->exists()) {
             throw ValidationException::withMessages(['month' => 'There is nobody in this payroll to approve.']);
         }
 
-        $payroll->update(['status' => Payroll::APPROVED, 'approved_at' => now(), 'approved_by' => $request->user()->id]);
+        $payroll->fill(['status' => Payroll::APPROVED, 'approved_at' => now(), 'approved_by' => $request->user()->id, 'returned_at' => null, 'returned_by' => null, 'return_reason' => null]);
+        $payroll->record('Approved - figures locked', $request->user());
+        $payroll->save();
+        $this->tell($this->payers(), 'payroll-approved', 'Payroll approved: '.self::label($payroll->month), 'Approved by '.$request->user()->name.'. Record the payment once the bank transfer is made.', $payroll);
 
         return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    /** Works the month out from the records and saves it as a draft. */
+    public function calculateFor(Payroll $payroll, string $month, ?User $user): void
+    {
+        DB::transaction(function () use ($payroll, $month, $user) {
+            $payroll->fill(['month' => $month, 'status' => Payroll::DRAFT, 'calculated_at' => now(), 'calculated_by' => $user?->id]);
+            $payroll->record($payroll->exists ? 'Recalculated' : 'Calculated', $user);
+            $payroll->save();
+            $payroll->lines()->delete();
+            foreach ($this->calculator->lines($month) as $line) {
+                $payroll->lines()->create($line);
+            }
+        });
+    }
+
+    /** The accountant sends the draft to management. */
+    public function submit(Request $request): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.create');
+        $payroll = $this->find($request);
+        if ($payroll->status !== Payroll::DRAFT) {
+            throw ValidationException::withMessages(['month' => 'Only a draft payroll can be submitted; this one is '.strtolower($payroll->status).'.']);
+        }
+        $this->submitFor($payroll, $request->user());
+
+        return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    /** Draft -> Pending Approval, and management told. SADEED does it itself on the 24th. */
+    public function submitFor(Payroll $payroll, ?User $user): void
+    {
+        $payroll->fill(['status' => Payroll::PENDING, 'submitted_at' => now(), 'submitted_by' => $user?->id]);
+        $payroll->record('Submitted for approval', $user);
+        $payroll->save();
+        $lines = $payroll->lines()->get();
+        $this->tell(
+            $this->approvers(),
+            'payroll-approval',
+            'Payroll for '.self::label($payroll->month).' is waiting for your approval',
+            $lines->count().' employees · net pay '.number_format((float) $lines->sum('net'), 3).' OMR. Review it and approve, or return it with a reason.',
+            $payroll
+        );
+    }
+
+    /** Management sends it back for revision, saying why. */
+    public function sendBack(Request $request): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.approve');
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Say why the payroll is being returned.']);
+        $payroll = $this->find($request);
+        if ($payroll->status !== Payroll::PENDING) {
+            throw ValidationException::withMessages(['month' => 'Only a payroll waiting for approval can be returned.']);
+        }
+        $payroll->fill(['status' => Payroll::DRAFT, 'returned_at' => now(), 'returned_by' => $request->user()->id, 'return_reason' => $data['reason']]);
+        $payroll->record('Returned for revision', $request->user(), $data['reason']);
+        $payroll->save();
+        $back = User::query()->whereIn('id', array_filter([$payroll->submitted_by, $payroll->calculated_by]))->get();
+        $this->tell($back, 'payroll-returned', 'Payroll for '.self::label($payroll->month).' was returned', $request->user()->name.': '.$data['reason'], $payroll);
+
+        return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    /**
+     * An approved payroll opened again for an amendment before anything is
+     * paid: back to draft, so it is recalculated and approved again.
+     */
+    public function reopen(Request $request): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.approve');
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Say what needs amending.']);
+        $payroll = $this->find($request);
+        if ($payroll->status !== Payroll::APPROVED || $payroll->lines()->whereNotNull('salary_payment_id')->exists()) {
+            throw ValidationException::withMessages(['month' => 'Only an approved payroll with nothing paid yet can be amended.']);
+        }
+        $payroll->fill(['status' => Payroll::DRAFT, 'approved_at' => null, 'approved_by' => null]);
+        $payroll->record('Unlocked for amendment - needs approval again', $request->user(), $data['reason']);
+        $payroll->save();
+
+        return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    /** One salary left out of payment, with the reason - until it is released. */
+    public function hold(Request $request): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.pay');
+        $data = $request->validate([
+            'lineId' => ['required', 'integer'],
+            'reason' => ['required', 'string', 'max:500'],
+        ], ['reason.required' => 'A reason is required to hold a salary.']);
+        [$payroll, $line] = $this->payableLine($request, $data['lineId']);
+        $line->update(['held_at' => now(), 'held_by' => $request->user()->id, 'hold_reason' => $data['reason']]);
+        $payroll->record('Salary held: '.$line->name, $request->user(), $data['reason']);
+        $payroll->save();
+
+        return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    public function release(Request $request): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.pay');
+        $data = $request->validate(['lineId' => ['required', 'integer']]);
+        [$payroll, $line] = $this->payableLine($request, $data['lineId']);
+        $line->update(['held_at' => null, 'held_by' => null, 'hold_reason' => null]);
+        $payroll->record('Salary released: '.$line->name, $request->user());
+        $payroll->save();
+
+        return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    /** The supporting document of a salary payment. */
+    public function document(Request $request, PayrollLine $line): StreamedResponse
+    {
+        Gate::authorize('permission', 'salaries.view');
+        abort_unless($line->payment_document && Storage::disk('local')->exists($line->payment_document), 404);
+
+        return Storage::disk('local')->download($line->payment_document, 'payroll-'.$line->payroll->month.'-payment'.'.'.pathinfo($line->payment_document, PATHINFO_EXTENSION));
     }
 
     /**
@@ -106,27 +238,62 @@ class PayrollController extends Controller
         Gate::authorize('permission', 'salaries.pay');
         $data = $request->validate([
             'paidOn' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-        ], ['paidOn.before_or_equal' => 'The paid date cannot be in the future.']);
+            'bankAccountId' => ['required', 'integer', 'exists:firm_bank_accounts,id'],
+            'reference' => ['required', 'string', 'max:80'],
+            'lineIds' => ['sometimes', 'array'],
+            'lineIds.*' => ['integer'],
+            'document' => ['sometimes', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ], [
+            'paidOn.before_or_equal' => 'The paid date cannot be in the future.',
+            'bankAccountId.required' => 'Choose the bank account the salaries were paid from.',
+            'reference.required' => 'Enter the bank transfer reference.',
+        ]);
         $payroll = $this->find($request);
-        if ($payroll->status !== Payroll::APPROVED) {
+        if (! in_array($payroll->status, [Payroll::APPROVED, Payroll::PARTIALLY_PAID], true)) {
             throw ValidationException::withMessages(['month' => $payroll->status === Payroll::PAID
                 ? 'This payroll has already been paid.'
                 : 'The payroll has to be approved before it is paid.']);
         }
 
-        DB::transaction(function () use ($payroll, $data, $request) {
-            $payroll->update(['status' => Payroll::PAID, 'paid_on' => $data['paidOn'], 'paid_at' => now(), 'paid_by' => $request->user()->id]);
-            foreach ($payroll->lines()->whereNull('separate_salary_id')->get() as $line) {
-                $this->paySalary($payroll, $line, $data['paidOn'], $request->user());
+        // The salaries still to pay, and not held; only those chosen, if any were.
+        $due = $payroll->lines()->whereNull('separate_salary_id')->whereNull('salary_payment_id')->whereNull('held_at')
+            ->when($request->has('lineIds'), fn ($q) => $q->whereIn('id', $data['lineIds'] ?? []))->get();
+        if ($due->isEmpty()) {
+            throw ValidationException::withMessages(['lineIds' => 'There is no salary to pay: every one chosen is paid already or held.']);
+        }
+
+        $account = FirmBankAccount::query()->findOrFail($data['bankAccountId']);
+        $document = $request->file('document')?->store('payroll/'.$payroll->month, 'local');
+
+        DB::transaction(function () use ($payroll, $data, $request, $due, $account, $document) {
+            foreach ($due as $line) {
+                $this->paySalary($payroll, $line, $data['paidOn'], $request->user(), $account, $data['reference']);
+                $line->update(['paid_on' => $data['paidOn'], 'bank_account_id' => $account->id, 'payment_reference' => $data['reference'], 'payment_document' => $document]);
             }
+            $left = $payroll->lines()->whereNull('separate_salary_id')->whereNull('salary_payment_id')->exists();
+            $payroll->fill([
+                'status' => $left ? Payroll::PARTIALLY_PAID : Payroll::PAID,
+                'paid_on' => $data['paidOn'],
+                'paid_at' => now(),
+                'paid_by' => $request->user()->id,
+            ]);
+            $payroll->record('Payment recorded: '.$due->count().' '.($due->count() === 1 ? 'salary' : 'salaries').', '.number_format((float) $due->sum('net'), 3).' OMR', $request->user(), $account->bank_name.' · '.$data['reference']);
+            $payroll->save();
         });
+
+        // Each employee paid is told their salary is in the bank.
+        $label = self::label($payroll->month);
+        foreach ($due as $line) {
+            $users = User::query()->where('employee_id', $line->employee_id)->get();
+            Notice::send($users, 'salary-deposited', 'Your salary for '.$label.' has been deposited', 'Net pay '.number_format((float) $line->net, 3).' OMR, paid on '.CarbonImmutable::parse($data['paidOn'])->format('d M Y').'. Your payslip is in My Profile › Salaries.', '/my-profile');
+        }
 
         return response()->json(['data' => $this->present($request, $payroll->fresh())]);
     }
 
     /* ---------------------------------------------------------- paying */
 
-    private function paySalary(Payroll $payroll, PayrollLine $line, string $paidOn, User $user): void
+    private function paySalary(Payroll $payroll, PayrollLine $line, string $paidOn, User $user, FirmBankAccount $account, string $reference): void
     {
         $other = array_filter([
             $line->sick_leave > 0 ? 'Sick leave '.number_format($line->sick_leave, 3) : null,
@@ -147,7 +314,9 @@ class PayrollController extends Controller
             'administrative_reason' => $other ? mb_substr(implode('; ', $other), 0, 255) : null,
             'status' => SalaryPayment::PENDING,
             'payment_date' => $paidOn,
-            'payment_reference' => 'Payroll '.$payroll->month,
+            'payment_reference' => $reference,
+            // As payment forms name it, so Bank Transactions finds the account.
+            'bank_account' => $account->bank_name.' — •••• '.substr(preg_replace('/\D/', '', (string) $account->account_number), -4),
             'paid_by' => $user->id,
         ]);
         $salary->transfer();
@@ -177,19 +346,56 @@ class PayrollController extends Controller
 
     private function present(Request $request, Payroll $payroll): array
     {
-        $payroll->load(['calculator', 'approver', 'payer']);
+        $payroll->load(['calculator', 'approver', 'payer', 'submitter', 'returner']);
         $lines = PayrollLine::where('payroll_id', $payroll->id)->visibleTo($request->user())
-            ->with(['separateSalary', 'salaryPayment'])->orderBy('employee_id')->get()
+            ->with(['separateSalary', 'salaryPayment', 'bankAccount', 'holder'])->orderBy('employee_id')->get()
             ->map(fn (PayrollLine $line) => self::shapeLine($line));
 
-        return $this->shape($payroll->month, $payroll, $lines);
+        return $this->shape($payroll->month, $payroll, $lines, $request);
     }
 
-    private function shape(string $month, ?Payroll $payroll, $lines): array
+    private function shape(string $month, ?Payroll $payroll, $lines, ?Request $request = null): array
     {
         $sum = fn (string $key) => round($lines->sum($key), 3);
+        $previous = $this->previousMonth($month, $request);
+        $lines = $lines->map(function (array $line) use ($previous) {
+            $before = $previous['lines'][$line['employeeId']] ?? null;
+            $line['previousNet'] = $before['net'] ?? null;
+            $line['netChange'] = $before ? round($line['net'] - $before['net'], 3) : null;
+            $line['changeReasons'] = $before ? self::changeReasons($line, $before) : ($previous['exists'] ? ['New in this payroll'] : []);
+
+            return $line;
+        });
+        // To pay: neither paid by this payroll nor on its own.
+        $open = $lines->filter(fn ($line) => ! $line['separateSalary'] && ! $line['salaryNo']);
+        $paidCount = $lines->count() - $open->count();
 
         return [
+            'submittedAt' => $payroll?->submitted_at?->toIso8601String(),
+            'submittedBy' => $payroll?->submitter?->name,
+            'returnedAt' => $payroll?->returned_at?->toIso8601String(),
+            'returnedBy' => $payroll?->returner?->name,
+            'returnReason' => $payroll?->return_reason,
+            'history' => array_reverse($payroll?->history ?? []),
+            // Unpaid, Partially Paid or Fully Paid, by the salaries paid.
+            'payment' => [
+                'state' => ! in_array($payroll?->status, [Payroll::PARTIALLY_PAID, Payroll::PAID], true) ? 'Unpaid' : ($open->isEmpty() ? 'Fully Paid' : 'Partially Paid'),
+                'paid' => $paidCount,
+                'toPay' => $open->filter(fn ($line) => ! $line['held'])->count(),
+                'held' => $open->filter(fn ($line) => $line['held'])->count(),
+                'paidNet' => round($lines->filter(fn ($line) => $line['salaryNo'] || $line['separateSalary'])->sum('net'), 3),
+                'openNet' => round($open->sum('net'), 3),
+            ],
+            'checks' => $this->checks($lines),
+            'previous' => [
+                'month' => $previous['month'],
+                'label' => self::label($previous['month']),
+                'exists' => $previous['exists'],
+                'employees' => $previous['employees'],
+                'gross' => $previous['gross'],
+                'deductions' => $previous['deductions'],
+                'net' => $previous['net'],
+            ],
             'month' => $month,
             'label' => self::label($month),
             'status' => $payroll?->status ?? self::NOT_CALCULATED,
@@ -248,7 +454,146 @@ class PayrollController extends Controller
             'separateSalary' => $separate,
             // The salary the payroll paid.
             'salaryNo' => $line->relationLoaded('salaryPayment') ? $line->salaryPayment?->salary_no : null,
+            'held' => $line->held_at !== null,
+            'holdReason' => $line->hold_reason,
+            'heldBy' => $line->relationLoaded('holder') ? $line->holder?->name : null,
+            'heldAt' => $line->held_at?->toIso8601String(),
+            'paidOn' => $line->paid_on?->format('Y-m-d'),
+            'paymentReference' => $line->payment_reference,
+            'bankAccount' => $line->relationLoaded('bankAccount') && $line->bankAccount ? $line->bankAccount->bank_name.' · '.substr((string) $line->bankAccount->account_number, -4) : null,
+            'hasDocument' => (bool) $line->payment_document,
         ];
+    }
+
+    /* ---------------------------------------------------- checks & comparison */
+
+    /**
+     * What should be looked at before the payroll is approved and paid:
+     * missing bank details, people who have left, deductions that are
+     * unusually large, nothing (or less than nothing) to pay, a salary
+     * already paid on its own, and big changes from last month.
+     *
+     * @return list<array{level:string, kind:string, employeeId:int, name:string, text:string}>
+     */
+    private function checks(Collection $lines): array
+    {
+        $employees = Employee::query()->whereIn('id', $lines->pluck('employeeId'))->get()->keyBy('id');
+        $out = [];
+        $add = function (string $level, string $kind, array $line, string $text) use (&$out) {
+            $out[] = ['level' => $level, 'kind' => $kind, 'employeeId' => $line['employeeId'], 'name' => $line['name'], 'text' => $text];
+        };
+        foreach ($lines as $line) {
+            $employee = $employees[$line['employeeId']] ?? null;
+            if ($employee && ($employee->salary_payment_method ?? 'Bank Transfer') === 'Bank Transfer' && ! $employee->iban && ! $employee->account_number) {
+                $add('error', 'bank', $line, 'No bank account or IBAN on the employee record - the transfer cannot be made.');
+            }
+            if ($employee && $employee->status !== 'Active') {
+                $add('error', 'terminated', $line, 'The employee is '.strtolower((string) $employee->status).' - check they should be paid this month.');
+            } elseif (! empty($line['details']['leftInMonth'])) {
+                $add('warning', 'terminated', $line, 'Leaves during the month - paid for '.$line['daysWorked'].' of '.$line['daysInMonth'].' days.');
+            }
+            if ($line['net'] <= 0) {
+                $add('error', 'net', $line, 'Net pay is '.number_format($line['net'], 3).' OMR - nothing to transfer.');
+            } elseif ($line['gross'] > 0 && $line['deductions'] > $line['gross'] * 0.5) {
+                $add('warning', 'deductions', $line, 'Deductions are '.round($line['deductions'] / $line['gross'] * 100).'% of gross pay.');
+            }
+            if ($line['separateSalary']) {
+                $add('info', 'duplicate', $line, 'This month\'s salary was already prepared on its own ('.($line['separateSalary']['reference'] ?? 'salary').') - the payroll will not pay it again.');
+            }
+            if ($line['previousNet'] !== null && $line['previousNet'] > 0 && abs($line['netChange']) > $line['previousNet'] * 0.2) {
+                $add('warning', 'change', $line, 'Net pay '.($line['netChange'] > 0 ? 'up' : 'down').' '.number_format(abs($line['netChange']), 3).' OMR on last month'.($line['changeReasons'] ? ' ('.implode(', ', $line['changeReasons']).')' : '').'.');
+            }
+        }
+
+        return $out;
+    }
+
+    /** Last month's payroll, as saved: its totals and each employee's figures. */
+    private function previousMonth(string $month, ?Request $request): array
+    {
+        $prev = CarbonImmutable::parse($month.'-01')->subMonth()->format('Y-m');
+        $payroll = Payroll::where('month', $prev)->first();
+        $lines = $payroll
+            ? PayrollLine::where('payroll_id', $payroll->id)
+                ->when($request, fn ($q) => $q->visibleTo($request->user()))
+                ->get()
+            : collect();
+
+        return [
+            'month' => $prev,
+            'exists' => (bool) $payroll,
+            'employees' => $lines->count(),
+            'gross' => round((float) $lines->sum('gross'), 3),
+            'deductions' => round((float) $lines->sum('deductions'), 3),
+            'net' => round((float) $lines->sum('net'), 3),
+            'lines' => $lines->mapWithKeys(fn (PayrollLine $line) => [$line->employee_id => [
+                'net' => (float) $line->net, 'gross' => (float) $line->gross, 'basic' => (float) $line->basic,
+                'allowances' => (float) $line->allowances, 'deductions' => (float) $line->deductions, 'daysWorked' => $line->days_worked,
+                'loan' => (float) $line->loan, 'advance' => (float) $line->advance, 'penalties' => (float) $line->penalties,
+                'leave' => (float) $line->sick_leave + (float) $line->unpaid_leave,
+            ]])->all(),
+        ];
+    }
+
+    /** Why an employee's pay differs from last month, in a few words. */
+    private static function changeReasons(array $line, array $before): array
+    {
+        $why = [];
+        $moved = fn (float $now, float $then) => abs($now - $then) >= 0.001;
+        if ($moved($line['basic'], $before['basic'])) {
+            $why[] = $line['daysWorked'] !== $before['daysWorked'] ? 'days paid '.$before['daysWorked'].' → '.$line['daysWorked'] : 'basic salary changed';
+        }
+        if ($moved($line['allowances'], $before['allowances'])) {
+            $why[] = 'allowances changed';
+        }
+        if ($moved($line['loan'], $before['loan'])) {
+            $why[] = 'loan installment';
+        }
+        if ($moved($line['advance'], $before['advance'])) {
+            $why[] = 'salary advance';
+        }
+        if ($moved($line['penalties'], $before['penalties'])) {
+            $why[] = 'penalties';
+        }
+        if ($moved($line['sickLeave'] + $line['unpaidLeave'], $before['leave'])) {
+            $why[] = 'leave deductions';
+        }
+
+        return $why;
+    }
+
+    /* ---------------------------------------------------------- notices */
+
+    /** Everybody who may approve the payroll. */
+    private function approvers(): Collection
+    {
+        return User::query()->with('employee')->get()->filter(fn (User $user) => Access::allows($user, 'salaries.approve'))->values();
+    }
+
+    /** Everybody who records its payment. */
+    private function payers(): Collection
+    {
+        return User::query()->with('employee')->get()->filter(fn (User $user) => Access::allows($user, 'salaries.pay'))->values();
+    }
+
+    private function tell(Collection $users, string $kind, string $title, string $body, Payroll $payroll): void
+    {
+        Notice::send($users, $kind, $title, $body, '/payroll?month='.$payroll->month);
+    }
+
+    /** The payroll and one line of it that can still be paid (or held). */
+    private function payableLine(Request $request, int $lineId): array
+    {
+        $payroll = $this->find($request);
+        if (! in_array($payroll->status, [Payroll::APPROVED, Payroll::PARTIALLY_PAID], true)) {
+            throw ValidationException::withMessages(['month' => 'A salary can be held or released once the payroll is approved and before it is paid.']);
+        }
+        $line = $payroll->lines()->whereKey($lineId)->first();
+        if (! $line || $line->isSettled()) {
+            throw ValidationException::withMessages(['lineId' => 'This salary is already paid.']);
+        }
+
+        return [$payroll, $line];
     }
 
     /* --------------------------------------------------------- helpers */

@@ -16,6 +16,35 @@ import {
 } from "@/lib/notifications/expiryAlerts";
 import { employeeDocumentAlerts } from "@/pages/employees/employeeData";
 import { highRiskInvoiceAlerts } from "@/pages/employees/entitlementData";
+import { noticesApi } from "@/lib/api/modules/payroll";
+
+/** How often the server's notices are looked for again. */
+const NOTICE_MINUTES = 2;
+
+/** The signed-in person's notices from the server (payroll approval, salary deposited). */
+function useNotices() {
+  const [notices, setNotices] = useState([]);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      noticesApi
+        .list()
+        .then((list) => live && setNotices(list || []))
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, NOTICE_MINUTES * 60 * 1000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, []);
+  const readAll = () => {
+    if (!notices.some((one) => !one.read)) return;
+    setNotices((now) => now.map((one) => ({ ...one, read: true })));
+    noticesApi.readAll().catch(() => {});
+  };
+  return { notices, readAll };
+}
 
 /** How often the reminder sounds while anything is still unread. */
 const REMINDER_MINUTES = 10;
@@ -79,15 +108,29 @@ export default function NotificationBell() {
   const risky = highRiskInvoiceAlerts().sort((a, b) =>
     b.expiryDate.localeCompare(a.expiryDate)
   );
-  const alerts = [...risky, ...expiring];
+  const { notices, readAll } = useNotices();
+  // What SADEED told this person - newest first, above everything else.
+  const told = notices.map((one) => ({
+    id: "notice:" + one.id,
+    title: one.title,
+    detail: one.body || "",
+    expiryDate: (one.createdAt || "").slice(0, 10),
+    state: one.read ? "read" : "new",
+    status: one.kind === "salary-deposited" ? "Salary" : one.kind.startsWith("payroll") ? "Payroll" : "Notice",
+    href: one.href || "/",
+    notice: true,
+    read: one.read,
+  }));
+  const alerts = [...told, ...risky, ...expiring];
   const [readIds, setReadIds] = useState(readAlertIds);
   const [open, setOpen] = useState(false);
 
-  const unread = alerts.filter((alert) => !readIds.includes(alert.id));
+  const unread = alerts.filter((alert) => (alert.notice ? !alert.read : !readIds.includes(alert.id)));
   const hasUnread = unread.length > 0;
 
   const markAllRead = () => {
-    const ids = [...new Set([...readIds, ...alerts.map((a) => a.id)])];
+    readAll();
+    const ids = [...new Set([...readIds, ...alerts.filter((a) => !a.notice).map((a) => a.id)])];
     setReadIds(ids);
     writeAlertIds(ids);
   };
@@ -147,7 +190,7 @@ export default function NotificationBell() {
         className="max-h-96 w-80 overflow-y-auto bg-white p-0"
       >
         <p className="border-b px-4 py-3 text-sm font-semibold text-primary">
-          {risky.length ? "Alerts" : "Expiry Alerts"}
+          {risky.length || told.length ? "Alerts" : "Expiry Alerts"}
           <span className="ms-1 font-normal text-muted-foreground">
             ({alerts.length})
           </span>
@@ -155,7 +198,7 @@ export default function NotificationBell() {
 
         {alerts.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-            Nothing is expiring.
+            No alerts.
           </p>
         ) : (
           alerts.map((alert) => (
@@ -173,16 +216,20 @@ export default function NotificationBell() {
                 <span className="text-muted-foreground">
                   {alert.expiryDate}
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-red-600">
+                <span className={cn("inline-flex items-center gap-1.5 font-medium", alert.notice ? "text-blue-700" : "text-red-600")}>
                   {/* Hollow while it is only approaching, solid once it has
                       passed - the same two marks used in the client table. */}
                   <span
                     aria-hidden="true"
                     className={cn(
                       "h-2 w-2 shrink-0 rounded-full",
-                      alert.state === "expired"
-                        ? "bg-red-500"
-                        : "border-2 border-red-500"
+                      alert.notice
+                        ? alert.read
+                          ? "border-2 border-blue-600"
+                          : "bg-blue-600"
+                        : alert.state === "expired"
+                          ? "bg-red-500"
+                          : "border-2 border-red-500"
                     )}
                   />
                   {alert.status}

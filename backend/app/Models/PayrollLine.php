@@ -20,7 +20,23 @@ class PayrollLine extends Model
     {
         $money = array_fill_keys(['basic', ...Employee::ALLOWANCES, 'allowances', 'gross', ...self::DEDUCTIONS, 'deductions', 'net'], Money::class);
 
-        return [...$money, 'details' => 'array', 'days_in_month' => 'integer', 'days_worked' => 'integer'];
+        return [...$money, 'details' => 'array', 'days_in_month' => 'integer', 'days_worked' => 'integer', 'held_at' => 'datetime', 'paid_on' => 'date:Y-m-d'];
+    }
+
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(FirmBankAccount::class);
+    }
+
+    public function holder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'held_by');
+    }
+
+    /** Paid by this payroll, or on its own beforehand. */
+    public function isSettled(): bool
+    {
+        return $this->salary_payment_id !== null || $this->separate_salary_id !== null;
     }
 
     public function payroll(): BelongsTo

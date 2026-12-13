@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
 use App\Http\Controllers\Api\OffboardingController;
 use App\Http\Controllers\Api\PaymentRequestController;
+use App\Http\Controllers\Api\NoticeController;
 use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
 use App\Http\Controllers\Api\SalaryPaymentController;
@@ -282,6 +283,16 @@ Route::prefix('v1')->group(function () {
         Route::post('payroll/calculate', [PayrollController::class, 'calculate']);
         Route::post('payroll/approve', [PayrollController::class, 'approve']);
         Route::post('payroll/pay', [PayrollController::class, 'pay']);
+        Route::post('payroll/submit', [PayrollController::class, 'submit']);
+        Route::post('payroll/return', [PayrollController::class, 'sendBack']);
+        Route::post('payroll/reopen', [PayrollController::class, 'reopen']);
+        Route::post('payroll/hold', [PayrollController::class, 'hold']);
+        Route::post('payroll/release', [PayrollController::class, 'release']);
+        Route::get('payroll/lines/{line}/document', [PayrollController::class, 'document'])->whereNumber('line');
+
+        /* ---------------------------------------------------------- notices */
+        Route::get('notices', [NoticeController::class, 'index']);
+        Route::post('notices/read', [NoticeController::class, 'read']);
 
         /* -------------------------------------------------------- salaries */
         Route::get('salaries', [SalaryPaymentController::class, 'index']);
