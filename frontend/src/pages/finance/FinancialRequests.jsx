@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/shared/PageHeader";
+import FinancialRequestStages from "./FinancialRequestStages";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
@@ -90,7 +91,7 @@ const BRANCH_CHIP = ["bg-blue-50 text-blue-700", "bg-emerald-50 text-emerald-700
 
 /* --------------------------------------------------------------- columns */
 
-function requestColumn(court) {
+function requestColumn(court, onView) {
   return {
     key: "number",
     header: court ? "Request No." : "Request No. / Beneficiary",
@@ -102,7 +103,23 @@ function requestColumn(court) {
       <div className="flex items-center gap-3">
         <FileText className="size-6 shrink-0 text-primary/60" strokeWidth={1.5} aria-hidden="true" />
         <div className="min-w-0 space-y-0.5 leading-tight">
-          <p className="font-bold text-primary">{value}</p>
+          {/* The request number opens where the request stands (its stages),
+              in a pop-up - never a page of its own. */}
+          {value && onView ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onView(row);
+              }}
+              title="See the request's stages"
+              className="numeric-value font-bold text-record-link hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {value}
+            </button>
+          ) : (
+            <p className="font-bold text-primary">{value}</p>
+          )}
           {court ? (
             <>
               <p className="text-xs text-primary/80">{personLine(row.employee)}</p>
@@ -264,8 +281,8 @@ const approvedByColumn = {
  * A processed request that is not a court payment shows its own type and
  * leaves the case empty.
  */
-const courtColumns = (full) => [
-  requestColumn(true),
+const courtColumns = (full, onView) => [
+  requestColumn(true, onView),
   {
     key: "typeLabel",
     header: "Expense Type",
@@ -508,6 +525,8 @@ export default function FinancialRequests() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [open, setOpen] = useState(null); // an employee's request, in its workflow window
+  // A request whose number was clicked: its stages, in a pop-up.
+  const [viewing, setViewing] = useState(null);
   const [asking, setAsking] = useState(false);
 
   // Smart Request asks for the person signed in, as + Create does.
@@ -597,10 +616,10 @@ export default function FinancialRequests() {
   const court = filters.court && filters.court !== "all";
   const decided = filters.stage === "accounting";
   const columns = processed
-    ? courtColumns(true)
+    ? courtColumns(true, setViewing)
     : court
-      ? courtColumns(false)
-      : [requestColumn(false), typeColumn, amountColumn(decided), decided ? approvedByColumn : requestedByColumn];
+      ? courtColumns(false, setViewing)
+      : [requestColumn(false, setViewing), typeColumn, amountColumn(decided), decided ? approvedByColumn : requestedByColumn];
 
   const openRow = (row) => {
     if (row.link) {
@@ -758,6 +777,14 @@ export default function FinancialRequests() {
             filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
           />
 
+      <FinancialRequestStages
+        row={viewing}
+        onClose={() => setViewing(null)}
+        onOpen={(row) => {
+          setViewing(null);
+          openRow(row);
+        }}
+      />
       <RequestWorkflowDialog
         request={open}
         onClose={() => {
