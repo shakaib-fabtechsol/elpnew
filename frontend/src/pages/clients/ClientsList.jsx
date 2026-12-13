@@ -25,8 +25,7 @@ import ViewLink from "@/components/shared/ViewLink";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue } from "@/lib/money";
-import { clientsApi } from "@/lib/api/modules/clients";
-import { getToken } from "@/lib/api/client";
+import { keptClients, readClients } from "@/lib/clients/clientList";
 import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { cn } from "@/lib/utils";
 import ClientForm from "./ClientForm";
@@ -189,21 +188,14 @@ const WINDOWS = {
   invoices: InvoicesWindow,
 };
 
-/**
- * The client list as last read, kept for the visit - and only for the same
- * sign-in, so nobody signing in after someone else sees their list.
- */
-let kept = null;
-const keptList = () => (kept && kept.token === getToken() ? kept.list : null);
-
 export default function ClientsList() {
   const navigate = useNavigate();
   const location = useLocation();
   const adding = location.pathname === "/clients/create";
   // Opens on the list as it was last read, so coming back to Clients shows
   // the table at once; the fresh copy replaces it quietly when it arrives.
-  const [clients, setClients] = useState(() => keptList() || []);
-  const [status, setStatus] = useState(() => (keptList() ? "ready" : "loading"));
+  const [clients, setClients] = useState(() => keptClients() || []);
+  const [status, setStatus] = useState(() => (keptClients() ? "ready" : "loading"));
   // A window over the list: { client, kind: "contracts" | "legal" | "other" | "cases" | "invoices" }.
   const [listing, setListing] = useState(null);
   const [filters, setFilters] = useState({ status: "Active" });
@@ -212,11 +204,10 @@ export default function ClientsList() {
 
   const load = useCallback(async () => {
     // The loading state only when there is nothing to show yet.
-    const had = keptList();
+    const had = keptClients();
     if (!had) setStatus("loading");
     try {
-      const fresh = await clientsApi.list();
-      kept = { token: getToken(), list: fresh };
+      const fresh = await readClients();
       setClients(fresh);
       setStatus("ready");
     } catch {

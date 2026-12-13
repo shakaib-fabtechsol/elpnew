@@ -1,9 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ClientsContext } from "./context";
 import { clientRecords } from "@/pages/clients/clientRecords";
+import { readClientsAhead } from "./clientList";
 
 export default function ClientsProvider({ children }) {
   const [clients, setClients] = useState(clientRecords);
+  // The Clients table is read ahead in the background, so it opens ready.
+  useEffect(() => readClientsAhead(), []);
 
   const value = useMemo(
     () => ({
