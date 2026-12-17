@@ -24,7 +24,7 @@ import { managementApi } from "@/lib/api/modules/management";
 import { notify, notifyError } from "@/lib/api/notice";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { formatDate } from "../loanData";
-import { STAT_CARD } from "@/components/shared/StatCard";
+import { STAT_CARD, StatCards } from "@/components/shared/StatCard";
 
 /*
  * Employee Management beyond the day's log: where an employee stands, what
@@ -195,7 +195,7 @@ export function ManagementOverview({ employee, onOpen }) {
         action={<Standing value={page.standing} />}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StatCards>
         <Figure
           label="Last Evaluation"
           value={facts.lastScore != null ? facts.lastScore.toFixed(2) + " / 5" : "-"}
@@ -204,7 +204,7 @@ export function ManagementOverview({ employee, onOpen }) {
         <Figure label="Violations (12 Months)" value={facts.violations12m} note={facts.attendanceViolations12m ? facts.attendanceViolations12m + " about attendance" : "Upheld violations"} />
         <Figure label="Sick Leave (12 Months)" value={facts.sickDays12m + " days"} note={facts.sickLeaves12m + (facts.sickLeaves12m === 1 ? " sick leave taken" : " separate sick leaves")} />
         <Figure label="Development Actions" value={facts.openActions + " open"} note={facts.overdueActions ? facts.overdueActions + " overdue" : facts.completedActions12m + " completed this year"} />
-      </div>
+      </StatCards>
 
       <section className="space-y-3">
         <h3 className="text-base font-bold text-primary">What the Records Show</h3>

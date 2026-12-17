@@ -20,7 +20,7 @@ import { withRial } from "@/lib/money";
 
 import DateField from "@/components/shared/DateField";
 import { cn } from "@/lib/utils";
-import { STAT_CARD } from "@/components/shared/StatCard";
+import { STAT_CARD, StatCards } from "@/components/shared/StatCard";
 const executionActions = [];
 
 const columns = [
@@ -134,7 +134,7 @@ export default function Execution() {
       </Card>
 
       {/* Execution Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <StatCards>
         <div className={cn("text-center", STAT_CARD)}>
             <p className="text-xs text-muted-foreground">Total Amount</p>
             <p className="text-2xl font-bold text-primary">15,000.000 <Rial /></p>
@@ -147,7 +147,7 @@ export default function Execution() {
             <p className="text-xs text-muted-foreground">Pending</p>
             <p className="text-2xl font-bold text-amber-600">15,000.000 <Rial /></p>
         </div>
-      </div>
+      </StatCards>
 
       {/* Add Action Form */}
       {showForm && (

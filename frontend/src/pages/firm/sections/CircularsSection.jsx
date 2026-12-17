@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { PROFILE_ACTIONS } from "@/components/shared/profileContext";
-import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { cn } from "@/lib/utils";
 import {
   useCirculars,
@@ -528,7 +528,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
           actionsHost
         )}
 
-      <div className={STAT_GRID}>
+      <StatCards>
           <StatCard
             compact
             icon={ClipboardList}
@@ -563,7 +563,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
               active={view === "stats"}
             />
           )}
-      </div>
+      </StatCards>
 
       {/* Statistics: where acknowledgement stands, in place of the table. */}
       {canEdit && view === "stats" && (

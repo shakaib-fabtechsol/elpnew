@@ -22,6 +22,7 @@ import {
 import { canView, ROLES, SECTION_KEYS as K } from "@/lib/permissions";
 
 import { StatCard } from "@/components/shared/panels";
+import { StatCards } from "@/components/shared/StatCard";
 import {
   summaryStats,
   bottomSummary,
@@ -157,14 +158,14 @@ export default function Dashboard() {
 
               {/* Top summary cards */}
               {can(K.summary) && (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <StatCards>
                   <StatCard label="Active Cases" value={summaryStats.activeCases.value} previous={summaryStats.activeCases.previous} to={summaryStats.activeCases.to} icon={Scale} />
                   <StatCard label="Total Clients" value={summaryStats.totalClients.value} previous={summaryStats.totalClients.previous} to={summaryStats.totalClients.to} icon={Users} />
                   <StatCard label="Cases Received This Month" value={summaryStats.casesReceivedThisMonth.value} previous={summaryStats.casesReceivedThisMonth.previous} to={summaryStats.casesReceivedThisMonth.to} icon={Inbox} />
                   <StatCard label="New Cases This Month" value={summaryStats.newCasesThisMonth.value} previous={summaryStats.newCasesThisMonth.previous} to={summaryStats.newCasesThisMonth.to} icon={FilePlus} />
                   <StatCard label="Pending Invoices" value={summaryStats.pendingInvoices.value} previous={summaryStats.pendingInvoices.previous} to={summaryStats.pendingInvoices.to} icon={Receipt} />
                   <StatCard label="Outstanding Amount" value={summaryStats.outstandingAmount.value} previous={summaryStats.outstandingAmount.previous} to={summaryStats.outstandingAmount.to} icon={Wallet} format={money} />
-                </div>
+                </StatCards>
               )}
 
               <Pair>
@@ -226,12 +227,12 @@ export default function Dashboard() {
 
               {/* Bottom summary */}
               {can(K.bottomSummary) && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCards>
                   <StatCard label="Hearings This Month" value={bottomSummary.hearingsThisMonth.value} to={bottomSummary.hearingsThisMonth.to} />
                   <StatCard label="Judgments Issued" value={bottomSummary.judgmentsIssued.value} to={bottomSummary.judgmentsIssued.to} />
                   <StatCard label="Open Execution Files" value={bottomSummary.openExecutionFiles.value} to={bottomSummary.openExecutionFiles.to} />
                   <StatCard label="Overdue Tasks" value={bottomSummary.overdueTasks.value} to={bottomSummary.overdueTasks.to} />
-                </div>
+                </StatCards>
               )}
             </>
           ) : (

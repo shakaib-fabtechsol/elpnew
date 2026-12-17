@@ -1,3 +1,4 @@
+import { Children, useLayoutEffect, useRef, useState } from "react";
 import { CircleCheck, TrendingUp } from "lucide-react";
 import useShowLoading from "@/lib/useShowLoading";
 import { cn } from "@/lib/utils";
@@ -16,15 +17,19 @@ import { Bone } from "./TableStates";
  * drift apart from page to page.
  */
 
-/** The colour families a card can wear: icon tile, foot strip, note text. */
+/**
+ * The colour families a card can wear (SADEED, 16 Dec 2026: no plain white
+ * cards). Each card is lightly tinted in its own colour so it stands off the
+ * page; the icon tile and the foot strip sit on it in white.
+ */
 const TONES = {
-  blue: { tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600" },
-  green: { tile: "bg-emerald-50 text-emerald-600", strip: "bg-emerald-50/70", ink: "text-emerald-700", dot: "bg-emerald-600" },
-  purple: { tile: "bg-violet-50 text-violet-600", strip: "bg-violet-50/70", ink: "text-violet-700", dot: "bg-violet-600" },
-  orange: { tile: "bg-orange-50 text-orange-600", strip: "bg-orange-50/70", ink: "text-orange-700", dot: "bg-orange-500" },
-  amber: { tile: "bg-amber-50 text-amber-600", strip: "bg-amber-50/70", ink: "text-amber-700", dot: "bg-amber-500" },
-  red: { tile: "bg-red-50 text-red-600", strip: "bg-red-50/70", ink: "text-red-700", dot: "bg-red-600" },
-  slate: { tile: "bg-slate-100 text-slate-600", strip: "bg-slate-50", ink: "text-slate-700", dot: "bg-slate-400" },
+  blue: { card: "bg-blue-50 border-blue-100", hover: "hover:bg-blue-100/60", tile: "bg-white text-blue-600", strip: "bg-white/75", ink: "text-blue-700", dot: "bg-blue-600" },
+  green: { card: "bg-emerald-50 border-emerald-100", hover: "hover:bg-emerald-100/60", tile: "bg-white text-emerald-600", strip: "bg-white/75", ink: "text-emerald-700", dot: "bg-emerald-600" },
+  purple: { card: "bg-violet-50 border-violet-100", hover: "hover:bg-violet-100/60", tile: "bg-white text-violet-600", strip: "bg-white/75", ink: "text-violet-700", dot: "bg-violet-600" },
+  orange: { card: "bg-orange-50 border-orange-100", hover: "hover:bg-orange-100/60", tile: "bg-white text-orange-600", strip: "bg-white/75", ink: "text-orange-700", dot: "bg-orange-500" },
+  amber: { card: "bg-amber-50 border-amber-100", hover: "hover:bg-amber-100/60", tile: "bg-white text-amber-600", strip: "bg-white/75", ink: "text-amber-700", dot: "bg-amber-500" },
+  red: { card: "bg-red-50 border-red-100", hover: "hover:bg-red-100/60", tile: "bg-white text-red-600", strip: "bg-white/75", ink: "text-red-700", dot: "bg-red-600" },
+  slate: { card: "bg-[#EEF3F8] border-[#DCE5EE]", hover: "hover:bg-[#E3EBF3]", tile: "bg-white text-[#354F6B]", strip: "bg-white/75", ink: "text-slate-700", dot: "bg-slate-400" },
 };
 
 const toneOf =(tone) => TONES[tone] || TONES.slate;
@@ -43,13 +48,14 @@ const TILE_INK = {
 
 /**
  * SADEED's standard for statistical and summary cards, for a page that draws
- * its own card rather than a StatCard: 1px #E2E8F0 border, 10px corners,
- * white, 16px inside, no shadow. A pressable one turns #F8FAFC under the
- * pointer, and a chosen one takes a #354F6B border - the same 1px, so nothing
- * moves. Rows of them sit 12px apart (gap-3).
+ * its own card rather than a StatCard: a light SADEED-navy tint (never plain
+ * white), 1px border, 10px corners, 16px inside, no shadow, as tall as the
+ * row. A pressable one darkens a shade under the pointer, and a chosen one
+ * takes a #354F6B border - the same 1px, so nothing moves.
  */
-export const STAT_CARD = "rounded-[10px] border border-container-border bg-card p-4";
-export const STAT_CARD_PRESSABLE = "transition-colors hover:bg-[#F8FAFC] dark:hover:bg-muted/40";
+export const STAT_CARD =
+  "h-full rounded-[10px] border border-[#DCE5EE] bg-[#EEF3F8] p-4 dark:border-container-border dark:bg-card";
+export const STAT_CARD_PRESSABLE = "transition-colors hover:bg-[#E3EBF3] dark:hover:bg-muted/40";
 export const STAT_CARD_CHOSEN = "border-[#354F6B]";
 
 /**
@@ -97,14 +103,17 @@ export function StatCard({
   return (
     <div
       className={cn(
-        // SADEED's standard for statistical and summary cards: 1px #E2E8F0
-        // border, 10px corners, white, 16px inside, no shadow. The space
-        // between the figure and what is under it is 10% taller than it was.
-        // h-full: every card in a row stands as tall as the tallest.
-        "flex h-full w-full min-w-0 flex-col gap-7 rounded-[10px] border border-container-border bg-card p-4 transition-colors",
-        // Pressable: #F8FAFC under the pointer. Chosen: a #354F6B border, the
-        // same 1px, so nothing moves.
-        onClick && "hover:bg-[#F8FAFC] dark:hover:bg-muted/40",
+        // SADEED's standard for statistical and summary cards: lightly tinted
+        // in the card's colour (never plain white), 1px border, 10px corners,
+        // 16px inside, no shadow. h-full: every card in a row stands as tall
+        // as the tallest.
+        "flex h-full w-full min-w-0 flex-col gap-7 rounded-[10px] border p-4 transition-colors",
+        colours.card,
+        "dark:border-container-border dark:bg-card",
+        // Pressable: a shade darker under the pointer. Chosen: a #354F6B
+        // border, the same 1px, so nothing moves.
+        onClick && colours.hover,
+        onClick && "dark:hover:bg-muted/40",
         active && "border-[#354F6B]",
         compact && "gap-1.5",
         compact && !note && !tiles && "justify-center",
@@ -191,7 +200,7 @@ export function StatCard({
                   "min-w-0 px-0.5 text-center",
                   // The same 1px border at rest and when chosen, so nothing moves.
                   tile.onClick &&
-                    "rounded-md border border-transparent transition-colors hover:bg-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "rounded-md border border-transparent transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   tile.active && "border-[#354F6B] bg-white"
                 )}
               >
@@ -227,15 +236,63 @@ export function StatCard({
 }
 
 /**
- * The one grid every row of summary cards stands in (SADEED, 14 Dec 2026):
- * five columns on a desktop whatever the number of cards, so a card is the
- * same width on every page - a page with fewer cards leaves the rest of the
- * row empty rather than stretching its cards. Three, two and one a row as
- * the screen narrows.
+ * The one row every set of summary cards stands in (SADEED, 15-16 Dec 2026):
+ * the cards share the full width of the page equally, however many there
+ * are, with no empty space on the right. Where they do not all fit side by
+ * side (no card narrower than 220px) they wrap into balanced rows - five
+ * cards as three and two, six as three and three - each row still filling
+ * the width. Every card in the set is equally tall.
  */
-export const STAT_GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
+const MIN_CARD = 220;
+const GAP = 12;
 
-// eslint-disable-next-line no-unused-vars -- count is kept so existing callers stay valid
-export function StatCards({ count, className, children }) {
-  return <div className={cn(STAT_GRID, className)}>{children}</div>;
+export function StatCards({ className, children }) {
+  const ref = useRef(null);
+  const count = Children.toArray(children).length;
+  const [fitted, setPerRow] = useState(count);
+  // A card that has just come or gone is counted before the row is measured again.
+  const perRow = Math.max(1, Math.min(fitted, count));
+
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row) return undefined;
+    const fit = () => {
+      const fits = Math.max(1, Math.floor((row.clientWidth + GAP) / (MIN_CARD + GAP)));
+      const rows = Math.ceil(count / Math.min(count, fits));
+      setPerRow(Math.max(1, Math.ceil(count / rows)));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(row);
+    return () => watch.disconnect();
+  }, [count]);
+
+  // Rows of equal height on a grid wide enough that both a full row and the
+  // shorter last row divide it evenly: five cards as three and two stand on
+  // six columns, the first three spanning two each, the last two three each.
+  const rows = Math.ceil(count / perRow);
+  const lastRow = count - (rows - 1) * perRow;
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const columns = (perRow * lastRow) / gcd(perRow, lastRow);
+  let index = 0;
+
+  return (
+    <div
+      ref={ref}
+      data-stat-cards=""
+      className={cn("grid auto-rows-fr gap-3", className)}
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    >
+      {Children.map(children, (child) => {
+        if (!child) return child;
+        const inLastRow = index++ >= (rows - 1) * perRow;
+        const span = columns / (inLastRow ? lastRow : perRow);
+        return (
+          <div className="flex min-w-0 [&>*]:grow" style={{ gridColumn: `span ${span} / span ${span}` }}>
+            {child}
+          </div>
+        );
+      })}
+    </div>
+  );
 }

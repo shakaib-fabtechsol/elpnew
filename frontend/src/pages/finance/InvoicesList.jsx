@@ -25,7 +25,7 @@ import {
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
-import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { api } from "@/lib/api/client";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { money } from "@/lib/money";
@@ -368,7 +368,7 @@ export default function InvoicesList() {
     <div className="space-y-4">
       <PageHeader icon={Receipt} title="Invoices" note="Manage billing and invoices." />
 
-      <div className={STAT_GRID}>
+      <StatCards>
         {VIEWS.map((card) => {
           const { count, sum } = total(card.key);
           return (
@@ -385,7 +385,7 @@ export default function InvoicesList() {
             />
           );
         })}
-      </div>
+      </StatCards>
 
       <DataTable
         // Each card keeps its own columns, and what was turned on or off in it.

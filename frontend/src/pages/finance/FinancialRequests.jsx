@@ -26,7 +26,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import FinancialRequestStages from "./FinancialRequestStages";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
-import { StatCard, STAT_GRID } from "@/components/shared/StatCard";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -676,7 +676,7 @@ export default function FinancialRequests() {
       {/* The client's sheet: Court Expenses first, then Pending Approval,
           Accounting Review and Processed Requests - all one size, and Court
           Expenses with its total beside the count (the client, 10 Dec). */}
-      <div className={STAT_GRID}>
+      <StatCards>
         <StatCard
           icon={Gavel}
           tone="purple"
@@ -752,7 +752,7 @@ export default function FinancialRequests() {
           active={isOnly("stage", "processed")}
           status={status}
         />
-      </div>
+      </StatCards>
 
       <DataTable
             columns={columns}

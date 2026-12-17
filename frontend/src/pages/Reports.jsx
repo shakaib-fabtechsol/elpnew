@@ -17,7 +17,7 @@ import {
 
 import DateField from "@/components/shared/DateField";
 import { cn } from "@/lib/utils";
-import { STAT_CARD } from "@/components/shared/StatCard";
+import { STAT_CARD, StatCards } from "@/components/shared/StatCard";
 const reportTypes = [
   {
     id: 1,
@@ -203,7 +203,7 @@ export default function Reports() {
           <CardTitle className="text-base">Report Statistics</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <StatCards>
             <div className={cn("text-center", STAT_CARD)}>
               <p className="text-2xl font-bold text-primary">156</p>
               <p className="text-xs text-muted-foreground">Reports Generated</p>
@@ -220,7 +220,7 @@ export default function Reports() {
               <p className="text-2xl font-bold text-primary">PDF</p>
               <p className="text-xs text-muted-foreground">Export Format</p>
             </div>
-          </div>
+          </StatCards>
         </CardContent>
       </Card>
     </div>

@@ -638,7 +638,7 @@ export function CasesWindow({ client, onClose }) {
   const heading = "Cases – " + client.name;
   return (
     <ClientWindow open onClose={onClose} wide icon={Folder} title={heading} subtitle={"Client Code: " + client.clientNo}>
-      <StatCards count={4} className="xl:grid-cols-[2fr_1fr_1fr_1.5fr]">
+      <StatCards>
         <StatCard
           icon={Briefcase}
           tone="blue"
