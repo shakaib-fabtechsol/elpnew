@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import ProfileLayout from "@/components/shared/ProfileLayout";
-import { clientsApi } from "@/lib/api/modules/clients";
 import { notify } from "@/lib/api/notice";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -19,6 +18,7 @@ import { PaperAvatar } from "@/components/shared/SidebarLogos";
 import { keptClients, pictureOf, readClients } from "@/lib/clients/clientList";
 import { InlineWindows } from "@/lib/clients/context";
 import ClientForm from "./ClientForm";
+import ClientStatusDialog from "./ClientStatusDialog";
 import {
   CasesWindow,
   ContractsWindow,
@@ -80,26 +80,12 @@ export default function ClientPage() {
   const select = (key) =>
     setQuery(key === "info" ? {} : { section: key }, { replace: true });
 
-  // Make Inactive / Make Active, at the end of the page's title row.
-  const [busy, setBusy] = useState(false);
-  const setStatus = async (status) => {
-    setBusy(true);
-    try {
-      {
-        const saved = await clientsApi.update(Number(id), { status });
-        setClient((was) => ({ ...was, ...saved }));
-      }
-      notify(
-        status === "Inactive"
-          ? "The client is now inactive."
-          : "The client is active again.",
-        "success",
-      );
-    } catch (error) {
-      notify(error?.message || "The status could not be changed.");
-    } finally {
-      setBusy(false);
-    }
+  // Make Inactive / Make Active, at the end of the page's title row: checked,
+  // with a reason, and kept in the client's status history (Part II 7.1, 7.2).
+  const [changingStatus, setChangingStatus] = useState(false);
+  const statusChanged = (saved) => {
+    setClient((was) => ({ ...was, ...saved }));
+    notify(saved.status === "Inactive" ? "The client is now inactive." : "The client is active again.", "success");
   };
 
   const Window = section.window;
@@ -109,14 +95,7 @@ export default function ClientPage() {
       note="Client details, documents, cases and invoices"
       action={
         client && (
-          <Button
-            type="button"
-            variant="cancel"
-            disabled={busy}
-            onClick={() =>
-              setStatus(client.status === "Active" ? "Inactive" : "Active")
-            }
-          >
+          <Button type="button" variant="cancel" onClick={() => setChangingStatus(true)}>
             {client.status === "Active" ? "Make Inactive" : "Make Active"}
           </Button>
         )
@@ -171,6 +150,12 @@ export default function ClientPage() {
           }
         />
       )}
+      <ClientStatusDialog
+        client={client}
+        open={changingStatus}
+        onClose={() => setChangingStatus(false)}
+        onChanged={statusChanged}
+      />
     </ProfileLayout>
   );
 }

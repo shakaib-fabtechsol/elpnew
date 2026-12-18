@@ -87,13 +87,47 @@ class ClientController extends Controller
         Gate::authorize('manage');
         $data = $request->validate($this->rules($request, $client));
         $columns = $this->columns($data);
+        $changing = array_key_exists('status', $data) && $data['status'] !== $client->status;
+        if ($changing) {
+            // Made inactive or active again only with a reason, kept with who and when (Part II 7.1, 7.2).
+            $reason = trim((string) $request->input('statusReason', ''));
+            if ($reason === '') {
+                throw ValidationException::withMessages(['statusReason' => 'Give the reason for '.($data['status'] === 'Inactive' ? 'deactivating' : 'reactivating').' this client.']);
+            }
+        }
         if (array_key_exists('status', $data)) {
             $columns['status'] = $data['status'];
             $columns['inactive_since'] = $data['status'] === 'Inactive' ? ($client->inactive_since ?? now()->format('Y-m-d')) : null;
         }
-        $client->update($columns);
+        DB::transaction(function () use ($client, $columns, $changing, $data, $request) {
+            if ($changing) {
+                $client->statusEvents()->create([
+                    'from_status' => $client->status,
+                    'to_status' => $data['status'],
+                    'reason' => trim((string) $request->input('statusReason')),
+                    'warnings' => $data['status'] === 'Inactive' ? $client->openCommitments() : null,
+                    'user_id' => $request->user()->id,
+                    'by_name' => $request->user()->name,
+                ]);
+            }
+            $client->update($columns);
+        });
 
         return new ClientResource($client->load(['documents', 'contracts.document', 'firmBankAccount', 'invoices']));
+    }
+
+    /**
+     * Before a client is made inactive (Part II 7.1): what is still open for
+     * them, to warn of, and their status history (7.2).
+     *
+     *   { open: [{ key, label, count, detail }], history: [{ from, to, reason, by, at }] }
+     */
+    public function statusCheck(Client $client): JsonResponse
+    {
+        return response()->json(['data' => [
+            'open' => $client->openCommitments(),
+            'history' => $client->statusEvents()->get()->map->toRow()->all(),
+        ]]);
     }
 
     public function destroy(Client $client): JsonResponse

@@ -49,6 +49,8 @@ export const clientsApi = {
   nextNumber: async () => (await api("clients/next-number")).data.clientNo,
   create: async (body) => (await api("clients", { method: "POST", body })).data,
   update: async (id, body) => (await api("clients/" + id, { method: "PATCH", body })).data,
+  // Before Make Inactive: what is still open, and the status history (Part II 7.1, 7.2).
+  statusCheck: async (id) => (await api("clients/" + id + "/status-check")).data,
   cancel: (id) => api("clients/" + id, { method: "DELETE" }),
   conflictCheck: async (body) => (await api("clients/conflict-check", { method: "POST", body })).data,
   readPaper: async (file, typeKey) =>

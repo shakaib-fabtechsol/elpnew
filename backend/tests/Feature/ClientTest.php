@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\User;
 use App\Models\FirmBankAccount;
 use App\Services\Documents\Standard\TextExtractor;
 use Database\Seeders\ClientInvoiceSeeder;
@@ -179,14 +180,48 @@ class ClientTest extends ApiTestCase
             ->assertJsonPath('data.invoiceTotals.unpaidAmount', 4200);
     }
 
-    public function test_a_client_can_be_made_inactive(): void
+    public function test_a_client_can_be_made_inactive_only_with_a_reason_kept_in_its_history(): void
     {
         $id = $this->as('admin')->postJson($this->api('clients'), $this->company())->json('data.id');
+
+        // Part II 7.1: no reason, no change.
         $this->as('admin')->patchJson($this->api('clients/'.$id), ['status' => 'Inactive'])
+            ->assertUnprocessable()->assertJsonValidationErrors('statusReason');
+
+        $this->as('admin')->patchJson($this->api('clients/'.$id), ['status' => 'Inactive', 'statusReason' => 'Engagement ended'])
             ->assertOk()
             ->assertJsonPath('data.status', 'Inactive')
             ->assertJsonPath('data.inactiveSince', now()->format('Y-m-d'));
         $this->assertSame(1, Client::where('status', 'Inactive')->count());
+
+        $this->as('admin')->patchJson($this->api('clients/'.$id), ['status' => 'Active', 'statusReason' => 'New matter'])->assertOk();
+
+        // Part II 7.2: both changes kept - why, by whom, when - newest first.
+        $this->as('admin')->getJson($this->api('clients/'.$id.'/status-check'))
+            ->assertOk()
+            ->assertJsonCount(2, 'data.history')
+            ->assertJsonPath('data.history.0.to', 'Active')
+            ->assertJsonPath('data.history.0.reason', 'New matter')
+            ->assertJsonPath('data.history.1.to', 'Inactive')
+            ->assertJsonPath('data.history.1.reason', 'Engagement ended')
+            ->assertJsonPath('data.history.1.by', User::where('email', 'admin@sadeed.om')->value('name'));
+    }
+
+    public function test_the_status_check_warns_of_unpaid_invoices_and_valid_contracts(): void
+    {
+        $id = $this->as('admin')->postJson($this->api('clients'), $this->company())->json('data.id');
+        $this->seed(ClientInvoiceSeeder::class);
+        $this->as('admin')->postJson($this->api('clients/'.$id.'/contracts'), ['name' => 'Retainer', 'expiryDate' => '2027-12-01'])->assertCreated();
+        $this->as('admin')->postJson($this->api('clients/'.$id.'/contracts'), ['name' => 'Old retainer', 'expiryDate' => '2025-12-01'])->assertCreated();
+
+        $open = collect($this->as('admin')->getJson($this->api('clients/'.$id.'/status-check'))->assertOk()->json('data.open'));
+        // The seed's five unpaid invoices (4,200 OMR), and the contracts still
+        // in force - the expired retainer not among them.
+        $this->assertSame(5, $open->firstWhere('key', 'invoices')['count']);
+        $this->assertSame('4,200.000 OMR unpaid', $open->firstWhere('key', 'invoices')['detail']);
+        $inForce = Client::find($id)->contracts()->where(fn ($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', now()->toDateString()))->count();
+        $this->assertSame(Client::find($id)->contracts()->count() - 1, $inForce);
+        $this->assertSame($inForce, $open->firstWhere('key', 'contracts')['count']);
     }
 
     public function test_a_commercial_registration_is_read_into_the_fields(): void

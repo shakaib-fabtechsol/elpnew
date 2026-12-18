@@ -250,6 +250,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('clients/{client}/contracts/{contract}', [ClientController::class, 'destroyContract']);
         Route::get('clients/{client}/cases', [ClientController::class, 'cases']);
         Route::get('clients/{client}/invoices', [ClientController::class, 'invoices']);
+        Route::get('clients/{client}/status-check', [ClientController::class, 'statusCheck']);
 
         /* ------------------------------------------------ Finance > Invoices */
         Route::get('invoices', [InvoiceController::class, 'index']);

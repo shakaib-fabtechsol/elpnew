@@ -83,6 +83,42 @@ class Client extends Model
         return $this->hasMany(ClientInvoice::class);
     }
 
+    /** Made inactive or active again: why, by whom and when, newest first. */
+    public function statusEvents(): HasMany
+    {
+        return $this->hasMany(ClientStatusEvent::class)->orderByDesc('id');
+    }
+
+    /**
+     * What is still open for this client, to be weighed before it is made
+     * inactive (Part II 7.1): active cases, invoices not fully paid, contracts
+     * and a power of attorney still in force. Nothing here is changed by
+     * deactivating - the records stay exactly as they are.
+     *
+     * @return list<array{key: string, label: string, count: int, detail: string}>
+     */
+    public function openCommitments(): array
+    {
+        $today = now()->toDateString();
+        $unpaid = $this->invoices()->get()->filter(fn ($invoice) => $invoice->unpaid() > 0.0005);
+        $contracts = $this->contracts()->where(fn ($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today))->count();
+        $poa = $this->poa_status === 'Available' && (! $this->poa_expiry || $this->poa_expiry->toDateString() >= $today) ? 1 : 0;
+        // Cases are not kept in SADEED yet (see ClientController::cases).
+        $cases = 0;
+
+        return array_values(array_filter([
+            $cases ? ['key' => 'cases', 'label' => $cases === 1 ? 'Active case' : 'Active cases', 'count' => $cases, 'detail' => ''] : null,
+            $unpaid->isNotEmpty() ? [
+                'key' => 'invoices',
+                'label' => $unpaid->count() === 1 ? 'Outstanding invoice' : 'Outstanding invoices',
+                'count' => $unpaid->count(),
+                'detail' => number_format($unpaid->sum(fn ($invoice) => $invoice->unpaid()), 3).' OMR unpaid',
+            ] : null,
+            $contracts ? ['key' => 'contracts', 'label' => $contracts === 1 ? 'Valid contract' : 'Valid contracts', 'count' => $contracts, 'detail' => ''] : null,
+            $poa ? ['key' => 'poa', 'label' => 'Valid power of attorney', 'count' => 1, 'detail' => $this->poa_expiry ? 'Valid until '.$this->poa_expiry->format('d M Y') : ''] : null,
+        ]));
+    }
+
     public function firmBankAccount(): BelongsTo
     {
         return $this->belongsTo(FirmBankAccount::class);
