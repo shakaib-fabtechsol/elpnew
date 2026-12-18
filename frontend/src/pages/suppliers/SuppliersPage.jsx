@@ -31,7 +31,8 @@ import useDataset from "@/lib/api/useDataset";
 import { cn } from "@/lib/utils";
 import AddPartnerDialog from "./AddPartnerDialog";
 import { DocumentsWindow, TransactionsWindow } from "./PartnerWindows";
-import { CSR, GOVERNMENT, PARTNER_TYPES, VENDOR, documentState, partnerType } from "./partnerData";
+import { CSR, GOVERNMENT, PARTNER_TYPES, VENDOR, documentState, logoOf, partnerType } from "./partnerData";
+import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { useSavedFilters } from "@/lib/preferences";
 
 /**
@@ -89,13 +90,28 @@ const matches = (partner, filters) =>
   (!filters.type?.length || filters.type.includes(partner.partnerType)) &&
   (!filters.documents?.length || filters.documents.some((problem) => hasDocs(partner, problem)));
 
-const initials = (name) =>
-  String(name || "")
-    .split(/\s+/)
-    .filter((word) => /^[\p{L}]/u.test(word))
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join("") || "?";
+/**
+ * The partner's mark (Part II 8.1, 8.2): their uploaded logo or photo where
+ * one is on file, shown whole in the standard circle, and otherwise the icon
+ * of their category in a circle tinted by it.
+ */
+function PartnerMark({ partner }) {
+  const type = partnerType(partner.partnerType);
+  const logo = usePaperPhoto(logoOf(partner));
+  if (logo) {
+    return (
+      <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white p-1">
+        <img src={logo} alt="" className="size-full object-contain" />
+      </span>
+    );
+  }
+  const Icon = type.icon;
+  return (
+    <span aria-hidden="true" className={cn("flex size-12 shrink-0 items-center justify-center rounded-full", type.avatarClass)}>
+      {Icon && <Icon className="size-5" strokeWidth={1.75} />}
+    </span>
+  );
+}
 
 /** "-" and empty both mean none. */
 const shown = (value) => (value && value !== "-" ? value : "");
@@ -215,12 +231,7 @@ export default function SuppliersPage() {
         const type = partnerType(row.partnerType);
         return (
           <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className={cn("flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-bold", type.avatarClass)}
-            >
-              {initials(value)}
-            </span>
+            <PartnerMark partner={row} />
             <div className="min-w-0 space-y-0.5">
               <button
                 type="button"

@@ -130,6 +130,20 @@ class BusinessPartnerTest extends ApiTestCase
         ], ['Accept' => 'application/json'])->assertForbidden();
     }
 
+    public function test_every_kind_of_partner_may_file_its_logo(): void
+    {
+        Storage::fake('local');
+        foreach ([$this->vendor(), [
+            'partnerType' => 'CSR Partner', 'category' => 'Charity Organization', 'name' => 'Al Noor Charity Organization',
+            'bank' => 'Bank Dhofar', 'accountHolderName' => 'Al Noor Charity', 'accountNumber' => '0101 5555 6666',
+        ], ['partnerType' => 'Government', 'name' => 'Tax Office']] as $partner) {
+            $id = $this->as('admin')->postJson($this->api('suppliers'), $partner)->json('data.id');
+            $this->as('admin')->post($this->api("suppliers/$id/documents"), [
+                'type' => 'Logo', 'file' => UploadedFile::fake()->image('logo.png', 300, 120),
+            ], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.type', 'Logo');
+        }
+    }
+
     public function test_payments_and_pending_requests_are_counted_from_the_claims_that_name_it(): void
     {
         $pharmacy = Supplier::where('name', 'Muscat Pharmacy LLC')->firstOrFail();

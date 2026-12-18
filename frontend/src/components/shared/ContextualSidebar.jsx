@@ -483,7 +483,7 @@ export default function ContextualSidebar({
 export function SidebarAvatar({ icon: Icon, src }) {
   if (src) {
     return (
-      <span className="flex size-full items-center justify-center border border-[#E2E8F0] bg-white">
+      <span className="flex size-full items-center justify-center border border-[#E2E8F0] bg-white p-[10%]">
         <img src={src} alt="" className="size-full object-contain" />
       </span>
     );

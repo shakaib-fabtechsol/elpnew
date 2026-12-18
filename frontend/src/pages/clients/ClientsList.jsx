@@ -143,7 +143,7 @@ function ClientMark({ client }) {
   const picture = usePaperPhoto(pictureOf(client));
   if (picture) {
     return (
-      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white">
+      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white p-1">
         <img src={picture} alt="" className="size-full object-contain" />
       </span>
     );

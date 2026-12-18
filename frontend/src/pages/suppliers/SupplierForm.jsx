@@ -4,7 +4,8 @@ import { useGoBack } from "@/lib/useGoBack";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import BackButton from "@/components/shared/BackButton";
-import ContextualSidebar, { SidebarAvatar } from "@/components/shared/ContextualSidebar";
+import ContextualSidebar from "@/components/shared/ContextualSidebar";
+import { PaperAvatar } from "@/components/shared/SidebarLogos";
 import ProfileLayout from "@/components/shared/ProfileLayout";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,6 +29,7 @@ import {
   draftFromPartner,
   missingFields,
   partnerRecord,
+  logoOf,
   partnerType,
 } from "./partnerData";
 
@@ -151,7 +153,7 @@ function PartnerRecord({ id }) {
           backLabel="Back to Business Partners"
           title={existing.name}
           code={existing.supplierId}
-          photo={<SidebarAvatar icon={partnerType(existing.partnerType).icon} />}
+          photo={<PaperAvatar paper={logoOf(existing)} icon={partnerType(existing.partnerType).icon} />}
           active={activeSection}
           onSelect={setActiveSection}
           groups={SECTIONS.map((section) => ({ key: section.key, link: true, label: section.label, icon: section.icon }))}

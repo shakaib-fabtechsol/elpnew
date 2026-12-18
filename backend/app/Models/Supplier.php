@@ -30,15 +30,16 @@ class Supplier extends Model
      * The papers each kind of partner is asked for (Add Business Partner,
      * step 1), the required ones first. A Vendor's list is the sheet's; a CSR
      * partner and a government entity are asked only for what backs the
-     * details their step 2 holds - the bank account.
+     * details their step 2 holds - the bank account. Every kind may also file
+     * its logo or photo (optional), shown in place of its category icon.
      */
     public const DOCUMENT_TYPES = [
         self::VENDOR => [
             'Commercial Registration', 'Tax Registration Certificate', 'VAT Certificate', 'Bank Account Confirmation',
-            'Civil ID', 'Passport', 'Power of Attorney', 'Employment Contract',
+            'Civil ID', 'Passport', 'Power of Attorney', 'Employment Contract', 'Logo',
         ],
-        self::CSR => ['Bank Account Confirmation'],
-        self::GOVERNMENT => ['Bank Account Confirmation'],
+        self::CSR => ['Bank Account Confirmation', 'Logo'],
+        self::GOVERNMENT => ['Bank Account Confirmation', 'Logo'],
     ];
 
     public const REQUIRED_DOCUMENTS = [

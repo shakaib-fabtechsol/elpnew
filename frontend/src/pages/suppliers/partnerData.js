@@ -13,6 +13,7 @@ import {
   FileText,
   Handshake,
   IdCard,
+  ImageIcon,
   Landmark,
   Sprout,
 } from "lucide-react";
@@ -77,6 +78,7 @@ const PAPER = {
   Passport: { label: "Passport", icon: BookUser, tint: "bg-blue-50 text-blue-700" },
   "Power of Attorney": { label: "Power of Attorney (Agency)", icon: FilePen, tint: "bg-blue-50 text-blue-700" },
   "Employment Contract": { label: "Employment Contract", icon: Briefcase, tint: "bg-violet-50 text-violet-700" },
+  Logo: { label: "Logo / Photo", icon: ImageIcon, tint: "bg-emerald-50 text-emerald-700" },
 };
 
 /**
@@ -94,10 +96,17 @@ const PAPERS_FOR = {
     "Passport",
     "Power of Attorney",
     "Employment Contract",
+    "Logo",
   ],
-  [CSR]: ["Bank Account Confirmation"],
-  [GOVERNMENT]: ["Bank Account Confirmation"],
+  [CSR]: ["Bank Account Confirmation", "Logo"],
+  [GOVERNMENT]: ["Bank Account Confirmation", "Logo"],
 };
+
+/** The partner's latest logo or photo on file, or null: drawn in place of its category icon. */
+export const logoOf = (partner) =>
+  [...(partner?.documents || [])]
+    .filter((paper) => paper.type === "Logo" && (paper.fileUrl || paper.downloadPath))
+    .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
 
 const REQUIRED = { [VENDOR]: ["Commercial Registration"], [CSR]: [], [GOVERNMENT]: [] };
 
