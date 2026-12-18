@@ -14,20 +14,6 @@ const clock = (date) =>
   date ? date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
 
 /**
- * The head of Add Employee, as the client's sheets draw it: a small
- * "EMPLOYEE ONBOARDING" label, "Add New Employee" and what the open step is
- * for. Back, Save Draft and Continue are in the window's fixed footer
- * (AddEmployeeFooter), where they stay in reach however far the step scrolls.
- */
-export function AddEmployeeBar({ note }) {
-  // The window's own title bar says "Add New Employee" (the one Large Workflow
-  // Modal, as Add New Client and Add Business Partner); here only what the
-  // open step is for, on a screen with the room for it.
-  if (!note) return null;
-  return <p className="px-1 text-sm text-primary/70 [@media(max-height:899px)]:hidden">{note}</p>;
-}
-
-/**
  * The foot of the Add Employee window, fixed under the step: Back, Save Draft
  * and Continue. Continue saves the step and opens the next; on the last step
  * it creates the employee. `continueProps` are the Continue button's own

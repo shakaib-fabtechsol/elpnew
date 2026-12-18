@@ -930,6 +930,7 @@ export default function EmployeesList({ adding = false }) {
       <WorkflowModal
         open={adding}
         title="Add New Employee"
+        description="Create a new employee profile."
         icon={UserPlus}
         dirty={addDirty}
         canSaveDraft

@@ -181,7 +181,6 @@ import {
   requiredIntakeTypes,
 } from "./documentIntake";
 import {
-  AddEmployeeBar,
   AddEmployeeFooter,
   EmployeeSummaryCard,
   SetupQuestions,
@@ -2626,7 +2625,6 @@ export default function EmployeeForm({ self, onDirtyChange }) {
    */
   const addTop = isAdding && (
     <div className="shrink-0 space-y-3 px-4 pt-4 sm:px-6">
-      <AddEmployeeBar note={currentStep.note} />
       <StepTracker
         compact
         steps={shownSteps}

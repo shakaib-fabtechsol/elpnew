@@ -89,7 +89,9 @@ export function StatCard({
   onClick,
   active,
   status,
-  // A shorter card: only the icon, title, count and breakdown.
+  // Accepted from older callers and ignored: SADEED has one card size, so
+  // titles, figures and heights match on every page (client, 19 Dec 2026).
+  // eslint-disable-next-line no-unused-vars
   compact = false,
   className,
 }) {
@@ -115,8 +117,9 @@ export function StatCard({
         onClick && colours.hover,
         onClick && "dark:hover:bg-muted/40",
         active && "border-[#354F6B]",
-        compact && "gap-1.5",
-        compact && !note && !tiles && "justify-center",
+        // One height for every card: a card with no foot strip still stands
+        // as tall as one with it.
+        "min-h-[156px]",
         className
       )}
     >
@@ -134,7 +137,7 @@ export function StatCard({
           <span
             className={cn(
               "row-span-2 flex shrink-0 items-center justify-center rounded-xl",
-              compact ? "size-10" : "size-12",
+              "size-12",
               colours.tile
             )}
           >
@@ -143,7 +146,7 @@ export function StatCard({
         )}
         {/* The whole title, on two lines where the card is narrow - never cut off. */}
         <span className="min-w-0">
-          <span className={cn("line-clamp-2 block font-semibold leading-tight text-primary", compact ? "text-[13px]" : "text-[15px]")}>
+          <span className={cn("line-clamp-2 block font-semibold leading-tight text-primary", "text-[15px]")}>
             {label}
           </span>
           {description && (
@@ -153,7 +156,7 @@ export function StatCard({
         {loading ? (
           <Bone className={cn("mt-1 h-[30px] w-14", !showLoading && "invisible")} />
         ) : (
-          <span className={cn("numeric-value block truncate font-bold leading-none text-primary", compact ? "mt-0.5 text-2xl" : "mt-1 text-3xl")}>
+          <span className={cn("numeric-value block truncate font-bold leading-none text-primary", "mt-1 text-3xl")}>
             {failed ? "\u2013" : typeof value === "number" ? value.toLocaleString("en-US") : value}
           </span>
         )}
