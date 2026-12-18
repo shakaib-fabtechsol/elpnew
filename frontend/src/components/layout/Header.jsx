@@ -125,7 +125,7 @@ export default function Header() {
     const PAD = 16; // the row's own margin, px-4
     const measure = () => {
       const link = moduleLinks.current[activeKey];
-      // Hidden below lg: nothing to line up with.
+      // Hidden below xl: nothing to line up with.
       if (!link || !link.offsetParent) {
         setTabStart(null);
         return;
@@ -159,7 +159,7 @@ export default function Header() {
         {/* Mobile Menu: every module, with its tabs under it. */}
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="me-2 text-white hover:bg-white/10 hover:text-white lg:hidden">
+            <Button variant="ghost" size="icon" className="me-2 text-white hover:bg-white/10 hover:text-white xl:hidden">
               <Menu className="h-5 w-5" />
               <span className="sr-only">Toggle menu</span>
             </Button>
@@ -246,7 +246,10 @@ export default function Header() {
         {/* The modules. Each is a plain link to its first tab - no menus:
             the selected module's pages are the row of tabs under the header.
             The selected one is filled navy. */}
-        <nav aria-label="Modules" className="ms-6 hidden items-center gap-2 lg:flex">
+        {/* From 1280px: below it the modules, Create, search, alerts and the
+            user do not all fit on one row (a 1024px tablet or small laptop),
+            so the menu button holds the modules instead (Part I 1.1). */}
+        <nav aria-label="Modules" className="ms-6 hidden items-center gap-2 xl:flex">
           {navModules.map((module) => {
             const active = place?.module === module;
             return (
@@ -317,7 +320,9 @@ export default function Header() {
               <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#DCE6EB] text-[12px]/[1] font-semibold text-primary">
                 {initials(signedInName() || "?")}
               </span>
-              <span className="hidden text-[14px]/[20px] font-semibold text-white sm:inline-block">
+              {/* The name where there is room: not beside the full module
+                  menu until 1440px, where it would wrap onto two lines. */}
+              <span className="hidden whitespace-nowrap text-[14px]/[20px] font-semibold text-white sm:inline-block xl:hidden min-[1440px]:inline-block">
                 {shortName(signedInName())}
               </span>
               <ChevronDown
