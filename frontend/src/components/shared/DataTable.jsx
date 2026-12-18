@@ -473,7 +473,7 @@ export default function DataTable({
                     type="button"
                     variant="outline"
                     className={cn(
-                      "group h-9 gap-2 rounded-[6px] border-primary/30 bg-blue-50/60 font-semibold text-primary hover:bg-blue-50",
+                      "group h-9 gap-2 rounded-[6px] border-primary/30 bg-blue-50/60 font-semibold text-(--fill-navy) hover:bg-blue-50",
                       hiddenKeys.size > 0 && "border-primary"
                     )}
                   >
@@ -582,7 +582,7 @@ export default function DataTable({
                   <Button
                     type="button"
                     variant="outline"
-                    className="group h-9 gap-2 rounded-[6px] font-semibold text-primary"
+                    className="group h-9 gap-2 rounded-[6px] font-semibold text-(--fill-navy)"
                   >
                     <ExcelIcon className="size-5" />
                     Excel
