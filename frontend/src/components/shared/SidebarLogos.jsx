@@ -1,14 +1,14 @@
 import { Building2 } from "lucide-react";
 import { SidebarAvatar } from "@/components/shared/ContextualSidebar";
 import { useFirm } from "@/lib/firm/context";
-import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
+import { isPersonPhoto, usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 
 /**
  * The logos at the head of the SADEED Contextual Sidebar: a picture on file
  * where there is one, the record's icon where there is not.
  */
 export function PaperAvatar({ paper, icon }) {
-  return <SidebarAvatar src={usePaperPhoto(paper)} icon={icon} />;
+  return <SidebarAvatar src={usePaperPhoto(paper)} icon={icon} photo={isPersonPhoto(paper)} />;
 }
 
 /** The latest of a list of papers, by upload. */

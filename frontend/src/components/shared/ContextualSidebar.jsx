@@ -480,10 +480,13 @@ export default function ContextualSidebar({
  * The circle at the head of the sidebar: the record's own logo or picture
  * where one is on file (`src`), and otherwise its icon on the active blue.
  */
-export function SidebarAvatar({ icon: Icon, src }) {
+export function SidebarAvatar({ icon: Icon, src, photo = false }) {
+  if (src && photo) {
+    return <img src={src} alt="" className="size-full object-cover" />;
+  }
   if (src) {
     return (
-      <span className="flex size-full items-center justify-center border border-[#E2E8F0] bg-white p-[10%]">
+      <span className="flex size-full items-center justify-center border border-[#E2E8F0] bg-white p-[15%]">
         <img src={src} alt="" className="size-full object-contain" />
       </span>
     );

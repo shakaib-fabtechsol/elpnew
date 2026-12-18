@@ -103,7 +103,7 @@ function PartnerMark({ partner }) {
   const logo = usePaperPhoto(logoOf(partner));
   if (logo) {
     return (
-      <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white p-1">
+      <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white p-[7px]">
         <img src={logo} alt="" className="size-full object-contain" />
       </span>
     );

@@ -26,7 +26,7 @@ import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue } from "@/lib/money";
 import { keptClients, pictureOf, readClients } from "@/lib/clients/clientList";
-import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
+import { isPersonPhoto, usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { cn } from "@/lib/utils";
 import ClientForm from "./ClientForm";
 import { CasesWindow, ContractsWindow, InvoicesWindow, LegalDocumentsWindow, OtherDocumentsWindow } from "./ClientWindows";
@@ -151,10 +151,18 @@ const matches = (client, filters) =>
  */
 function ClientMark({ client }) {
   const Icon = TYPE_ICON[client.type] || User;
-  const picture = usePaperPhoto(pictureOf(client));
+  const paper = pictureOf(client);
+  const picture = usePaperPhoto(paper);
+  if (picture && isPersonPhoto(paper)) {
+    return (
+      <span aria-hidden="true" className="flex size-11 shrink-0 overflow-hidden rounded-full border border-container-border">
+        <img src={picture} alt="" className="size-full object-cover" />
+      </span>
+    );
+  }
   if (picture) {
     return (
-      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white p-1">
+      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-container-border bg-white p-[7px]">
         <img src={picture} alt="" className="size-full object-contain" />
       </span>
     );

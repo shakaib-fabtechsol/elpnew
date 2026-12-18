@@ -21,6 +21,12 @@ export const photoPaperOf = (employeeId, papers = documentsFor(employeeId)) =>
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
 
 /** The address an <img> can show for that paper, "" until it is had. */
+/**
+ * Whether a picture on file is of a person (a profile or employee photo), not a
+ * logo: a person's photo fills its circle, a logo is shown whole inside it.
+ */
+export const isPersonPhoto = (paper) => /photo/i.test(paper?.type || "");
+
 export function usePaperPhoto(paper) {
   const key = paper ? paper.id + ":" + (paper.fileUrl || paper.downloadPath) : "";
   const [url, setUrl] = useState(() => (key && typeof fetched.get(key) === "string" ? fetched.get(key) : ""));
