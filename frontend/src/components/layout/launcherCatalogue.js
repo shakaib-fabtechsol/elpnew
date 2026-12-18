@@ -119,7 +119,7 @@ const tabItems = navModules.flatMap((module) =>
 
 // The pages outside the modules: the Dashboard and the account menu's.
 const generalItems = [
-  { key: "/dashboard", title: "Dashboard", description: "Overview of the firm", icon: LayoutDashboard, tone: "blue", path: "/dashboard", match: ["dashboard"] },
+  { key: "/dashboard", title: "My Dashboard", description: "Your own workspace", icon: LayoutDashboard, tone: "blue", path: "/dashboard", match: ["dashboard"] },
   { key: "/my-profile", title: "My Profile", description: "Your own record", icon: UserCircle, tone: "purple", path: "/my-profile", match: ["my-profile"] },
   { key: "activity-review", title: "Activity Review", description: "Your daily activities", icon: Clock, tone: "green", path: "/my-profile", state: { section: "daily" }, match: [] },
   { key: "/settings/password", title: "Change Password", description: "Your sign-in password", icon: KeyRound, tone: "slate", path: "/settings/password", match: ["settings/password"] },

@@ -48,7 +48,8 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
-import { useSavedFilters } from "@/lib/preferences";
+import { branchByName, useSavedFilters } from "@/lib/preferences";
+import { useFirm } from "@/lib/firm/context";
 
 /**
  * Finance > Payroll: the month's salary for everybody, in one table - what
@@ -185,7 +186,12 @@ function useMonth(month) {
 export default function PayrollPage() {
   // A notice opens the month it is about (?month=YYYY-MM).
   const [query] = useSearchParams();
-  const asked = /^\d{4}-\d{2}$/.test(query.get("month") || "") ? query.get("month") : null;
+  // A dashboard link with a period only (Part III 10.2) opens the last month
+  // of it that has begun: the page shows one month at a time.
+  const lastOfRange = /^\d{4}-\d{2}/.test(query.get("to") || "") ? query.get("to").slice(0, 7) : null;
+  const asked = /^\d{4}-\d{2}$/.test(query.get("month") || "")
+    ? query.get("month")
+    : lastOfRange && (lastOfRange < thisMonth() ? lastOfRange : thisMonth());
   const [month, setMonth] = useState(() => asked || thisMonth());
   const [lastAsked, setLastAsked] = useState(asked);
   if (asked !== lastAsked) {
@@ -197,7 +203,14 @@ export default function PayrollPage() {
   const status = data?.status || "Not Calculated";
   const lines = useMemo(() => data?.lines || [], [data]);
 
-  const [filters, setFilters] = useSavedFilters("payroll", {});
+  const { branches } = useFirm();
+  const [filters, setFilters] = useSavedFilters("payroll", {}, {
+    // What a dashboard link may narrow the month by (Part III 10.2); a branch
+    // comes by number but the lines carry its name.
+    lists: ["department", "branch"],
+    map: { branch: branchByName(branches) },
+    mapDeps: branches,
+  });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [viewing, setViewing] = useState(null);

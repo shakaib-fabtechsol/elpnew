@@ -216,6 +216,8 @@ export function expenseRecords(expenses, invoices) {
       source: "request",
       reference: invoice.reference,
       date: invoice.invoiceDate,
+      // The branch the request names; a direct expense records none.
+      branch: invoice.branch || "",
       supplier: invoice.supplier,
       invoiceNumber: invoice.invoiceNumber,
       invoiceFile: invoice.invoiceFile,

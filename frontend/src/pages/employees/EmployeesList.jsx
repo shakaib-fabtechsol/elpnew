@@ -60,7 +60,8 @@ import {
 import EmployeeAvatar from "./EmployeePhoto";
 import { can } from "@/lib/access";
 import useDataset from "@/lib/api/useDataset";
-import { useSavedFilters } from "@/lib/preferences";
+import { branchByName, useSavedFilters } from "@/lib/preferences";
+import { useFirm } from "@/lib/firm/context";
 import WorkflowModal from "@/components/shared/WorkflowModal";
 
 /** A fact with its heading beside it, where the pair fits on one line. */
@@ -213,6 +214,15 @@ const filterFields = (canSeeDocuments) =>
         { value: "off", label: "Not on Leave" },
       ],
     },
+    // Who took approved leave in a date range: the Firm Dashboard's Leave
+    // Days Taken opens here with its period (Part III 10.2).
+    {
+      key: "leaveDates",
+      label: "Leave Taken Between",
+      icon: CalendarDays,
+      type: "dates",
+      wide: true,
+    },
     canSeeDocuments && {
       key: "documentStatus",
       label: "Document Status",
@@ -279,6 +289,16 @@ const matches = (row, filters, leaves) =>
       // Approved leave covering today, which the record carries as a standing.
       case "leave":
         return onLeaveToday(leaves, row.name) === (value === "on");
+      // Approved leave overlapping the range, either end of it open.
+      case "leaveDates":
+        if (!value.from && !value.to) return true;
+        return leaves.some(
+          (leave) =>
+            leave.employee === row.name &&
+            leave.status === "Approved" &&
+            (!value.to || leave.from <= value.to) &&
+            (!value.from || leave.to >= value.from)
+        );
       // Either mark, or both; a paper only has to be in one of them.
       case "documentStatus":
         return (
@@ -365,7 +385,16 @@ export default function EmployeesList({ adding = false }) {
   const dataset = useDataset(["employees", "employee documents", "leaves"]);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [filters, setFilters] = useSavedFilters("employees", {});
+  const { branches } = useFirm();
+  const [filters, setFilters] = useSavedFilters("employees", {}, {
+    // What a dashboard link may narrow the list by (Part III 10.2): a branch
+    // comes by number and is filtered by name; from/to fill Leave Taken Between.
+    keys: ["status", "branch", "department", "gender", "nationality", "leave", "practiceLevel", "leftAs"],
+    lists: ["documentStatus"],
+    dates: "leaveDates",
+    map: { branch: branchByName(branches) },
+    mapDeps: branches,
+  });
   // Add Employee: whether it holds unsaved entries, and the question asked
   // before closing it then.
   const [addDirty, setAddDirty] = useState(false);

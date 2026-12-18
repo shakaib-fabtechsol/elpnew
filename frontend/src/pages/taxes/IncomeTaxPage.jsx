@@ -8,6 +8,8 @@ import SummaryStrip from "@/components/shared/SummaryStrip";
 import { FileCheck2, FileText, Landmark, Save, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTaxes } from "@/lib/taxes/context";
+import ActiveFilters from "@/components/shared/ActiveFilters";
+import { useListFilter } from "@/lib/useListFilter";
 import { Choice, TextField, Worked, Attach } from "@/pages/leases/fields";
 import { omr, shortDate, todayIso } from "@/pages/leases/leaseData";
 import {
@@ -212,6 +214,19 @@ function IncomeTaxForm({ record, takenYears, onCancel, onSave }) {
  * income, the tax at the corporate rate, what is still owed and where the
  * return stands are all worked out from those and from what has been paid.
  */
+/**
+ * What a dashboard link may narrow the returns by (Part III 10.2): where a
+ * return stands, by INCOME_TAX_STATUS key (status=overdue), and its year.
+ */
+const LINK_FILTERS = {
+  status: {
+    label: "Status",
+    display: (value) => INCOME_TAX_STATUS[value]?.label || value,
+    match: (row, value) => row.status === value,
+  },
+  year: { label: "Year", match: (row, value) => String(row.year) === value },
+};
+
 export default function IncomeTaxPage() {
   const { incomeTaxReturns, addIncomeTaxReturn, updateIncomeTaxReturn } = useTaxes();
   const today = todayIso();
@@ -219,6 +234,7 @@ export default function IncomeTaxPage() {
   const [editing, setEditing] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const linked = useListFilter(LINK_FILTERS);
 
   const rows = [...incomeTaxReturns]
     .sort((a, b) => b.year - a.year)
@@ -229,6 +245,8 @@ export default function IncomeTaxPage() {
       balance: incomeTaxBalance(record),
       status: incomeTaxStatus(record, today),
     }));
+
+  const shown = linked.apply(rows);
 
   const totalTax = rows.reduce((total, r) => total + r.tax, 0);
   const totalPaid = rows.reduce((total, r) => total + Number(r.paidAmount || 0), 0);
@@ -413,18 +431,20 @@ export default function IncomeTaxPage() {
         />
       )}
 
+      <ActiveFilters filters={linked.active} onClear={linked.clear} resultCount={shown.length} />
+
       <Card>
         <CardContent className="space-y-4 p-4 sm:p-6">
           <FormHeading icon={FileText} title="Income Tax Returns" note="One return a year, the latest first" />
           <DataTable
             columns={columns}
             itemLabel="tax returns"
-            data={rows}
+            data={shown}
             searchPlaceholder="Ask about income tax..."
             exportFileName="income-tax-returns.csv"
             enableColumnSearch={false}
             currentPage={currentPage}
-            totalPages={Math.ceil(rows.length / pageSize)}
+            totalPages={Math.ceil(shown.length / pageSize)}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}

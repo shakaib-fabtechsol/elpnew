@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, CircleCheck, Database, Landmark, Wallet } from "lucide-react";
+import { ChevronRight, CircleCheck, Database, Landmark, MapPin, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
@@ -60,8 +60,27 @@ export function StatusPill({ active }) {
 /** Bank Accounts (Banking sheet 4): every firm account and its book balance. */
 export default function BankAccounts({ accounts, accountsStatus, reloadAccounts }) {
   const navigate = useNavigate();
-  const { addBankAccount } = useFirm();
-  const [filters, setFilters] = useSavedFilters("bank-accounts", {});
+  const { addBankAccount, branches } = useFirm();
+  // What a dashboard link may narrow the list by (Part III 10.2); a link's
+  // from/to are carried on to the account it opens.
+  const [filters, setFilters] = useSavedFilters("bank-accounts", {}, { keys: ["status", "branch"] });
+  const fields = [
+    ...FIELDS,
+    {
+      key: "branch",
+      label: "Branch",
+      icon: MapPin,
+      type: "radio",
+      options: [{ value: "all", label: "All" }, ...branches.map((branch) => ({ value: String(branch.id), label: branch.name }))],
+    },
+  ];
+  const open = (id) => {
+    const asked = new URLSearchParams(window.location.search);
+    const period = new URLSearchParams(
+      ["from", "to"].filter((key) => asked.get(key)).map((key) => [key, asked.get(key)])
+    ).toString();
+    navigate("/banking/accounts/" + id + (period ? "?" + period : ""));
+  };
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [adding, setAdding] = useState(false);
@@ -69,7 +88,9 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
   const [saving, setSaving] = useState(false);
 
   const shown = accounts.filter(
-    (a) => !filters.status || filters.status === "all" || (filters.status === "Active") === Boolean(a.active)
+    (a) =>
+      (!filters.status || filters.status === "all" || (filters.status === "Active") === Boolean(a.active)) &&
+      (!filters.branch || filters.branch === "all" || String(a.branchId ?? "") === String(filters.branch))
   );
   const total = accounts.reduce((sum, a) => sum + Number(a.bookBalance || 0), 0);
 
@@ -135,7 +156,7 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
           title={"Open " + row.bankName + " " + row.accountNumber}
           onClick={(e) => {
             e.stopPropagation();
-            navigate("/banking/accounts/" + row.id);
+            open(row.id);
           }}
         >
           <ChevronRight className="size-5 rtl:rotate-180" aria-hidden="true" />
@@ -173,11 +194,11 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
             loadError={accountsStatus === "failed" ? "The bank accounts could not be loaded." : null}
             onRetry={reloadAccounts}
             searchPlaceholder="Search by bank name, account number, IBAN, or SWIFT/BIC..."
-            filters={<FilterPanel fields={FIELDS} value={filters} onChange={setFilters} />}
-            appliedFilters={filterChips(FIELDS, filters)}
+            filters={<FilterPanel fields={fields} value={filters} onChange={setFilters} />}
+            appliedFilters={filterChips(fields, filters)}
             onRemoveFilter={(chip) => setFilters(withoutChip(filters, chip))}
             onClearFilters={() => setFilters({})}
-            onRowClick={(row) => navigate("/banking/accounts/" + row.id)}
+            onRowClick={(row) => open(row.id)}
             enableColumnSearch={false}
             currentPage={page}
             pageSize={pageSize}

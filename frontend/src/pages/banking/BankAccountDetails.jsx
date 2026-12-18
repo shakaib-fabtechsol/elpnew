@@ -11,12 +11,24 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { amountValue, money } from "@/lib/money";
 import { arabicName, BankMark, longDate, SignedAmount, useLoad } from "./shared";
 import { StatusPill } from "./BankAccounts";
+import ActiveFilters from "@/components/shared/ActiveFilters";
+import { useListFilter } from "@/lib/useListFilter";
 
 /**
  * One account, opened from Bank Accounts: its details, book balance and the
  * history behind it - every SADEED record that moved money through it.
  * Editing the account itself is done on the account's edit page.
  */
+/**
+ * The dates a dashboard link narrows the history to (Part III 10.2): the
+ * Firm Dashboard's Deposits and Withdrawals open here on their period, and
+ * Total In and Total Out then add up the same entries.
+ */
+const PERIOD = {
+  from: { label: "From", display: longDate, match: (row, value) => row.date >= value },
+  to: { label: "To", display: longDate, match: (row, value) => row.date <= value },
+};
+
 export default function BankAccountDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -24,7 +36,8 @@ export default function BankAccountDetails() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const account = data?.account;
-  const rows = (data?.data || []).map((row, i) => ({ ...row, id: i }));
+  const linked = useListFilter(PERIOD);
+  const rows = linked.apply((data?.data || []).map((row, i) => ({ ...row, id: i })));
   const totalIn = rows.filter((r) => r.amount > 0).reduce((s, r) => s + r.amount, 0);
   const totalOut = rows.filter((r) => r.amount < 0).reduce((s, r) => s - r.amount, 0);
 
@@ -99,6 +112,7 @@ export default function BankAccountDetails() {
             <StatCard compact icon={ArrowDown} tone="green" label="Total In" value={money(totalIn)} status={status} />
             <StatCard compact icon={ArrowUp} tone="red" label="Total Out" value={money(totalOut)} status={status} />
           </StatCards>
+          <ActiveFilters filters={linked.active} onClear={linked.clear} resultCount={rows.length} />
           <DataTable
             columns={columns}
             data={rows}

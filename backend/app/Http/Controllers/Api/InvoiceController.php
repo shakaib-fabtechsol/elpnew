@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClientInvoice;
+use App\Models\FirmBankAccount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,12 +25,20 @@ class InvoiceController extends Controller
 {
     public function index(): JsonResponse
     {
+        // The branch an invoice belongs to, as the Firm Dashboard counts it:
+        // that of the firm account its client pays into, so a branch's
+        // figures open on the same invoices here (Part III 10.2).
+        $branchOf = FirmBankAccount::pluck('branch_id', 'id');
         $rows = ClientInvoice::query()
             ->with('client')
             ->orderByDesc('invoice_date')
             ->orderByDesc('id')
             ->get()
-            ->map->toListRow();
+            ->map(function (ClientInvoice $invoice) use ($branchOf) {
+                $account = $invoice->paid_into_account_id ?? $invoice->client?->firm_bank_account_id;
+
+                return [...$invoice->toListRow(), 'branchId' => $account ? ($branchOf[$account] ?? null) : null];
+            });
 
         return response()->json(['data' => $rows->all(), 'meta' => ['reasons' => ClientInvoice::CANCELLATION_REASONS]]);
     }

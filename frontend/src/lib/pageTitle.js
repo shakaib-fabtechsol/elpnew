@@ -20,7 +20,7 @@ const APP = "SADEED";
 /** [pattern, title]: checked in order, the first that fits wins. */
 const PAGES = [
   [/^\/login$/, "Sign In"],
-  [/^\/(dashboard)?$/, "Dashboard"],
+  [/^\/(dashboard)?$/, "My Dashboard"],
 
   // Human Resources
   [/^\/employees$/, "Employees"],

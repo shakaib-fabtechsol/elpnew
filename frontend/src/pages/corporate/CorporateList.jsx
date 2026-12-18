@@ -8,7 +8,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import RecordDialog from "@/components/shared/RecordDialog";
 import { Briefcase, Eye, Edit } from "lucide-react";
 
-const corporateMatters = [];
+import { corporateMatters } from "./corporateData";
 
 const buildColumns = (openRecord) => [
   { key: "ref_no", header: "Reference No.", width: "15%", cellClassName: "text-start font-medium", sort: "text" },

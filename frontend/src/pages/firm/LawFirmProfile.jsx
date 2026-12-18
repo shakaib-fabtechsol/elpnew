@@ -12,7 +12,7 @@ import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { can } from "@/lib/access";
 
-import OverviewSection from "./sections/OverviewSection";
+import FirmDashboard from "./dashboard/FirmDashboard";
 import FirmInformationSection from "./sections/FirmInformationSection";
 import CircularsSection from "./sections/CircularsSection";
 import FirmSetupWizard from "./FirmSetupWizard";
@@ -105,7 +105,7 @@ export default function LawFirmProfile() {
       </Dialog>
 
       <div className="space-y-4">
-        {current.key === "overview" && <OverviewSection onNavigateSection={goToSection} />}
+        {current.key === "overview" && <FirmDashboard />}
         {current.key === "information" && (
           <>
             <Card>

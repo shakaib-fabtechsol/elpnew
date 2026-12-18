@@ -30,8 +30,39 @@ import {
   totalOf,
   omr,
   shortDate,
+  dueInstallments,
 } from "./leaseData";
 import { checkRequired } from "@/components/shared/formFields";
+import ActiveFilters from "@/components/shared/ActiveFilters";
+import { useListFilter } from "@/lib/useListFilter";
+
+/**
+ * What a dashboard link may narrow the leases by (Part III 10.2): where each
+ * stands, its branch (by number or name), the leases with an installment
+ * overdue or due soon, and the ones ending by a date.
+ */
+const LINK_FILTERS = {
+  state: {
+    label: "Status",
+    display: (value) => LEASE_STATE[value]?.label || value,
+    match: (row, value) => row.state === value,
+  },
+  branch: {
+    label: "Branch",
+    match: (row, value) =>
+      String(row.branchId) === value || row.branchName.toLowerCase() === value.toLowerCase(),
+  },
+  due: {
+    label: "Installments",
+    display: () => "Overdue or due soon",
+    match: (row) => dueInstallments([row]).length > 0,
+  },
+  endsBy: {
+    label: "Ends by",
+    display: shortDate,
+    match: (row, value) => Boolean(row.end) && row.end <= value,
+  },
+};
 
 const emptyDraft = {
   landlord: "",
@@ -96,6 +127,7 @@ export default function LeasesPage() {
   const [draft, setDraft] = useState(emptyDraft);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const linked = useListFilter(LINK_FILTERS);
 
   const set = (name, value) => setDraft((prev) => ({ ...prev, [name]: value }));
 
@@ -141,6 +173,7 @@ export default function LeasesPage() {
     branchName: branchName(lease.branchId),
     state: leaseState(lease),
   }));
+  const shown = linked.apply(rows);
 
   /** The property as it is described: its building and unit, or its address. */
   const propertyLines = (row) =>
@@ -385,12 +418,14 @@ export default function LeasesPage() {
         </Card>
       )}
 
+      <ActiveFilters filters={linked.active} onClear={linked.clear} resultCount={shown.length} />
+
       <Card>
         <CardContent className="p-4 sm:p-6">
           <DataTable
             columns={columns}
             itemLabel="leases"
-            data={rows}
+            data={shown}
             // A lease that has ended or been cancelled sits under the running
             // ones rather than among them.
             endedRow={(row) => isEndedStatus(LEASE_STATE[row.state].label)}
@@ -398,7 +433,7 @@ export default function LeasesPage() {
             exportFileName="leases.csv"
             enableColumnSearch={false}
             currentPage={currentPage}
-            totalPages={Math.ceil(rows.length / pageSize)}
+            totalPages={Math.ceil(shown.length / pageSize)}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}

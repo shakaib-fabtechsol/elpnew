@@ -40,7 +40,8 @@ import AddRequestDialog from "@/pages/employees/sections/AddRequestDialog";
 import RequestWorkflowDialog from "@/pages/employees/sections/RequestWorkflowDialog";
 import { longDate, useLoad } from "@/pages/banking/shared";
 import { COURT_KINDS, STAGES, ageTone, cardTotals, daysSince, withIcons } from "./financialRequestsData";
-import { useSavedFilters } from "@/lib/preferences";
+import { branchByName, useSavedFilters } from "@/lib/preferences";
+import { useFirm } from "@/lib/firm/context";
 
 /**
  * Finance > Financial Requests (the client's sheet): every request for money
@@ -522,7 +523,17 @@ export default function FinancialRequests() {
   const navigate = useNavigate();
   const list = useLoad(() => financialRequestsApi.list(), []);
   // The page opens on this month's Court Expenses, as the client's sheet 1 draws it.
-  const [filters, setFilters] = useSavedFilters("financial-requests", OPENING);
+  const { branches: firmBranches } = useFirm();
+  const [filters, setFilters] = useSavedFilters("financial-requests", OPENING, {
+    // What a dashboard link may narrow the list by (Part III 10.2); from/to
+    // fill the Custom Date Range, and a branch comes by number but is
+    // filtered by name.
+    keys: ["stage", "court", "payeeType", "payeeName", "period"],
+    lists: ["type", "branch"],
+    dates: "dates",
+    map: { branch: branchByName(firmBranches) },
+    mapDeps: firmBranches,
+  });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [open, setOpen] = useState(null); // an employee's request, in its workflow window

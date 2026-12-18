@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { FirmLogo } from "@/components/shared/SidebarLogos";
 import ProfileLayout from "@/components/shared/ProfileLayout";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -10,28 +9,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  LayoutDashboard,
-  Scale,
-  Users,
-  Inbox,
-  FilePlus,
-  Receipt,
-  Wallet,
-} from "lucide-react";
-import { canView, ROLES, SECTION_KEYS as K } from "@/lib/permissions";
+import { SlidersHorizontal } from "lucide-react";
+import { canView, ROLES } from "@/lib/permissions";
+import { usePreference } from "@/lib/preferences";
+import { Button } from "@/components/ui/button";
 
-import { StatCard } from "@/components/shared/panels";
-import { StatCards } from "@/components/shared/StatCard";
-import {
-  summaryStats,
-  bottomSummary,
-  money,
-  CURRENT_USER,
-} from "./dashboard/dashboardData";
+import { CURRENT_USER } from "./dashboard/dashboardData";
 import { DASHBOARD_VIEWS } from "./dashboard/dashboardViews";
+import { MY_WIDGETS_KEY, arrange } from "./dashboard/myWidgets";
+import CustomizeDashboard from "./dashboard/CustomizeDashboard";
 
-import { QuickSearch, QuickActions, TodaysBrief } from "./dashboard/sections/TopSections";
 import { TodaysHearings, UpcomingHearings } from "./dashboard/sections/HearingsSections";
 import { Deadlines, AppealDeadlineAlerts } from "./dashboard/sections/DeadlinesSection";
 import { MyTasks, OverdueTasks } from "./dashboard/sections/TasksSections";
@@ -40,11 +27,7 @@ import {
   CasesRequiringAttention,
   MissingDocuments,
 } from "./dashboard/sections/AlertsSections";
-import {
-  CourtNotifications,
-  RecentCaseUpdates,
-  RecentJudgments,
-} from "./dashboard/sections/CourtSections";
+import { RecentCaseUpdates } from "./dashboard/sections/CourtSections";
 import { CasesByStage } from "./dashboard/sections/CasesByStageSection";
 import { ExecutionFollowUp } from "./dashboard/sections/ExecutionSection";
 import { FinancialSnapshot, UnbilledCases } from "./dashboard/sections/FinancialSections";
@@ -55,8 +38,7 @@ import {
   TopClients,
   NewClients,
 } from "./dashboard/sections/CaseFlowSections";
-import { TeamWorkload, ClientFollowUp } from "./dashboard/sections/TeamAndClientSections";
-import { shortName } from "@/lib/shortName";
+import { ClientFollowUp } from "./dashboard/sections/TeamAndClientSections";
 
 /** Two-column row that collapses to one column, skipping any hidden child. */
 function Pair({ children }) {
@@ -67,11 +49,44 @@ function Pair({ children }) {
   );
 }
 
+/**
+ * Widgets drawn in order: two half widgets next to each other share a row,
+ * as the dashboard has always paired them; a full one takes its own.
+ */
+function Widgets({ list, context }) {
+  const rows = [];
+  for (const widget of list) {
+    const last = rows[rows.length - 1];
+    if (widget.half && last?.half && last.items.length === 1) last.items.push(widget);
+    else rows.push({ half: Boolean(widget.half), items: [widget] });
+  }
+  return rows.map((row) =>
+    row.half ? (
+      <Pair key={row.items[0].key}>
+        {row.items.map((widget) => (
+          // No wrapper: the cards stay the grid's own children, level in height.
+          <Fragment key={widget.key}>{widget.render(context)}</Fragment>
+        ))}
+      </Pair>
+    ) : (
+      <Fragment key={row.items[0].key}>{row.items[0].render(context)}</Fragment>
+    )
+  );
+}
+
+/**
+ * My Dashboard (Part III 10.6): the signed-in user's own workspace - the
+ * widgets their role may see, chosen and arranged by them and kept on the
+ * server under their account. The firm's management figures are the Firm
+ * Dashboard's, under Administration > Firm Profile > Dashboard.
+ */
 export default function Dashboard() {
   // Auth is not wired up yet, so the role is switchable here to make the
   // permission rules visible. It becomes the signed-in user's role later.
   const [role, setRole] = useState(CURRENT_USER.role);
   const [view, setView] = useState("general");
+  const [customizing, setCustomizing] = useState(false);
+  const [saved, setSaved] = usePreference(MY_WIDGETS_KEY, null);
 
   const can = (key) => canView(role, key);
 
@@ -81,6 +96,11 @@ export default function Dashboard() {
     (option) => !option.permission || can(option.permission)
   );
   const current = views.find((option) => option.key === view) || views[0];
+
+  // The critical legal alerts this user is responsible for come first and
+  // are never hidden (Part III 10.6); then their own choice.
+  const { pinned, widgets } = arrange(saved, can);
+  const context = { role, currentUser: CURRENT_USER.name };
 
   /** One subject on its own, for every entry in the menu but General. */
   const only = {
@@ -110,8 +130,8 @@ export default function Dashboard() {
     // Laid out as Employee Profile is (the SADEED pages with a Contextual
     // Sidebar): the title on top, the sidebar under it, the trail beside it.
     <ProfileLayout
-      title="Dashboard"
-      note={"Welcome back, " + shortName(CURRENT_USER.name)}
+      title="My Dashboard"
+      note="Your workspace – choose and arrange what you see"
       action={
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">Viewing as</span>
@@ -127,9 +147,13 @@ export default function Dashboard() {
               ))}
             </SelectContent>
           </Select>
+          <Button type="button" variant="outline" onClick={() => setCustomizing(true)}>
+            <SlidersHorizontal />
+            Customize
+          </Button>
         </div>
       }
-      crumbs={["Dashboard", current.label]}
+      crumbs={["My Dashboard", current.label]}
       sidebar={
         <ContextualSidebar
           photo={<FirmLogo />}
@@ -146,98 +170,28 @@ export default function Dashboard() {
         />
       }
     >
-          {current.key === "general" ? (
-            <>
-              {/* Quick search and quick actions */}
-              <div className="space-y-3">
-                <QuickSearch />
-                {can(K.quickActions) && <QuickActions />}
-              </div>
+      {current.key === "general" ? (
+        <>
+          <Widgets list={pinned} context={context} />
+          <Widgets list={widgets.filter((item) => item.shown).map((item) => item.widget)} context={context} />
+        </>
+      ) : (
+        only[current.key]
+      )}
 
-              {can(K.brief) && <TodaysBrief currentUser={CURRENT_USER.name} />}
-
-              {/* Top summary cards */}
-              {can(K.summary) && (
-                <StatCards>
-                  <StatCard label="Active Cases" value={summaryStats.activeCases.value} previous={summaryStats.activeCases.previous} to={summaryStats.activeCases.to} icon={Scale} />
-                  <StatCard label="Total Clients" value={summaryStats.totalClients.value} previous={summaryStats.totalClients.previous} to={summaryStats.totalClients.to} icon={Users} />
-                  <StatCard label="Cases Received This Month" value={summaryStats.casesReceivedThisMonth.value} previous={summaryStats.casesReceivedThisMonth.previous} to={summaryStats.casesReceivedThisMonth.to} icon={Inbox} />
-                  <StatCard label="New Cases This Month" value={summaryStats.newCasesThisMonth.value} previous={summaryStats.newCasesThisMonth.previous} to={summaryStats.newCasesThisMonth.to} icon={FilePlus} />
-                  <StatCard label="Pending Invoices" value={summaryStats.pendingInvoices.value} previous={summaryStats.pendingInvoices.previous} to={summaryStats.pendingInvoices.to} icon={Receipt} />
-                  <StatCard label="Outstanding Amount" value={summaryStats.outstandingAmount.value} previous={summaryStats.outstandingAmount.previous} to={summaryStats.outstandingAmount.to} icon={Wallet} format={money} />
-                </StatCards>
-              )}
-
-              <Pair>
-                {can(K.todaysHearings) && <TodaysHearings key="today" />}
-                {can(K.upcomingHearings) && <UpcomingHearings key="upcoming" />}
-              </Pair>
-
-              <Pair>
-                {can(K.deadlines) && <Deadlines key="deadlines" />}
-                {can(K.deadlines) && <AppealDeadlineAlerts key="appeals" />}
-              </Pair>
-
-              <Pair>
-                {can(K.myTasks) && <MyTasks key="tasks" role={role} currentUser={CURRENT_USER.name} />}
-                {can(K.overdueTasks) && <OverdueTasks key="overdue" />}
-              </Pair>
-
-              <Pair>
-                {can(K.urgentActions) && <UrgentActions key="urgent" />}
-                {can(K.casesAttention) && <CasesRequiringAttention key="attention" />}
-              </Pair>
-
-              <Pair>
-                {can(K.missingDocuments) && <MissingDocuments key="docs" />}
-                {can(K.courtNotifications) && <CourtNotifications key="notifications" />}
-              </Pair>
-
-              <Pair>
-                {can(K.recentUpdates) && <RecentCaseUpdates key="updates" />}
-                {can(K.recentJudgments) && <RecentJudgments key="judgments" />}
-              </Pair>
-
-              <Pair>
-                {can(K.casesByStage) && <CasesByStage key="stages" />}
-                {can(K.clientFollowUp) && <ClientFollowUp key="clientFollowUp" />}
-              </Pair>
-
-              {can(K.execution) && <ExecutionFollowUp />}
-
-              {can(K.financial) && <FinancialSnapshot />}
-              {can(K.unbilled) && <UnbilledCases />}
-
-              {/* Case flow - management view of where the work is coming from */}
-              {can(K.caseFlow) && (
-                <>
-                  <CasesReceivedByClient />
-                  <Pair>
-                    <CaseFlowTrend key="trend" />
-                    <TopClients key="top" />
-                  </Pair>
-                  <Pair>
-                    <StoppedClients key="stopped" />
-                    <NewClients key="new" />
-                  </Pair>
-                </>
-              )}
-
-              {can(K.teamWorkload) && <TeamWorkload />}
-
-              {/* Bottom summary */}
-              {can(K.bottomSummary) && (
-                <StatCards>
-                  <StatCard label="Hearings This Month" value={bottomSummary.hearingsThisMonth.value} to={bottomSummary.hearingsThisMonth.to} />
-                  <StatCard label="Judgments Issued" value={bottomSummary.judgmentsIssued.value} to={bottomSummary.judgmentsIssued.to} />
-                  <StatCard label="Open Execution Files" value={bottomSummary.openExecutionFiles.value} to={bottomSummary.openExecutionFiles.to} />
-                  <StatCard label="Overdue Tasks" value={bottomSummary.overdueTasks.value} to={bottomSummary.overdueTasks.to} />
-                </StatCards>
-              )}
-            </>
-          ) : (
-            only[current.key]
-          )}
+      {customizing && (
+        <CustomizeDashboard
+          open
+          onClose={() => setCustomizing(false)}
+          saved={saved}
+          can={can}
+          onSave={(next) => {
+            setSaved(next);
+            // Show the result: the arrangement is the General view.
+            setView("general");
+          }}
+        />
+      )}
     </ProfileLayout>
   );
 }

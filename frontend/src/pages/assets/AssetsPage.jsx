@@ -45,6 +45,29 @@ import { RecordLink } from "@/components/shared/RecordTable";
 import useDataset from "@/lib/api/useDataset";
 
 import DateField from "@/components/shared/DateField";
+import ActiveFilters from "@/components/shared/ActiveFilters";
+import { useListFilter } from "@/lib/useListFilter";
+
+/**
+ * What a dashboard link may narrow the register by (Part III 10.2): where an
+ * asset stands, its branch (by number or name), its category, and when it
+ * was bought.
+ */
+const LINK_FILTERS = {
+  state: {
+    label: "Status",
+    display: (value) => ASSET_STATUS[value]?.label || value,
+    match: (row, value) => row.state === value,
+  },
+  branch: {
+    label: "Branch",
+    match: (row, value) =>
+      String(row.branchId) === value || row.branchLabel.toLowerCase().startsWith(value.toLowerCase() + " "),
+  },
+  category: { label: "Category", match: (row, value) => row.category === value },
+  from: { label: "Bought from", display: shortDate, match: (row, value) => Boolean(row.purchaseDate) && row.purchaseDate >= value },
+  to: { label: "Bought until", display: shortDate, match: (row, value) => Boolean(row.purchaseDate) && row.purchaseDate <= value },
+};
 const emptyDraft = {
   purchaseDate: "",
   invoiceNo: "",
@@ -130,6 +153,7 @@ export default function AssetsPage() {
   const [error, setError] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const linked = useListFilter(LINK_FILTERS);
 
   const set = (name, value) => setDraft((prev) => ({ ...prev, [name]: value }));
 
@@ -195,6 +219,7 @@ export default function AssetsPage() {
       netBookValue: hasCost ? netBookValue(asset) : null,
     };
   });
+  const shown = linked.apply(rows);
 
   const paymentLines = (row) => {
     if (!row.method || row.method === CASH) return [];
@@ -501,19 +526,21 @@ export default function AssetsPage() {
         </Card>
       )}
 
+      <ActiveFilters filters={linked.active} onClear={linked.clear} resultCount={shown.length} />
+
       <Card>
         <CardContent className="p-4 sm:p-6">
           <DataTable
             columns={columns}
             itemLabel="assets"
-            data={rows}
+            data={shown}
             // An asset out of service is kept, at the foot of the register.
             endedRow={(row) => isEndedStatus(ASSET_STATUS[row.state].label)}
             searchPlaceholder="Ask AI anything..."
             exportFileName="assets.csv"
             enableColumnSearch={false}
             currentPage={currentPage}
-            totalPages={Math.ceil(rows.length / pageSize)}
+            totalPages={Math.ceil(shown.length / pageSize)}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={setPageSize}

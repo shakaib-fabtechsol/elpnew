@@ -157,7 +157,11 @@ export default function RequestsHub({
 }) {
   const { rows: listed, dataset } = useRequestRows(employee);
   const rows = listed.map((row) => ({ ...row, standing: standingOf(row) }));
-  const [filters, setFilters] = useSavedFilters("requests", {});
+  const [filters, setFilters] = useSavedFilters("requests", {}, {
+    // What a dashboard link may narrow the list by (Part III 10.2).
+    keys: ["group", "period"],
+    lists: ["type", "status"],
+  });
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewing, setViewing] = useState(null);

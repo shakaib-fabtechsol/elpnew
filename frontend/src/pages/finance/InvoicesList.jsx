@@ -12,6 +12,10 @@ import {
   Scale,
   Tags,
   UserRound,
+  CalendarRange,
+  Hourglass,
+  Layers,
+  MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { longDate, useLoad } from "@/pages/banking/shared";
 import { useSavedFilters } from "@/lib/preferences";
+import { useFirm } from "@/lib/firm/context";
 
 /**
  * Finance > Invoices: the firm's invoices to its clients.
@@ -312,11 +317,38 @@ function buildColumns(view, onOpen) {
 
 const asOptions = (names) => names.map((name) => ({ value: name, label: name }));
 
+/** The statuses an invoice can have, as the cards name them. */
+const STATUSES = ["Unpaid", "Partially Paid", "Paid", "Cancelled"];
+
+/**
+ * Days past the due date, in the dashboard's ageing bands (Part III 10.2);
+ * 0-30 takes the invoices not yet due as well.
+ */
+const AGEING = [
+  { value: "0-30", label: "0 - 30 days", min: 0, max: 30 },
+  { value: "31-60", label: "31 - 60 days", min: 31, max: 60 },
+  { value: "61-90", label: "61 - 90 days", min: 61, max: 90 },
+  { value: "90+", label: "Over 90 days", min: 91, max: Infinity },
+];
+
+/** "Pending" and "Outstanding", as older links say it, are the invoices not fully paid. */
+const statusAlias = (value) =>
+  ({ pending: "Unpaid,Partially Paid", outstanding: "Unpaid,Partially Paid" })[value.toLowerCase()] || value;
+
 function matches(row, filters) {
   if (filters.client?.length && !filters.client.includes(row.clientName)) return false;
   if (filters.stage?.length && !filters.stage.includes(row.stage)) return false;
+  if (filters.status?.length && !filters.status.flatMap((one) => statusAlias(one).split(",")).includes(row.status)) return false;
+  if (filters.branch && filters.branch !== "all" && String(row.branchId ?? "") !== String(filters.branch)) return false;
+  if (filters.dates?.from && !(row.invoiceDate && row.invoiceDate >= filters.dates.from)) return false;
+  if (filters.dates?.to && !(row.invoiceDate && row.invoiceDate <= filters.dates.to)) return false;
   if (filters.period === "overdue" && !(row.overdueDays > 0)) return false;
   if (filters.period === "within" && row.overdueDays !== 0) return false;
+  if (filters.ageing && filters.ageing !== "all") {
+    const band = AGEING.find((one) => one.value === filters.ageing);
+    const days = Number(row.overdueDays || 0);
+    if (band && !(days >= band.min && days <= band.max)) return false;
+  }
   return true;
 }
 
@@ -325,7 +357,23 @@ export default function InvoicesList() {
   const rows = list.data?.data || [];
   const reasons = list.data?.meta?.reasons || [];
   const [view, setView] = useState("all");
-  const [filters, setFilters] = useSavedFilters("invoices", {});
+  const { branches } = useFirm();
+  const [filters, setFilters] = useSavedFilters("invoices", {}, {
+    // What a dashboard link may narrow the list by (Part III 10.2): from/to
+    // fill Invoice Date, status takes a list ("Pending" still works).
+    keys: ["period", "ageing", "branch"],
+    lists: ["client", "stage", "status"],
+    dates: "dates",
+    // A "+" left unescaped in a link arrives as a space, trimmed away.
+    map: { ageing: (value) => (value === "90" ? "90+" : value) },
+  });
+  // ?invoice=<number> opens that invoice once the list has it (Part III 10.2).
+  const [askedInvoice, setAskedInvoice] = useState(() => new URLSearchParams(window.location.search).get("invoice"));
+  if (askedInvoice && list.status !== "loading") {
+    setAskedInvoice(null);
+    const found = rows.find((row) => String(row.invoiceNo) === askedInvoice);
+    if (found) setViewing(found);
+  }
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [viewing, setViewing] = useState(null);
@@ -350,6 +398,7 @@ export default function InvoicesList() {
   };
 
   const FIELDS = [
+    { key: "status", label: "Status", icon: Layers, type: "checkbox", options: asOptions(STATUSES) },
     { key: "client", label: "Client", icon: UserRound, type: "checkbox", options: asOptions([...new Set(rows.map((row) => row.clientName).filter(Boolean))].sort()) },
     { key: "stage", label: "Case Stage", icon: Tags, type: "checkbox", options: asOptions([...new Set(rows.map((row) => row.stage).filter(Boolean))]) },
     {
@@ -363,6 +412,21 @@ export default function InvoicesList() {
         { value: "overdue", label: "Overdue" },
       ],
     },
+    {
+      key: "ageing",
+      label: "Days Past Due",
+      icon: Hourglass,
+      type: "radio",
+      options: [{ value: "all", label: "All" }, ...AGEING.map(({ value, label }) => ({ value, label }))],
+    },
+    {
+      key: "branch",
+      label: "Branch",
+      icon: MapPin,
+      type: "radio",
+      options: [{ value: "all", label: "All" }, ...branches.map((branch) => ({ value: String(branch.id), label: branch.name }))],
+    },
+    { key: "dates", label: "Invoice Date", icon: CalendarRange, type: "dates", wide: true },
   ];
 
   return (

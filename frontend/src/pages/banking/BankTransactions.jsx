@@ -500,13 +500,23 @@ export default function BankTransactions({ accounts }) {
   const statements = useLoad(() => bankingApi.statements(), []);
   const processed = (statements.data || []).filter((s) => s.status === "Processed");
   const asked = Number(params.get("statement")) || null;
-  const statement = processed.find((s) => s.id === asked) || processed[0] || null;
+  // A link may name the account instead (Part III 10.2): its latest statement.
+  const askedAccount = params.get("account");
+  const statement =
+    processed.find((s) => s.id === asked) ||
+    (askedAccount && processed.find((s) => String(s.accountId) === askedAccount)) ||
+    processed[0] ||
+    null;
   const statementId = statement?.id || null;
   const account = statement ? accounts.find((a) => a.id === statement.accountId) : null;
 
   const [view, setView] = useState(null);
   const [tab, setTab] = useState("all");
-  const [filters, setFilters] = useSavedFilters("bank-transactions", {});
+  const [filters, setFilters] = useSavedFilters("bank-transactions", {}, {
+    // What a dashboard link may narrow the list by (Part III 10.2).
+    keys: ["source", "reviewed"],
+    lists: ["status"],
+  });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [details, setDetails] = useState(null);

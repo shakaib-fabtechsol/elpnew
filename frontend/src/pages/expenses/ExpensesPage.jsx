@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
-import { CircleDollarSign, FileText, UserRound, Wallet } from "lucide-react";
+import { CalendarRange, CircleDollarSign, FileText, MapPin, UserRound, Wallet } from "lucide-react";
 import FilterPanel from "@/components/shared/FilterPanel";
 import { filterChips, withoutChip } from "@/lib/filterChips";
 import { useExpenses } from "@/lib/expenses/context";
@@ -13,7 +13,8 @@ import { useSuppliers } from "@/lib/suppliers/context";
 import useDataset from "@/lib/api/useDataset";
 import { expenseColumns } from "./expenseColumns";
 import { expenseRecords, money } from "./expenseData";
-import { useSavedFilters } from "@/lib/preferences";
+import { branchByName, useSavedFilters } from "@/lib/preferences";
+import { useFirm } from "@/lib/firm/context";
 
 /**
  * The boxes above the table, and the filters for it.
@@ -102,7 +103,16 @@ export default function ExpensesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [group, setGroup] = useState("all");
-  const [filters, setFilters] = useSavedFilters("expenses", {});
+  const { branches } = useFirm();
+  const [filters, setFilters] = useSavedFilters("expenses", {}, {
+    // What a dashboard link may narrow the list by (Part III 10.2): from/to
+    // fill Expense Date; a branch comes by number and is filtered by name.
+    keys: ["source", "branch"],
+    lists: ["supplier", "payment"],
+    dates: "dates",
+    map: { branch: branchByName(branches) },
+    mapDeps: branches,
+  });
   const narrow = (next) => {
     setFilters(next);
     setCurrentPage(1);
@@ -133,11 +143,23 @@ export default function ExpensesPage() {
         { value: "expense", label: "Direct Expense" },
       ],
     },
+    {
+      // Only a request names its branch: a direct expense is in none.
+      key: "branch",
+      label: "Branch",
+      icon: MapPin,
+      type: "radio",
+      options: [{ value: "all", label: "All" }, ...branches.map((branch) => ({ value: branch.name, label: branch.name }))],
+    },
+    { key: "dates", label: "Expense Date", icon: CalendarRange, type: "dates", wide: true },
   ];
   const matches = (row) =>
     (!filters.supplier?.length || filters.supplier.includes(row.supplier)) &&
     (!filters.payment?.length || filters.payment.includes(payState(row))) &&
-    (!filters.source || filters.source === "all" || row.source === filters.source);
+    (!filters.source || filters.source === "all" || row.source === filters.source) &&
+    (!filters.branch || filters.branch === "all" || row.branch === filters.branch) &&
+    (!filters.dates?.from || (Boolean(row.date) && row.date >= filters.dates.from)) &&
+    (!filters.dates?.to || (Boolean(row.date) && row.date <= filters.dates.to));
   const rows = records
     .filter(GROUPS.find((g) => g.key === group)?.match || (() => true))
     .filter(matches)

@@ -127,7 +127,11 @@ const FIELDS = [
       { value: "all", label: "Any time" },
       { value: "month", label: "This month" },
     ],
+    clears: ["registered"],
   },
+  // Registered between two dates: the Firm Dashboard's New Clients opens here
+  // with its period (Part III 10.2).
+  { key: "registered", label: "Registered Between", icon: CalendarDays, type: "dates", clears: ["period"], wide: true },
 ];
 
 const matches = (client, filters) =>
@@ -136,7 +140,9 @@ const matches = (client, filters) =>
   (!filters.documents?.length || filters.documents.some((problem) => hasProblem(client, problem))) &&
   (!filters.contract?.length || filters.contract.includes(paperState(client, "contract"))) &&
   (!filters.poa?.length || filters.poa.includes(paperState(client, "poa"))) &&
-  (!filters.period || filters.period === "all" || thisMonth(client.registrationDate));
+  (!filters.period || filters.period === "all" || thisMonth(client.registrationDate)) &&
+  (!filters.registered?.from || (client.registrationDate || "") >= filters.registered.from) &&
+  (!filters.registered?.to || ((client.registrationDate || "") !== "" && client.registrationDate.slice(0, 10) <= filters.registered.to));
 
 
 /**
@@ -196,7 +202,12 @@ export default function ClientsList() {
   const [status, setStatus] = useState(() => (keptClients() ? "ready" : "loading"));
   // A window over the list: { client, kind: "contracts" | "legal" | "other" | "cases" | "invoices" }.
   const [listing, setListing] = useState(null);
-  const [filters, setFilters] = useSavedFilters("clients", { status: "Active" });
+  const [filters, setFilters] = useSavedFilters("clients", { status: "Active" }, {
+    // What a dashboard link may narrow the list by (Part III 10.2).
+    keys: ["status", "period"],
+    lists: ["type", "documents", "contract", "poa"],
+    dates: "registered",
+  });
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 

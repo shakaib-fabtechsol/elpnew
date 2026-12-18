@@ -137,7 +137,11 @@ export default function SuppliersPage() {
   // The directory is loaded at sign-in: skeleton rows until it lands, and
   // "Unable to load" with Retry if it could not be read.
   const dataset = useDataset(["suppliers"]);
-  const [filters, setFilters] = useSavedFilters("partners", { status: "Active" });
+  const [filters, setFilters] = useSavedFilters("partners", { status: "Active" }, {
+    // What a dashboard link may narrow the list by (Part III 10.2).
+    keys: ["status"],
+    lists: ["type", "documents"],
+  });
   const [listing, setListing] = useState(null); // { partner, kind: "transactions" | "documents" }
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);

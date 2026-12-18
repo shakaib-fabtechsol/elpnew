@@ -152,8 +152,17 @@ export default function VatPage() {
   const { vatFilings, recordVatFiling } = useTaxes();
 
   const today = todayIso();
-  const [year, setYear] = useState(today.slice(0, 4));
-  const [quarter, setQuarter] = useState("all");
+  // A dashboard link may open a year and quarter (Part III 10.2): ?year=2026&quarter=2,
+  // or the year of ?from= when no year is named.
+  const [year, setYear] = useState(() => {
+    const asked = new URLSearchParams(window.location.search);
+    const named = asked.get("year") || (asked.get("from") || "").slice(0, 4);
+    return /^\d{4}$/.test(named) ? named : today.slice(0, 4);
+  });
+  const [quarter, setQuarter] = useState(() => {
+    const asked = new URLSearchParams(window.location.search).get("quarter");
+    return VAT_QUARTERS.includes(Number(asked)) ? String(Number(asked)) : "all";
+  });
   const [filingFor, setFilingFor] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
