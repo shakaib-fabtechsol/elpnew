@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import ProfileSection from "@/components/shared/ProfileSection";
 import { InlineWindows } from "@/lib/clients/context";
 import {
   BookUser,
@@ -69,16 +70,9 @@ function ClientWindow({ open, onClose, icon: Icon, title, subtitle, wide, childr
   const inline = useContext(InlineWindows);
   if (inline) {
     return (
-      <section className="space-y-4 rounded-[10px] border border-container-border bg-white p-4 sm:p-6">
-        <header>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-primary">
-            {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />}
-            {title}
-          </h2>
-          <p className="text-[15px] text-muted-foreground">{subtitle}</p>
-        </header>
+      <ProfileSection icon={Icon} title={title} note={subtitle}>
         {children}
-      </section>
+      </ProfileSection>
     );
   }
   return (
@@ -233,7 +227,7 @@ const actionsColumn = (paperOf, labelOf) => ({
  * per page. `fields` are FilterPanel's; a row passes a field when the
  * field's value (or `field.of(row)`) is among those chosen.
  */
-function WindowTable({ columns, rows, fields = [], filters: held, onFilters, itemLabel, fileName, searchPlaceholder, showColumns = false, isLoading, loadError, onRetry }) {
+function WindowTable({ columns, rows, fields = [], filters: held, onFilters, itemLabel, fileName, searchPlaceholder, showColumns = true, isLoading, loadError, onRetry }) {
   const [own, setOwn] = useState({});
   const filters = held || own;
   const [currentPage, setCurrentPage] = useState(1);

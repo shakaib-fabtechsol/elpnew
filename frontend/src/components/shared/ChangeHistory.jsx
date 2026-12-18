@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
+import EmptyState from "./EmptyState";
+import ProfileSection from "./ProfileSection";
+import { Bone, LoadError } from "./TableStates";
 
 const when = (iso) =>
   iso
@@ -17,34 +20,26 @@ const when = (iso) =>
 export default function ChangeHistory({ load, note = "Every change made to this profile, newest first" }) {
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
+    setRows(null);
+    setFailed(false);
     load()
       .then((data) => live && setRows(data || []))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per profile (keyed by the caller)
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per profile (keyed by the caller), again on Retry
+  }, [attempt]);
 
   return (
-    <section aria-labelledby="change-history-heading" className="space-y-4 rounded-[10px] border border-container-border bg-white p-4 sm:p-6">
-      <header>
-        <h2 id="change-history-heading" className="flex items-center gap-2 text-xl font-bold text-primary">
-          <History className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          Change History
-        </h2>
-        <p className="text-[15px] text-muted-foreground">{note}</p>
-      </header>
-      {!rows && !failed && <p className="text-sm text-primary/70">Loading the change history…</p>}
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          The change history could not be read. Try again later.
-        </p>
-      )}
-      {rows && rows.length === 0 && <p className="text-sm text-primary/70">No changes yet.</p>}
+    <ProfileSection icon={History} title="Change History" note={note} id="change-history-heading">
+      {!rows && !failed && <Bone className="h-24 w-full rounded-lg" />}
+      {failed && <LoadError label="change history" onRetry={() => setAttempt((n) => n + 1)} />}
+      {rows && rows.length === 0 && <EmptyState label="changes" />}
       {rows && rows.length > 0 && (
         <ol className="divide-y divide-container-border rounded-lg border border-container-border">
           {rows.map((change) => (
@@ -60,6 +55,6 @@ export default function ChangeHistory({ load, note = "Every change made to this 
           ))}
         </ol>
       )}
-    </section>
+    </ProfileSection>
   );
 }

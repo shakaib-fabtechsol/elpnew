@@ -1,7 +1,11 @@
 import { useState } from "react";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { CalendarRange, CircleDollarSign, MapPin, Wallet } from "lucide-react";
 import DataTable from "@/components/shared/DataTable";
+import FilterPanel from "@/components/shared/FilterPanel";
+import ProfileSection from "@/components/shared/ProfileSection";
+import { filterChips, withoutChip } from "@/lib/filterChips";
+import { useFirm } from "@/lib/firm/context";
 import { useExpenses } from "@/lib/expenses/context";
 import { useSuppliers } from "@/lib/suppliers/context";
 import useDataset from "@/lib/api/useDataset";
@@ -36,11 +40,43 @@ export default function SupplierPaymentsSection({ supplier }) {
   const [adding, setAdding] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [filters, setFilters] = useState({});
+  const { branches = [] } = useFirm();
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
 
   const accountFor = (name) => suppliers.find((s) => s.name === name) || null;
 
+  // The table's standard Filters (Part I 3.3), as on the Expenses page.
+  const payState = (row) => (row.paid >= row.total - 0.0005 ? "Paid" : row.paid > 0 ? "Partially Paid" : "Unpaid");
+  const FIELDS = [
+    {
+      key: "payment",
+      label: "Payment Status",
+      icon: CircleDollarSign,
+      type: "checkbox",
+      options: ["Paid", "Partially Paid", "Unpaid"].map((name) => ({ value: name, label: name })),
+    },
+    {
+      key: "branch",
+      label: "Branch",
+      icon: MapPin,
+      type: "radio",
+      options: [{ value: "all", label: "All" }, ...branches.map((branch) => ({ value: branch.name, label: branch.name }))],
+    },
+    { key: "dates", label: "Expense Date", icon: CalendarRange, type: "dates", wide: true },
+  ];
+  const matches = (row) =>
+    (!filters.payment?.length || filters.payment.includes(payState(row))) &&
+    (!filters.branch || filters.branch === "all" || row.branch === filters.branch) &&
+    (!filters.dates?.from || (Boolean(row.date) && row.date >= filters.dates.from)) &&
+    (!filters.dates?.to || (Boolean(row.date) && row.date <= filters.dates.to));
+
   const rows = expenseRecords(expenses, invoices)
     .filter((record) => record.supplier === supplier.name)
+    .filter(matches)
     // Newest first to read, though the numbers were given oldest first.
     .slice()
     .reverse();
@@ -50,26 +86,15 @@ export default function SupplierPaymentsSection({ supplier }) {
   const columns = expenseColumns({ accountFor, includeSupplier: false });
 
   return (
-    <div className="space-y-6">
-      {/* The count and the total sit with the title: a total on its own cannot
-          tell one large expense from twenty small ones. */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <h2 className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">
-            Business Partner Payments
-          </h2>
-          <span className="text-sm text-muted-foreground">
-            {rows.length} {rows.length === 1 ? "expense" : "expenses"}
-          </span>
-          <span className="text-sm font-bold text-primary">{omr(total)}</span>
-        </div>
-      </div>
-
-      {/* No card of the supplier's details here: they are on Supplier
-          Information, one click away, and repeating them only pushed the
-          payments down the page. What is shown is the payments and the way to
-          add one. */}
-
+    <ProfileSection
+      icon={Wallet}
+      title="Payments"
+      note={
+        <>
+          {rows.length} {rows.length === 1 ? "expense" : "expenses"} · <span className="font-semibold text-primary">{omr(total)}</span>
+        </>
+      }
+    >
       {/* The business partner is named by the page, so the window does not
           ask for them again. */}
       <AddExpenseRequestDialog
@@ -79,25 +104,25 @@ export default function SupplierPaymentsSection({ supplier }) {
         onSubmitted={() => setCurrentPage(1)}
       />
 
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <DataTable
-            dataset={dataset}
-            columns={columns}
-            itemLabel="expenses"
-            data={rows}
-            searchPlaceholder="Ask about this business partner's expenses..."
-            exportFileName="business-partner-expenses.csv"
-            enableColumnSearch={false}
-            onAdd={() => setAdding(true)}
-            addLabel="Add Expense Request"
-            currentPage={currentPage}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={setPageSize}
-          />
-        </CardContent>
-      </Card>
-    </div>
+      <DataTable
+        dataset={dataset}
+        columns={columns}
+        itemLabel="expenses"
+        data={rows}
+        searchPlaceholder="Ask about this business partner's expenses..."
+        exportFileName="business-partner-expenses.csv"
+        enableColumnSearch={false}
+        filters={<FilterPanel fields={FIELDS} value={filters} onChange={narrow} />}
+        appliedFilters={filterChips(FIELDS, filters)}
+        onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+        onClearFilters={() => narrow({})}
+        onAdd={() => setAdding(true)}
+        addLabel="Add Expense Request"
+        currentPage={currentPage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
+    </ProfileSection>
   );
 }

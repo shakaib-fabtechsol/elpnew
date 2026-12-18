@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ProfileSection from "@/components/shared/ProfileSection";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGoBack } from "@/lib/useGoBack";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileText, Handshake, History, Save, Wallet } from "lucide-react";
+import { FileText, FolderOpen, Handshake, History, Save, Wallet } from "lucide-react";
 import ChangeHistory from "@/components/shared/ChangeHistory";
 import { notify } from "@/lib/api/notice";
 import { suppliersApi } from "@/lib/api/modules/suppliers";
@@ -157,6 +158,8 @@ function PartnerRecord({ id }) {
           backLabel="Back to Business Partners"
           title={existing.name}
           code={existing.supplierId}
+          status={existing.status}
+          statusTone={existing.status === "Active" ? "positive" : undefined}
           photo={<PaperAvatar paper={logoOf(existing)} icon={partnerType(existing.partnerType).icon} />}
           active={activeSection}
           onSelect={setActiveSection}
@@ -172,8 +175,8 @@ function PartnerRecord({ id }) {
             <ChangeHistory load={() => suppliersApi.history(existing.id)} note="Every change made to this partner's details, newest first" />
           ) : (
             <div className="space-y-4 sm:space-y-6">
-              <Card>
-                <CardContent className="space-y-5 p-4 sm:p-6">
+              <ProfileSection icon={FileText} title="Partner Information" note="The partner's type, details and bank account">
+                <div className="space-y-5">
                   <PartnerTypeCards label="Business Partner Type" value={draft.partnerType} onChange={(value) => set("partnerType", value)} />
                   <InfoLine>{partnerType(draft.partnerType).info}</InfoLine>
                   <PartnerFields draft={draft} set={set} errors={errors} paperFor={paperFor} onViewPaper={viewDocument} />
@@ -194,13 +197,11 @@ function PartnerRecord({ id }) {
                       </SelectContent>
                     </Select>
                   </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4 sm:p-6">
-                  <PartnerDocuments type={existing.partnerType} papers={papers} onFiles={take} />
-                </CardContent>
-              </Card>
+                </div>
+              </ProfileSection>
+              <ProfileSection icon={FolderOpen} title="Documents" note="The partner's papers, by type">
+                <PartnerDocuments type={existing.partnerType} papers={papers} onFiles={take} />
+              </ProfileSection>
             </div>
           )}
         </div>

@@ -32,6 +32,7 @@ import {
   BarChart3,
   Gavel,
   ClipboardList,
+  UserPlus,
 } from "lucide-react";
 import { SalaryView, LeaveView, DocumentsView, RequestsView } from "./EmployeeQuickViews";
 import { mayView } from "./viewAccess";
@@ -928,7 +929,8 @@ export default function EmployeesList({ adding = false }) {
           and the footer, and the step between them is what scrolls. */}
       <WorkflowModal
         open={adding}
-        title="Add Employee"
+        title="Add New Employee"
+        icon={UserPlus}
         dirty={addDirty}
         canSaveDraft
         onDiscard={() => setAddDirty(false)}

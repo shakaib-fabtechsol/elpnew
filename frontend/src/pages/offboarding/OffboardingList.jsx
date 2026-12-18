@@ -201,17 +201,6 @@ export default function OffboardingList({ employee = null, self = false }) {
         // Inside the profile: the trail and the title without the
         // employee's name - it is in the sidebar, and only there.
         <div className="space-y-3">
-          <nav aria-label="Breadcrumb" className="text-sm">
-            <span className="text-primary/60">{self ? "My Profile" : "Human Resources"}</span>
-            {!self && (
-              <>
-                <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-                <span className="text-primary/60">Employees</span>
-              </>
-            )}
-            <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-            <span className="font-semibold text-primary" aria-current="page">Offboarding</span>
-          </nav>
           <div className="flex flex-wrap items-center gap-3">
             <LogOut className="size-8 text-primary" strokeWidth={1.5} aria-hidden="true" />
             <div className="min-w-0 flex-1">

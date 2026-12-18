@@ -15,9 +15,10 @@ import {
   UserRound,
   Users,
   UserX,
+  UserPlus,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import WorkflowModal from "@/components/shared/WorkflowModal";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
@@ -565,27 +566,22 @@ export default function ClientsList() {
       </div>
 
       {/* Add New Client over the list, as Add Employee is: the list stays where it was. */}
-      <Dialog open={adding} onOpenChange={(next) => !next && navigate("/clients")}>
-        <DialogContent
-          aria-describedby={undefined}
-          onInteractOutside={(event) => event.preventDefault()}
-          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
-        >
-          <DialogHeader>
-            <DialogTitle>Add New Client</DialogTitle>
-          </DialogHeader>
-          {adding && (
-            <ClientForm
-              framed
-              onClose={() => navigate("/clients")}
-              onSaved={() => {
-                load();
-                navigate("/clients");
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <WorkflowModal
+        open={adding}
+        onClose={() => navigate("/clients")}
+        icon={UserPlus}
+        title="Add New Client"
+        description="Create a new client profile."
+      >
+        <ClientForm
+          framed
+          onClose={() => navigate("/clients")}
+          onSaved={() => {
+            load();
+            navigate("/clients");
+          }}
+        />
+      </WorkflowModal>
 
       {listing && WINDOWS[listing.kind] && (() => {
         const Window = WINDOWS[listing.kind];

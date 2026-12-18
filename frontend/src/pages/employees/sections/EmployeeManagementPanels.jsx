@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Minus, Plus, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, Plus, ShieldAlert, Sparkles, Star, Target, Thermometer, TrendingDown, TrendingUp } from "lucide-react";
 import { CardLoader, Loader, LoadingCard } from "@/components/shared/Loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ import { managementApi } from "@/lib/api/modules/management";
 import { notify, notifyError } from "@/lib/api/notice";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { formatDate } from "../loanData";
-import { STAT_CARD, StatCards } from "@/components/shared/StatCard";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 
 /*
  * Employee Management beyond the day's log: where an employee stands, what
@@ -117,14 +117,9 @@ function Standing({ value, className }) {
   );
 }
 
-function Figure({ label, value, note }) {
-  return (
-    <div className={STAT_CARD}>
-      <p className="text-xs text-primary/70">{label}</p>
-      <p className="mt-1 text-xl font-bold text-primary">{value}</p>
-      {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
-    </div>
-  );
+/** One overview figure, on SADEED's Standard Card. */
+function Figure({ icon, tone, label, value, note }) {
+  return <StatCard icon={icon} tone={tone} label={label} value={value} note={note ? { text: note, icon: "dot" } : undefined} />;
 }
 
 function Trend({ value }) {
@@ -197,13 +192,15 @@ export function ManagementOverview({ employee, onOpen }) {
 
       <StatCards>
         <Figure
+          icon={Star}
+          tone="blue"
           label="Last Evaluation"
           value={facts.lastScore != null ? facts.lastScore.toFixed(2) + " / 5" : "-"}
           note={facts.lastScore != null ? facts.lastRating + " · " + facts.lastPeriod : "None on record"}
         />
-        <Figure label="Violations (12 Months)" value={facts.violations12m} note={facts.attendanceViolations12m ? facts.attendanceViolations12m + " about attendance" : "Upheld violations"} />
-        <Figure label="Sick Leave (12 Months)" value={facts.sickDays12m + " days"} note={facts.sickLeaves12m + (facts.sickLeaves12m === 1 ? " sick leave taken" : " separate sick leaves")} />
-        <Figure label="Development Actions" value={facts.openActions + " open"} note={facts.overdueActions ? facts.overdueActions + " overdue" : facts.completedActions12m + " completed this year"} />
+        <Figure icon={ShieldAlert} tone="red" label="Violations (12 Months)" value={facts.violations12m} note={facts.attendanceViolations12m ? facts.attendanceViolations12m + " about attendance" : "Upheld violations"} />
+        <Figure icon={Thermometer} tone="orange" label="Sick Leave (12 Months)" value={facts.sickDays12m + " days"} note={facts.sickLeaves12m + (facts.sickLeaves12m === 1 ? " sick leave taken" : " separate sick leaves")} />
+        <Figure icon={Target} tone="green" label="Development Actions" value={facts.openActions + " open"} note={facts.overdueActions ? facts.overdueActions + " overdue" : facts.completedActions12m + " completed this year"} />
       </StatCards>
 
       <section className="space-y-3">

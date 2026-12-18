@@ -20,19 +20,11 @@ const clock = (date) =>
  * (AddEmployeeFooter), where they stay in reach however far the step scrolls.
  */
 export function AddEmployeeBar({ note }) {
-  return (
-    // Shorter where the screen is (under 900px high): the label above and the
-    // note under go, and the title steps down a size - the room is the form's.
-    <header className="px-1">
-      <p className="text-xs font-bold uppercase tracking-wide text-blue-700 [@media(max-height:899px)]:hidden">
-        Employee Onboarding
-      </p>
-      <h1 className="mt-1 text-2xl font-bold text-primary lg:text-3xl [@media(max-height:899px)]:mt-0 [@media(max-height:899px)]:text-xl">
-        Add New Employee
-      </h1>
-      {note && <p className="mt-1 text-sm text-primary/70 [@media(max-height:899px)]:hidden">{note}</p>}
-    </header>
-  );
+  // The window's own title bar says "Add New Employee" (the one Large Workflow
+  // Modal, as Add New Client and Add Business Partner); here only what the
+  // open step is for, on a screen with the room for it.
+  if (!note) return null;
+  return <p className="px-1 text-sm text-primary/70 [@media(max-height:899px)]:hidden">{note}</p>;
 }
 
 /**

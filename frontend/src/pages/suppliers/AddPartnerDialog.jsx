@@ -2,13 +2,7 @@ import { previewDocument } from "@/lib/documentPreview";
 import { useRef, useState } from "react";
 import { ArrowRight, FileText, Handshake, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import WorkflowModal from "@/components/shared/WorkflowModal";
 import StepTracker from "@/components/shared/StepTracker";
 import DuplicateNotice from "@/components/shared/DuplicateNotice";
 import useDuplicateCheck from "@/lib/useDuplicateCheck";
@@ -225,22 +219,42 @@ export default function AddPartnerDialog({ open, onClose }) {
   ];
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent
-        onInteractOutside={(event) => event.preventDefault()}
-        className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none overflow-y-auto bg-background p-6"
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5 text-xl font-bold">
-            <Handshake className="size-6 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-            Add Business Partner
-          </DialogTitle>
-          <DialogDescription className="text-[15px]">
-            {step === "documents"
-              ? "Register a new business partner and upload the required documents."
-              : "Add a new business partner record"}
-          </DialogDescription>
-        </DialogHeader>
+    <WorkflowModal
+      open={open}
+      onClose={close}
+      onDiscard={reset}
+      icon={Handshake}
+      title="Add Business Partner"
+      description={
+        step === "documents"
+          ? "Register a new business partner and upload the required documents."
+          : "Add a new business partner record"
+      }
+      bodyClassName="space-y-6"
+      footer={
+        <>
+          <Button type="button" variant="cancel" className="me-auto" onClick={close}>
+            Cancel
+          </Button>
+          {step === "documents" ? (
+            <Button type="button" variant="navy" onClick={goDetails}>
+              Continue to Business Partner Details
+              <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+            </Button>
+          ) : (
+            <>
+              <Button type="button" variant="cancel" onClick={() => setStep("documents")}>
+                Back
+              </Button>
+              <Button type="button" variant="navy" onClick={() => save()} disabled={saving}>
+                <Save aria-hidden="true" />
+                {type === GOVERNMENT ? "Save Government Entity" : "Save Business Partner"}
+              </Button>
+            </>
+          )}
+        </>
+      }
+    >
 
         <StepTracker
           steps={steps}
@@ -292,28 +306,6 @@ export default function AddPartnerDialog({ open, onClose }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-container-border pt-4">
-          <Button type="button" variant="cancel" onClick={close}>
-            Cancel
-          </Button>
-          {step === "documents" ? (
-            <Button type="button" variant="navy" className="ms-auto" onClick={goDetails}>
-              Continue to Business Partner Details
-              <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
-            </Button>
-          ) : (
-            <>
-              <Button type="button" variant="cancel" className="ms-auto" onClick={() => setStep("documents")}>
-                Back
-              </Button>
-              <Button type="button" variant="navy" onClick={() => save()} disabled={saving}>
-                <Save aria-hidden="true" />
-                {type === GOVERNMENT ? "Save Government Entity" : "Save Business Partner"}
-              </Button>
-            </>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    </WorkflowModal>
   );
 }

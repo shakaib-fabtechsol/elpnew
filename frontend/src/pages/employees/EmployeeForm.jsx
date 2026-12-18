@@ -1,4 +1,5 @@
 import FileDrop from "@/components/shared/FileDrop";
+import { ProfileCrumbs } from "@/components/shared/ProfileLayout";
 import { Children, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -2651,14 +2652,6 @@ export default function EmployeeForm({ self, onDirtyChange }) {
           <div>
             {/* Circulars: "Employee / Circulars" over the title, and its
                 megaphone beside it (Employees 4, sheet 2). */}
-            {activeSection === "circulars" && (
-              <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-sm">
-                <Home className="size-4 text-primary/60" aria-hidden="true" />
-                <span className="text-primary/60">Employee</span>
-                <span aria-hidden="true" className="px-1 text-primary/40">/</span>
-                <span className="font-semibold text-primary" aria-current="page">Circulars</span>
-              </nav>
-            )}
             {/* SADEED Page Header: the description under the title. */}
             <div className="page-title-row">
             <div className="flex flex-wrap items-center gap-3">
@@ -2757,25 +2750,18 @@ export default function EmployeeForm({ self, onDirtyChange }) {
           {/* The trail to this page. The employee's name and photo are in
               the sidebar and only there (the client's Standard Profile
               Design): not in the trail, not over the page. */}
-          {isProfile && (
-            <nav aria-label="Breadcrumb" className="text-sm">
-              <span className="text-primary/60">Human Resources</span>
-              <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-              <span className="text-primary/60">Employees</span>
-              <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-              <span className="font-semibold text-primary" aria-current="page">Employee Information</span>
-            </nav>
+          {/* One trail for every section of the file, said as Clients and
+              Business Partners say theirs: the menu, the tab, the section. */}
+          {isEditMode && (
+            <ProfileCrumbs
+              items={self ? ["My Profile", current.label] : ["Administration", "Human Resources", current.label]}
+            />
           )}
 
           {/* My Profile: the employee's own requests, all kinds in one list,
               and Add Request (Smart Request or a type chosen by hand). */}
           {isRequests && (
             <div className="space-y-3">
-              <nav aria-label="Breadcrumb" className="text-sm">
-                <span className="text-primary/60">{self ? "My Profile" : "Administration"}</span>
-                <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-                <span className="font-semibold text-primary" aria-current="page">Requests</span>
-              </nav>
               <MyRequests
                 employee={record}
                 onBack={() => selectSection(requestsBack.key)}
@@ -2819,13 +2805,6 @@ export default function EmployeeForm({ self, onDirtyChange }) {
           {isManagement && (
             <div className="space-y-6">
               <div className="space-y-3">
-                <nav aria-label="Breadcrumb" className="text-sm">
-                  <span className="text-primary/60">Employee</span>
-                  <span aria-hidden="true" className="px-2 text-primary/40">/</span>
-                  <span className="font-semibold text-primary" aria-current="page">
-                    Dashboard
-                  </span>
-                </nav>
                 <div className="flex items-center gap-4">
                   <button
                     type="button"

@@ -342,13 +342,12 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
       exportValue: (r) => STATUS_LABEL[r.status],
       render: (_, circular) => (
         <>
-          {/* A circular still in force says nothing: only one that has been
-              superseded or cancelled does. */}
-          {circular.status !== ACTIVE && (
-            <span className={cn("inline-block rounded-md px-2 py-0.5 text-xs font-semibold", STATUS_TONE[circular.status])}>
-              {STATUS_LABEL[circular.status]}
-            </span>
-          )}
+          {/* Every circular says how it stands - Active, Completed or
+              Cancelled - as every Status column does; what can be done
+              with it comes under the status, never in its place. */}
+          <span className={cn("inline-block rounded-md px-2 py-0.5 text-xs font-semibold", STATUS_TONE[circular.status])}>
+            {STATUS_LABEL[circular.status]}
+          </span>
           {canEdit && circular.status === ACTIVE && (
             <button
               type="button"

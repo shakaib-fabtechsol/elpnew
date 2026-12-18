@@ -222,6 +222,9 @@ export default function ContextualSidebar({
     const group = groupHolding(key);
     if (group && !open.includes(group.key)) change([...open, group.key]);
     onSelect?.(key);
+    // Another section opens at its top - its title and trail in view - not
+    // at the depth the last one was read to.
+    if (key !== active && typeof window !== "undefined") window.scrollTo({ top: 0 });
     after?.();
   };
 

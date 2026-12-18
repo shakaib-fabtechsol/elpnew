@@ -457,7 +457,7 @@ export default function EmployeeCircularsSection({ employee }) {
                   type="button"
                   variant="outline"
                   className={cn(
-                    "group h-[42px] gap-2 border-primary/30 bg-blue-50/60 font-semibold text-primary hover:bg-blue-50",
+                    "group h-9 gap-2 rounded-[6px] border-primary/30 bg-blue-50/60 font-semibold text-(--fill-navy) hover:bg-blue-50",
                     hidden.size > 0 && "border-primary"
                   )}
                 >
@@ -499,7 +499,8 @@ export default function EmployeeCircularsSection({ employee }) {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-[42px] w-24" aria-label="Rows per page">
+              <SelectTrigger className="h-9 w-auto gap-2 rounded-[6px]" aria-label="Rows per page">
+                <span className="text-primary/70">Rows:</span>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -512,7 +513,7 @@ export default function EmployeeCircularsSection({ employee }) {
             </Select>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" className="group h-[42px] gap-2 font-semibold text-primary">
+                <Button type="button" variant="outline" className="group h-9 gap-2 rounded-[6px] font-semibold text-(--fill-navy)">
                   <ExcelIcon className="size-6" />
                   Excel
                   <ChevronDown

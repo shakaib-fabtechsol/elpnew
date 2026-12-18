@@ -293,7 +293,7 @@ export default function FirmDashboard() {
           </div>
         ) : ready ? (
           <div className={cn(state.status === "loading" && "opacity-60 transition-opacity")}>
-            <CategoryView data={state.data} />
+            <CategoryView data={state.data} tone={category.tone} />
           </div>
         ) : (
           <Skeleton />

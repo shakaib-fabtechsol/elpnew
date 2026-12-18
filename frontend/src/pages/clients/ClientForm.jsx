@@ -755,9 +755,12 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
         {!framed && <UserPlus className="size-6 text-primary" strokeWidth={1.6} aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           {!framed && <h2 className="text-xl font-bold text-primary">{editing ? client?.name || "Client" : "Add New Client"}</h2>}
-          <p className="text-sm text-primary/70">
-            {editing ? client?.clientNo + " · " + client?.type + " · " + client?.status : "Create a new client profile."}
-          </p>
+          {/* In the Add New Client window its title bar says this already. */}
+          {!(framed && !editing) && (
+            <p className="text-sm text-primary/70">
+              {editing ? client?.clientNo + " · " + client?.type + " · " + client?.status : "Create a new client profile."}
+            </p>
+          )}
         </div>
         {editing && client && (
           <Button type="button" variant="cancel" disabled={Boolean(busy)} onClick={() => setStatus(client.status === "Active" ? "Inactive" : "Active")}>

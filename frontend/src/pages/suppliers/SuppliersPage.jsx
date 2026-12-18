@@ -172,6 +172,19 @@ export default function SuppliersPage() {
     };
   };
 
+  // Across every active partner, whatever its type (the Active card's strip).
+  const allTile = (problem, label, tone) => {
+    const next = { status: "Active", documents: [problem] };
+    return {
+      label,
+      tone,
+      value: active.filter((partner) => hasDocs(partner, problem)).length,
+      onClick: () => toggle(next),
+      active: isOnly(next),
+    };
+  };
+
+  // Every card carries its strip, so the row reads as one (SADEED card standard).
   const cards = [
     {
       key: "active",
@@ -181,6 +194,7 @@ export default function SuppliersPage() {
       value: active.length,
       onClick: () => narrow({ status: "Active" }),
       active: isOnly({ status: "Active" }),
+      tiles: [allTile("expired", "Expired", "red"), allTile("expiring", "Expiring Soon", "orange")],
     },
     {
       key: "suppliers",
@@ -210,6 +224,7 @@ export default function SuppliersPage() {
       value: ofType(CSR).length,
       onClick: () => toggle(typeCard(CSR)),
       active: isOnly(typeCard(CSR)),
+      tiles: [docTile(CSR, "expired", "Expired", "red"), docTile(CSR, "expiring", "Expiring Soon", "orange")],
     },
     {
       key: "government",
@@ -229,6 +244,7 @@ export default function SuppliersPage() {
       value: inactive.length,
       onClick: () => toggle({ status: "Inactive" }),
       active: isOnly({ status: "Inactive" }),
+      note: { text: inactive.length + " of " + suppliers.length + " partners", icon: "dot" },
     },
   ];
 

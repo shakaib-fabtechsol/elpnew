@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Info, Sparkles } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
+import { AlertTriangle, Info, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Chart from "./Charts";
 import { changeOf, formatValue, hrefOf } from "./format";
@@ -13,41 +14,30 @@ import { longDate } from "./period";
  * layout touches this file only.
  */
 
-const CHANGE_TONE = {
-  good: "bg-emerald-50 text-emerald-700",
-  bad: "bg-red-50 text-red-700",
-  neutral: "bg-slate-100 text-slate-600",
-};
 
-function Kpi({ kpi, applied }) {
+/**
+ * One figure, on SADEED's Standard Card (tinted, never plain white): the label,
+ * the figure, whether it is a balance or a period figure, and its change
+ * against the previous period in the foot strip. Pressing it opens the list
+ * behind it, filtered the same way.
+ */
+function Kpi({ kpi, applied, tone }) {
+  const navigate = useNavigate();
   const change = changeOf(kpi);
   const href = hrefOf(kpi.link);
-  const Box = href ? Link : "div";
   return (
-    <Box
-      to={href || undefined}
-      className={cn(
-        "flex flex-col gap-1.5 rounded-xl border border-container-border bg-card p-4 transition-colors",
-        href && "hover:border-primary/40 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        kpi.tone === "bad" && "border-red-200"
-      )}
-    >
-      <span className="flex items-start justify-between gap-2 text-xs font-semibold text-muted-foreground">
-        {kpi.label}
-        {href && <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />}
-      </span>
-      <span className={cn("numeric-value text-2xl font-bold", kpi.tone === "bad" ? "text-red-700" : "text-primary")}>
-        {formatValue(kpi.value, kpi.format)}
-      </span>
-      {change ? (
-        <span className={cn("self-start rounded-full px-2 py-0.5 text-xs font-semibold", CHANGE_TONE[change.tone])}>
-          {change.text} <span className="font-normal">vs {change.previous}</span>
-        </span>
-      ) : null}
-      <span className="text-[11px] text-muted-foreground">
-        {kpi.kind === "balance" ? "Balance as of " + longDate(applied?.asOf) : "In the selected period"}
-      </span>
-    </Box>
+    <StatCard
+      tone={kpi.tone === "bad" ? "red" : tone}
+      label={kpi.label}
+      description={kpi.kind === "balance" ? "Balance as of " + longDate(applied?.asOf) : "In the selected period"}
+      value={formatValue(kpi.value, kpi.format)}
+      note={
+        change
+          ? { text: change.text + " vs " + change.previous, icon: "trend", tone: change.tone === "good" ? "green" : change.tone === "bad" ? "red" : "slate" }
+          : undefined
+      }
+      onClick={href ? () => navigate(href) : undefined}
+    />
   );
 }
 
@@ -152,7 +142,7 @@ function InsightsPanel({ insights, sample }) {
   );
 }
 
-export default function CategoryView({ data }) {
+export default function CategoryView({ data, tone = "slate" }) {
   const { kpis = [], charts = [], tables = [], insights, applied, sample } = data;
   if (!kpis.length && !charts.length && !tables.length) {
     return <p className="rounded-xl border border-container-border bg-card py-10 text-center text-sm text-muted-foreground">No records match these filters.</p>;
@@ -166,11 +156,11 @@ export default function CategoryView({ data }) {
         </p>
       )}
       {kpis.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <StatCards>
           {kpis.map((kpi) => (
-            <Kpi key={kpi.key} kpi={kpi} applied={applied} />
+            <Kpi key={kpi.key} kpi={kpi} applied={applied} tone={tone} />
           ))}
-        </div>
+        </StatCards>
       )}
       {charts.length > 0 && (
         <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
