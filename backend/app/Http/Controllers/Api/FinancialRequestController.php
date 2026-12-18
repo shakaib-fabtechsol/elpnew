@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Decision;
 use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AssistanceRequest;
@@ -188,7 +189,10 @@ class FinancialRequestController extends Controller
                 $employee = $one->creator?->employee;
                 $payment = $one->payments->last();
                 // The step management decided on, and the step the payment was recorded at, with what was written there.
-                $decisionEvent = $one->events->last(fn ($event) => in_array($event->to_status, ['approved', 'rejected'], true));
+                // Management decides by approving, rejecting or returning it - or, at the finance manager, by approving and paying in one step.
+                $decisionEvent = $one->events->last(fn ($event) => in_array($event->to_status, ['approved', 'rejected', 'returned'], true)
+                    || ($event->from_status === 'finance' && in_array($event->to_status, ['partiallyPaid', 'paid'], true)));
+                $paidWithDecision = $decisionEvent && in_array($decisionEvent->to_status, ['partiallyPaid', 'paid'], true);
                 $paidEvent = $one->events->last(fn ($event) => in_array($event->to_status, ['partiallyPaid', 'paid'], true));
 
                 return [
@@ -214,10 +218,19 @@ class FinancialRequestController extends Controller
                     'status' => $one->status,
                     'statusLabel' => PaymentRequest::STATUS_LABELS[$one->status] ?? $one->status,
                     'stage' => $stage,
-                    'approvedBy' => $decided ? $last?->by_name : null,
-                    'approvedAt' => $decided ? $this->day($last?->happened_on) : null,
-                    'decision' => $decisionEvent ? ($decisionEvent->to_status === 'rejected' ? 'Rejection' : 'Full Approval') : null,
-                    'managementComment' => $decisionEvent?->reason,
+                    'approvedBy' => $decided ? ($decisionEvent ?? $last)?->by_name : null,
+                    'approvedAt' => $decided ? $this->day(($decisionEvent ?? $last)?->happened_on) : null,
+                    // Who decided and when, a return included (approvedBy is only for a decided request).
+                    'decidedBy' => $decisionEvent?->by_name,
+                    'decidedAt' => $this->day($decisionEvent?->happened_on),
+                    'decision' => match ($decisionEvent?->to_status) {
+                        null => null,
+                        'rejected' => Decision::Reject->label(),
+                        'returned' => Decision::Return->label(),
+                        default => Decision::Full->label(),
+                    },
+                    // Approved and paid in one step: what was written there is about the payment.
+                    'managementComment' => $paidWithDecision ? null : $decisionEvent?->reason,
                     'caseFileNo' => null,
                     'disbursement' => $payment ? [
                         'method' => $payment->method,

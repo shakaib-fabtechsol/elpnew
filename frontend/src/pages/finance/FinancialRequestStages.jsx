@@ -79,8 +79,8 @@ function ManagementSection({ row }) {
     <Section icon={Gavel} title="Management Comments / Approval" waiting={decided ? "" : "Waiting for management"}>
       <Fact label="Decision">{row.decision || (row.stage === "rejected" ? "Rejection" : row.statusLabel) || "—"}</Fact>
       <Fact label="Approved Amount">{row.approvedAmount != null ? money(row.approvedAmount) : "—"}</Fact>
-      <Fact label="Decided By">{row.approvedBy || "—"}</Fact>
-      <Fact label="Decision Date">{longDate(row.approvedAt) || "—"}</Fact>
+      <Fact label="Decided By">{row.decidedBy || row.approvedBy || "—"}</Fact>
+      <Fact label="Decision Date">{longDate(row.decidedAt || row.approvedAt) || "—"}</Fact>
       <div className="sm:col-span-2 lg:col-span-4">
         <Fact label="Management Comments">
           <span className="whitespace-pre-line font-normal">{row.managementComment || "No comments"}</span>
