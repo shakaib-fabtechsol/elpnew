@@ -3,17 +3,9 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { useSuppliers } from "@/lib/suppliers/context";
 import SupplierFields from "./SupplierFields";
-import { FORM_DIALOG } from "@/components/shared/formFields";
 import {
   canSaveSupplier,
   emptySupplier,
@@ -45,34 +37,30 @@ export default function NewSupplierDialog({ open, onOpenChange, onCreated }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent className={"max-h-[85vh] overflow-y-auto " + FORM_DIALOG}>
-        <DialogHeader>
-          <DialogTitle>Add business partner</DialogTitle>
-          <DialogDescription>
-            The supplier is added to the directory and selected for this
-            request.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="form-grid">
-          <SupplierFields
-            draft={draft}
-            set={set}
-            idPrefix="new-supplier"
-            showStatus={false}
-          />
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={close}>
-            Cancel
-          </Button>
+    <WorkflowModal
+      open={open}
+      onClose={close}
+      onDiscard={() => setDraft(emptySupplier)}
+      size="medium"
+      title="Add business partner"
+      description="The supplier is added to the directory and selected for this request."
+      footer={
+        <>
+          <WorkflowCancel onClick={close} />
           <Button onClick={save} disabled={saving}>
             Save Supplier
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="form-grid">
+        <SupplierFields
+          draft={draft}
+          set={set}
+          idPrefix="new-supplier"
+          showStatus={false}
+        />
+      </div>
+    </WorkflowModal>
   );
 }

@@ -122,10 +122,18 @@ export default function WorkflowModal({
           onInteractOutside={(event) => event.preventDefault()}
           onInput={touch}
           onChange={touch}
-          // A choice from a list (Radix Select, a date) is not an input event.
+          // A choice that is not an input event: from a list (Radix Select,
+          // a date), a radio, checkbox or switch, or a pressed choice button.
           onPointerUpCapture={(event) => {
-            if (event.target.closest?.('[role="option"], [role="menuitemradio"], [role="gridcell"] button')) touch();
+            if (
+              event.target.closest?.(
+                '[role="option"], [role="menuitemradio"], [role="gridcell"] button, [role="radio"], [role="checkbox"], [role="switch"], [aria-pressed]'
+              )
+            )
+              touch();
           }}
+          // A file dropped on an upload area.
+          onDropCapture={touch}
           className={cn(
             "flex max-w-none flex-col gap-0 overflow-hidden bg-background p-0",
             SIZES[size] || SIZES.large,

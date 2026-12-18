@@ -3,14 +3,14 @@ import { ArrowDown, Database, Landmark, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DataTable from "@/components/shared/DataTable";
 import DateField from "@/components/shared/DateField";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
-import { Attach, checkRequired, Field, FORM_DIALOG } from "@/components/shared/formFields";
+import { Attach, checkRequired, Field } from "@/components/shared/formFields";
 import { bankingApi } from "@/lib/api/modules/banking";
 import { attempt, notify } from "@/lib/api/notice";
 import { filterChips, withoutChip } from "@/lib/filterChips";
@@ -132,79 +132,81 @@ export default function OtherReceipts({ accounts, reloadAccounts }) {
           />
       </div>
 
-      <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className={"p-0 " + FORM_DIALOG}>
-          <DialogHeader>
-            <DialogTitle>Add Other Receipt</DialogTitle>
-            <DialogDescription>Money received that is not a client paying an invoice.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-5 px-6 pb-6">
-            <div className="form-grid">
-              <Field id="receiptDate" label="Receipt Date" required>
-                <DateField id="receiptDate" required value={draft.receiptDate} max={todayIso()} onChange={(e) => set("receiptDate", e.target.value)} />
-              </Field>
-              <Field id="receiptAccount" label="Credited Account" required>
-                <Select value={draft.accountId} onValueChange={(v) => set("accountId", v)}>
-                  <SelectTrigger id="receiptAccount">
-                    <SelectValue placeholder="Select account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts
-                      .filter((a) => a.active)
-                      .map((a) => (
-                        <SelectItem key={a.id} value={String(a.id)}>
-                          {a.bankName} – {a.accountNumber}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field id="receiptDescription" label="Description" required>
-                <Input
-                  id="receiptDescription"
-                  required
-                  maxLength={160}
-                  value={draft.description}
-                  onChange={(e) => set("description", e.target.value)}
-                  placeholder="e.g. Bank Interest, Refund from Supplier"
-                />
-              </Field>
-              <Field id="receiptAmount" label="Amount" required>
-                <div className="relative">
-                  <Input
-                    id="receiptAmount"
-                    type="number"
-                    min="0.001"
-                    step="0.001"
-                    required
-                    value={draft.amount}
-                    onChange={(e) => set("amount", e.target.value)}
-                    placeholder="Enter amount"
-                    className="pe-14"
-                  />
-                  <span className="pointer-events-none absolute end-1 top-1/2 -translate-y-1/2 rounded bg-secondary px-2 py-1 text-xs font-semibold text-primary">
-                    {CURRENCY}
-                  </span>
-                </div>
-              </Field>
-              <Field id="receiptReference" label="Reference Number">
-                <div className="flex gap-2">
-                  <Input id="receiptReference" value={draft.reference} onChange={(e) => set("reference", e.target.value)} placeholder="Enter reference number" />
-                  <Attach file={file} onPick={setFile} label="receipt" />
-                </div>
-              </Field>
+      <WorkflowModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        onDiscard={() => {
+          setDraft(EMPTY());
+          setFile(null);
+        }}
+        size="medium"
+        title="Add Other Receipt"
+        description="Money received that is not a client paying an invoice."
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setAdding(false)} />
+            <Button variant="navy" onClick={save} disabled={saving}>
+              Save Receipt
+            </Button>
+          </>
+        }
+      >
+        <div className="form-grid">
+          <Field id="receiptDate" label="Receipt Date" required>
+            <DateField id="receiptDate" required value={draft.receiptDate} max={todayIso()} onChange={(e) => set("receiptDate", e.target.value)} />
+          </Field>
+          <Field id="receiptAccount" label="Credited Account" required>
+            <Select value={draft.accountId} onValueChange={(v) => set("accountId", v)}>
+              <SelectTrigger id="receiptAccount">
+                <SelectValue placeholder="Select account" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts
+                  .filter((a) => a.active)
+                  .map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      {a.bankName} – {a.accountNumber}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field id="receiptDescription" label="Description" required>
+            <Input
+              id="receiptDescription"
+              required
+              maxLength={160}
+              value={draft.description}
+              onChange={(e) => set("description", e.target.value)}
+              placeholder="e.g. Bank Interest, Refund from Supplier"
+            />
+          </Field>
+          <Field id="receiptAmount" label="Amount" required>
+            <div className="relative">
+              <Input
+                id="receiptAmount"
+                type="number"
+                min="0.001"
+                step="0.001"
+                required
+                value={draft.amount}
+                onChange={(e) => set("amount", e.target.value)}
+                placeholder="Enter amount"
+                className="pe-14"
+              />
+              <span className="pointer-events-none absolute end-1 top-1/2 -translate-y-1/2 rounded bg-secondary px-2 py-1 text-xs font-semibold text-primary">
+                {CURRENCY}
+              </span>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="cancel" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-              <Button variant="navy" onClick={save} disabled={saving}>
-                Save Receipt
-              </Button>
+          </Field>
+          <Field id="receiptReference" label="Reference Number">
+            <div className="flex gap-2">
+              <Input id="receiptReference" value={draft.reference} onChange={(e) => set("reference", e.target.value)} placeholder="Enter reference number" />
+              <Attach file={file} onPick={setFile} label="receipt" />
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </Field>
+        </div>
+      </WorkflowModal>
     </>
   );
 }

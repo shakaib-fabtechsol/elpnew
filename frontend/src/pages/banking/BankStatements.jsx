@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DataTable from "@/components/shared/DataTable";
 import DateField from "@/components/shared/DateField";
@@ -30,7 +31,7 @@ import FileDrop from "@/components/shared/FileDrop";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
-import { Field, FormGrid, FormCell, FORM_DIALOG } from "@/components/shared/formFields";
+import { Field, FormGrid, FormCell } from "@/components/shared/formFields";
 import { bankingApi } from "@/lib/api/modules/banking";
 import { downloadDocument } from "@/lib/api/modules/documents";
 import { notify, notifyError } from "@/lib/api/notice";
@@ -125,81 +126,78 @@ function ImportDialog({ open, onOpenChange, accounts, onImported }) {
   };
 
   return (
-    <Dialog
+    <WorkflowModal
       open={open}
-      onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
+      onClose={() => {
+        reset();
+        onOpenChange(false);
       }}
+      onDiscard={reset}
+      size="medium"
+      title="Import Bank Statement"
+      description="Upload the bank's statement (PDF or Excel). Its transactions are extracted and matched automatically."
+      footer={
+        <>
+          <WorkflowCancel onClick={() => onOpenChange(false)} disabled={busy} />
+          <Button variant="navy" onClick={submit} disabled={busy}>
+            {busy ? <Loader2 className="me-2 size-4 animate-spin" aria-hidden="true" /> : <CloudUpload className="me-2 size-4" aria-hidden="true" />}
+            {busy ? "Extracting & Matching..." : "Import Statement"}
+          </Button>
+        </>
+      }
     >
-      <DialogContent className={cn("p-0", FORM_DIALOG)}>
-        <DialogHeader>
-          <DialogTitle>Import Bank Statement</DialogTitle>
-          <DialogDescription>Upload the bank&apos;s statement (PDF or Excel). Its transactions are extracted and matched automatically.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-5 px-6 pb-6">
-          <FormGrid>
-            <Field id="importAccount" label="Bank Account" required>
-              <Select value={accountId} onValueChange={setAccountId}>
-                <SelectTrigger id="importAccount">
-                  <SelectValue placeholder="Select bank account" />
-                </SelectTrigger>
-                <SelectContent>
-                  {accounts.map((a) => (
-                    <SelectItem key={a.id} value={String(a.id)}>
-                      {a.bankName} – {a.accountNumber}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+      <div className="space-y-5">
+        <FormGrid>
+          <Field id="importAccount" label="Bank Account" required>
+            <Select value={accountId} onValueChange={setAccountId}>
+              <SelectTrigger id="importAccount">
+                <SelectValue placeholder="Select bank account" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((a) => (
+                  <SelectItem key={a.id} value={String(a.id)}>
+                    {a.bankName} – {a.accountNumber}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
-            <FormCell span={4}>
-              <FileDrop
-                accept=".pdf,.xlsx,.csv"
-                onFiles={([picked]) => setFile(picked)}
-                label="Choose the statement file"
-                className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-container-border bg-[#F8FAFC] px-4 py-8 text-center transition-colors hover:border-primary/50"
-              >
-                <CloudUpload className="size-8 text-primary" aria-hidden="true" />
-                {file ? (
-                  <span className="font-semibold text-primary">
-                    {file.name} <span className="font-normal text-muted-foreground">({fileSize(file.size)})</span>
-                  </span>
-                ) : (
-                  <span className="font-semibold text-primary">Drop the statement here, or click to choose</span>
-                )}
-                <span className="text-xs text-muted-foreground">PDF, Excel (.xlsx) or CSV, up to 20 MB</span>
-              </FileDrop>
-            </FormCell>
+          <FormCell span={4}>
+            <FileDrop
+              accept=".pdf,.xlsx,.csv"
+              onFiles={([picked]) => setFile(picked)}
+              label="Choose the statement file"
+              className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-container-border bg-[#F8FAFC] px-4 py-8 text-center transition-colors hover:border-primary/50"
+            >
+              <CloudUpload className="size-8 text-primary" aria-hidden="true" />
+              {file ? (
+                <span className="font-semibold text-primary">
+                  {file.name} <span className="font-normal text-muted-foreground">({fileSize(file.size)})</span>
+                </span>
+              ) : (
+                <span className="font-semibold text-primary">Drop the statement here, or click to choose</span>
+              )}
+              <span className="text-xs text-muted-foreground">PDF, Excel (.xlsx) or CSV, up to 20 MB</span>
+            </FileDrop>
+          </FormCell>
 
-            <Field id="importFrom" label="Statement Period From" note="Leave empty to read it from the statement">
-              <DateField id="importFrom" value={periodFrom} onChange={(e) => setPeriodFrom(e.target.value)} />
-            </Field>
-            <Field id="importTo" label="Statement Period To">
-              <DateField id="importTo" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} />
-            </Field>
-          </FormGrid>
+          <Field id="importFrom" label="Statement Period From" note="Leave empty to read it from the statement">
+            <DateField id="importFrom" value={periodFrom} onChange={(e) => setPeriodFrom(e.target.value)} />
+          </Field>
+          <Field id="importTo" label="Statement Period To">
+            <DateField id="importTo" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} />
+          </Field>
+        </FormGrid>
 
-          {error && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              {error}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="cancel" onClick={() => onOpenChange(false)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button variant="navy" onClick={submit} disabled={busy}>
-              {busy ? <Loader2 className="me-2 size-4 animate-spin" aria-hidden="true" /> : <CloudUpload className="me-2 size-4" aria-hidden="true" />}
-              {busy ? "Extracting & Matching..." : "Import Statement"}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        {error && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {error}
+          </p>
+        )}
+      </div>
+    </WorkflowModal>
   );
 }
 

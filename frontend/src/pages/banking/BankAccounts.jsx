@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight, CircleCheck, Database, Landmark, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
@@ -15,7 +15,6 @@ import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import BankAccountFields from "./BankAccountFields";
 import { arabicName, BankMark, mayCreate } from "./shared";
-import { FORM_DIALOG } from "@/components/shared/formFields";
 import { useSavedFilters } from "@/lib/preferences";
 
 const FIELDS = [
@@ -187,25 +186,24 @@ export default function BankAccounts({ accounts, accountsStatus, reloadAccounts 
           />
       </div>
 
-      <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className={"p-0 " + FORM_DIALOG}>
-          <DialogHeader>
-            <DialogTitle>Add Bank Account</DialogTitle>
-            <DialogDescription>A new account of the firm. Its book balance starts at the opening balance.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-5 px-6 pb-6">
-            <BankAccountFields draft={draft} set={(name, value) => setDraft((prev) => ({ ...prev, [name]: value }))} />
-            <div className="flex justify-end gap-2">
-              <Button variant="cancel" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-              <Button variant="navy" onClick={save} disabled={saving}>
-                Save Bank Account
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <WorkflowModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        onDiscard={() => setDraft(EMPTY)}
+        size="medium"
+        title="Add Bank Account"
+        description="A new account of the firm. Its book balance starts at the opening balance."
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setAdding(false)} />
+            <Button variant="navy" onClick={save} disabled={saving}>
+              Save Bank Account
+            </Button>
+          </>
+        }
+      >
+        <BankAccountFields draft={draft} set={(name, value) => setDraft((prev) => ({ ...prev, [name]: value }))} />
+      </WorkflowModal>
     </>
   );
 }

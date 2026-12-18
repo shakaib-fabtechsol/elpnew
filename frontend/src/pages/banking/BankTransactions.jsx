@@ -26,11 +26,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, FORM_DIALOG } from "@/components/shared/formFields";
+import { Field } from "@/components/shared/formFields";
 import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
@@ -390,85 +391,86 @@ function AddToSadeedDialog({ row, account, onClose, onAdd }) {
   const out = row ? row.bankAmount < 0 : false;
 
   return (
-    <Dialog open={Boolean(row)} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={"p-0 " + FORM_DIALOG}>
-        <DialogHeader>
-          <DialogTitle>Add to SADEED</DialogTitle>
-          <DialogDescription>Record this bank transaction in SADEED. No money moves: the bank has already moved it.</DialogDescription>
-        </DialogHeader>
-        {row && (
-          <div className="space-y-4 px-6 pb-6 text-sm">
-            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-container-border p-3 lg:grid-cols-4">
-              <div>
-                <dt className="text-xs text-muted-foreground">Date</dt>
-                <dd className="font-semibold text-primary">{longDate(row.date)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Amount</dt>
-                <dd>
-                  <SignedAmount value={row.bankAmount} /> {CURRENCY}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Bank Account</dt>
-                <dd className="font-semibold text-primary">{account ? bankShort(account.bankName) + " – " + account.accountNumber : "-"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Reference</dt>
-                <dd className="font-semibold text-primary">{row.bankReference || "-"}</dd>
-              </div>
-            </dl>
-            {suggestion && (
-              <p className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-primary">
-                {suggestion.ai ? <Sparkles className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" /> : <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />}
-                <span>
-                  <span className="block font-semibold">
-                    {suggestion.ai ? "AI suggests: " : "Suggested: "}
-                    {suggestion.kind === "expense" ? "Expense" + (suggestion.category ? " – " + suggestion.category : "") : "Income (Other Receipt)"}
-                  </span>
-                  {suggestion.reason}
+    <WorkflowModal
+      open={Boolean(row)}
+      onClose={onClose}
+      onDiscard={() => setDraft(null)}
+      size="medium"
+      title="Add to SADEED"
+      description="Record this bank transaction in SADEED. No money moves: the bank has already moved it."
+      footer={
+        <>
+          <WorkflowCancel onClick={onClose} />
+          <Button variant={suggestion?.kind === "expense" ? "navy" : "outline"} disabled={busy || !current.description.trim()} onClick={() => add("expense")}>
+            Add as Expense
+          </Button>
+          <Button variant={suggestion?.kind === "income" ? "navy" : "outline"} disabled={busy || !current.description.trim()} onClick={() => add("income")}>
+            Add as Income
+          </Button>
+        </>
+      }
+    >
+      {row && (
+        <div className="space-y-4 text-sm">
+          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-container-border p-3 lg:grid-cols-4">
+            <div>
+              <dt className="text-xs text-muted-foreground">Date</dt>
+              <dd className="font-semibold text-primary">{longDate(row.date)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Amount</dt>
+              <dd>
+                <SignedAmount value={row.bankAmount} /> {CURRENCY}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Bank Account</dt>
+              <dd className="font-semibold text-primary">{account ? bankShort(account.bankName) + " – " + account.accountNumber : "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Reference</dt>
+              <dd className="font-semibold text-primary">{row.bankReference || "-"}</dd>
+            </div>
+          </dl>
+          {suggestion && (
+            <p className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-primary">
+              {suggestion.ai ? <Sparkles className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" /> : <Info className="mt-0.5 size-4 shrink-0 text-blue-600" aria-hidden="true" />}
+              <span>
+                <span className="block font-semibold">
+                  {suggestion.ai ? "AI suggests: " : "Suggested: "}
+                  {suggestion.kind === "expense" ? "Expense" + (suggestion.category ? " – " + suggestion.category : "") : "Income (Other Receipt)"}
                 </span>
-              </p>
-            )}
-            <div className="form-grid">
-              <Field id="addDescription" label="Description" required>
-                <Input id="addDescription" maxLength={160} value={current.description} onChange={(e) => set("description", e.target.value)} />
-              </Field>
-              <Field id="addCategory" label="Expense Category">
-                <Select value={current.category} onValueChange={(v) => set("category", v)}>
-                  <SelectTrigger id="addCategory">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {out
-                ? "Added as income, this money out would reduce income (for example a reversed interest credit)."
-                : "Added as an expense, this money in would reduce expenses (for example a refunded bank charge)."}
+                {suggestion.reason}
+              </span>
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="cancel" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button variant={suggestion?.kind === "expense" ? "navy" : "outline"} disabled={busy || !current.description.trim()} onClick={() => add("expense")}>
-                Add as Expense
-              </Button>
-              <Button variant={suggestion?.kind === "income" ? "navy" : "outline"} disabled={busy || !current.description.trim()} onClick={() => add("income")}>
-                Add as Income
-              </Button>
-            </div>
+          )}
+          <div className="form-grid">
+            <Field id="addDescription" label="Description" required>
+              <Input id="addDescription" maxLength={160} value={current.description} onChange={(e) => set("description", e.target.value)} />
+            </Field>
+            <Field id="addCategory" label="Expense Category">
+              <Select value={current.category} onValueChange={(v) => set("category", v)}>
+                <SelectTrigger id="addCategory">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+          <p className="text-xs text-muted-foreground">
+            {out
+              ? "Added as income, this money out would reduce income (for example a reversed interest credit)."
+              : "Added as an expense, this money in would reduce expenses (for example a refunded bank charge)."}
+          </p>
+        </div>
+      )}
+    </WorkflowModal>
   );
 }
 

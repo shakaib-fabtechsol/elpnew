@@ -55,7 +55,7 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { initialBankAccounts } from "@/pages/firm/firmData";
 import { findType } from "./links";
 import { Rial } from "@/components/shared/Rial";
-import { FORM_DIALOG } from "@/components/shared/formFields";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import {
   PAYMENT_METHODS,
   VIEWER_ROLES,
@@ -1406,23 +1406,33 @@ export default function GeneralInvoices({ partnersOnly = false }) {
       </Dialog>
 
       {/* Payment details the document asks to be recorded */}
-      <Dialog
+      <WorkflowModal
         open={Boolean(payingFor)}
-        onOpenChange={(open) => !open && setPayingFor(null)}
+        onClose={() => setPayingFor(null)}
+        size="medium"
+        title="Record payment"
+        description={
+          payingFor && (
+            <>
+              Outstanding{" "}
+              {money(invoiceTotal(payingFor) - amountPaid(payingFor))} of{" "}
+              {money(invoiceTotal(payingFor))}
+            </>
+          )
+        }
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setPayingFor(null)} />
+            <Button
+              disabled={!(Number(payment.amount) > 0) || !payment.method}
+              onClick={savePayment}
+            >
+              Save Payment
+            </Button>
+          </>
+        }
       >
-        <DialogContent className={FORM_DIALOG}>
-          <DialogHeader>
-            <DialogTitle>Record payment</DialogTitle>
-            <DialogDescription>
-              {payingFor && (
-                <>
-                  Outstanding{" "}
-                  {money(invoiceTotal(payingFor) - amountPaid(payingFor))} of{" "}
-                  {money(invoiceTotal(payingFor))}
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+        <div className="space-y-4">
           {payingFor && accountFor(payingFor.supplier) && (
             <div className="rounded-md border bg-muted/40 p-3 text-xs">
               <p className="mb-1 font-medium">
@@ -1489,19 +1499,8 @@ export default function GeneralInvoices({ partnersOnly = false }) {
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPayingFor(null)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={!(Number(payment.amount) > 0) || !payment.method}
-              onClick={savePayment}
-            >
-              Save Payment
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </WorkflowModal>
     </div>
   );
 }

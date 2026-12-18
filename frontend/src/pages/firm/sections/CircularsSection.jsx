@@ -54,8 +54,8 @@ import CircularDetails from "./CircularDetails";
 import CircularCompliance from "./CircularCompliance";
 import { useFirm } from "@/lib/firm/context";
 import { GENERAL_BRANCH } from "../firmData";
-import { checkRequired, FORM_DIALOG } from "@/components/shared/formFields";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { checkRequired } from "@/components/shared/formFields";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 
 import DateField from "@/components/shared/DateField";
 import { shortName } from "@/lib/shortName";
@@ -375,143 +375,134 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
   // A pop-up over the list (as every add and edit in SADEED is), so the
   // circulars already issued stay where they are behind it.
   const form = (
-    <Dialog open={Boolean(open && canEdit)} onOpenChange={(next) => !next && close()}>
-      <DialogContent
-        className={FORM_DIALOG}
-        aria-describedby={undefined}
-        onInteractOutside={(event) => event.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Megaphone className="size-5" strokeWidth={1.75} aria-hidden="true" />
-            {editing ? "Correct Circular" : "New Circular"}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-5">
-
-          <div className="form-grid">
-            <div className="space-y-2">
-              <Label htmlFor="circularNo">Circular Number</Label>
-              <div className="flex gap-2">
-                <div className="relative min-w-0 flex-1">
-                  {/* Given by the system: a circular is referred to by its
-                      number long after it was issued, so it cannot be
-                      typed. */}
-                  <Input
-                    id="circularNo"
-                    readOnly
-                    tabIndex={-1}
-                    className="bg-locked pe-9"
-                    value={circularNo}
-                  />
-                  <Lock
-                    aria-hidden="true"
-                    className="pointer-events-none absolute end-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                  />
-                </div>
-
-                {/* The written circular, attached to the number it will be
-                    filed under. An icon rather than a field of its own: the
-                    file name lives in the tooltip, so the control stays the
-                    size of a button whether or not anything is attached. */}
-                <UploadIconButton
-                  label={attachedName ? attachedName + " attached. Choose another." : "Upload the written circular"}
-                  title={attachedName ? attachedName + " attached - click to replace" : "Upload the written circular"}
-                  onFile={setFile}
-                  className={cn(attachedName && "border-green-600 text-green-600")}
-                >
-                  {attachedName ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
-                </UploadIconButton>
+    <WorkflowModal
+      open={Boolean(open && canEdit)}
+      onClose={close}
+      size="medium"
+      icon={Megaphone}
+      title={editing ? "Correct Circular" : "New Circular"}
+      footer={
+        <>
+          <WorkflowCancel onClick={close} />
+          <Button onClick={save}>
+            {editing ? "Issue Corrected Circular" : "Issue Circular"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div className="form-grid">
+          <div className="space-y-2">
+            <Label htmlFor="circularNo">Circular Number</Label>
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                {/* Given by the system: a circular is referred to by its
+                    number long after it was issued, so it cannot be
+                    typed. */}
+                <Input
+                  id="circularNo"
+                  readOnly
+                  tabIndex={-1}
+                  className="bg-locked pe-9"
+                  value={circularNo}
+                />
+                <Lock
+                  aria-hidden="true"
+                  className="pointer-events-none absolute end-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                />
               </div>
 
-              {attachedName && (
-                <p className="truncate text-xs text-green-700">
-                  {attachedName}
-                </p>
-              )}
-            </div>
-
-
-            <div className="space-y-2">
-              <FieldLabel htmlFor="circularDate">Circular Date</FieldLabel>
-              <DateField
-                id="circularDate"
-                value={draft.date}
-                onChange={(e) => set("date", e.target.value)}
-              />
-            </div>
-
-            {/* Which office the circular is for, asked before which people in
-                it: the office narrows the field, the group narrows it again.
-                General first, because a circular usually covers the whole
-                company. */}
-            <div className="space-y-2">
-              <Label htmlFor="circularBranch">Branch</Label>
-              <Select
-                value={draft.branch}
-                onValueChange={(value) => set("branch", value)}
+              {/* The written circular, attached to the number it will be
+                  filed under. An icon rather than a field of its own: the
+                  file name lives in the tooltip, so the control stays the
+                  size of a button whether or not anything is attached. */}
+              <UploadIconButton
+                label={attachedName ? attachedName + " attached. Choose another." : "Upload the written circular"}
+                title={attachedName ? attachedName + " attached - click to replace" : "Upload the written circular"}
+                onFile={setFile}
+                className={cn(attachedName && "border-green-600 text-green-600")}
               >
-                <SelectTrigger id="circularBranch">
-                  <SelectValue placeholder="Select branch" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={GENERAL_BRANCH}>General</SelectItem>
-                  {branches.map((branch) => (
-                    <SelectItem key={branch.id} value={String(branch.id)}>
-                      {branch.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {attachedName ? <FileCheck className="h-4 w-4" /> : <UploadIcon className="h-4 w-4" />}
+              </UploadIconButton>
             </div>
 
-            <div className="space-y-2">
-              <FieldLabel htmlFor="targetGroup">Target Group</FieldLabel>
-              <Select
-                value={draft.targetGroup}
-                onValueChange={(value) => set("targetGroup", value)}
-              >
-                <SelectTrigger id="targetGroup">
-                  <SelectValue placeholder="Select group" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TARGET_GROUPS.map((group) => (
-                    <SelectItem key={group} value={group}>
-                      {group}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {attachedName && (
+              <p className="truncate text-xs text-green-700">
+                {attachedName}
+              </p>
+            )}
+          </div>
+
+
+          <div className="space-y-2">
+            <FieldLabel htmlFor="circularDate">Circular Date</FieldLabel>
+            <DateField
+              id="circularDate"
+              value={draft.date}
+              onChange={(e) => set("date", e.target.value)}
+            />
+          </div>
+
+          {/* Which office the circular is for, asked before which people in
+              it: the office narrows the field, the group narrows it again.
+              General first, because a circular usually covers the whole
+              company. */}
+          <div className="space-y-2">
+            <Label htmlFor="circularBranch">Branch</Label>
+            <Select
+              value={draft.branch}
+              onValueChange={(value) => set("branch", value)}
+            >
+              <SelectTrigger id="circularBranch">
+                <SelectValue placeholder="Select branch" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={GENERAL_BRANCH}>General</SelectItem>
+                {branches.map((branch) => (
+                  <SelectItem key={branch.id} value={String(branch.id)}>
+                    {branch.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">
-            <FieldLabel htmlFor="circularContent">Circular Content</FieldLabel>
-            <Textarea
-              id="circularContent"
-              rows={5}
-              maxLength={CONTENT_LIMIT}
-              placeholder="What the circular says"
-              value={draft.content}
-              onChange={(e) => set("content", e.target.value)}
-            />
-            <p className="text-end text-xs text-muted-foreground">
-              {draft.content.length}/{CONTENT_LIMIT}
-            </p>
-          </div>
-
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="outline" onClick={close}>
-              Cancel
-            </Button>
-            <Button onClick={save}>
-              {editing ? "Issue Corrected Circular" : "Issue Circular"}
-            </Button>
+            <FieldLabel htmlFor="targetGroup">Target Group</FieldLabel>
+            <Select
+              value={draft.targetGroup}
+              onValueChange={(value) => set("targetGroup", value)}
+            >
+              <SelectTrigger id="targetGroup">
+                <SelectValue placeholder="Select group" />
+              </SelectTrigger>
+              <SelectContent>
+                {TARGET_GROUPS.map((group) => (
+                  <SelectItem key={group} value={group}>
+                    {group}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <div className="space-y-2">
+          <FieldLabel htmlFor="circularContent">Circular Content</FieldLabel>
+          <Textarea
+            id="circularContent"
+            rows={5}
+            maxLength={CONTENT_LIMIT}
+            placeholder="What the circular says"
+            value={draft.content}
+            onChange={(e) => set("content", e.target.value)}
+          />
+          <p className="text-end text-xs text-muted-foreground">
+            {draft.content.length}/{CONTENT_LIMIT}
+          </p>
+        </div>
+      </div>
+    </WorkflowModal>
   );
 
   /* ------------------------------------------------------ what is on file */

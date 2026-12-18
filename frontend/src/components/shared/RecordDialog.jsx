@@ -2,15 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { FormGrid, FORM_DIALOG } from "@/components/shared/formFields";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
+import { FormGrid } from "@/components/shared/formFields";
 
 /**
  * Views or edits one record without needing a page of its own.
@@ -48,33 +41,19 @@ export default function RecordDialog({
   if (!record) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={FORM_DIALOG}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-
-        <FormGrid>
-          {fields.map((field) => (
-            <div key={field.key} className="space-y-2">
-              <Label htmlFor={"record-" + field.key}>{field.label}</Label>
-              <Input
-                id={"record-" + field.key}
-                value={draft[field.key] ?? ""}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))
-                }
-                disabled={readOnly || field.readOnly}
-              />
-            </div>
-          ))}
-        </FormGrid>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <WorkflowModal
+      open={open}
+      onClose={() => onOpenChange(false)}
+      // Only read: nothing can be entered, so closing never asks.
+      dirty={readOnly ? false : undefined}
+      size="medium"
+      title={title}
+      description={description}
+      footer={
+        <>
+          <WorkflowCancel onClick={() => onOpenChange(false)}>
             {readOnly ? "Close" : "Cancel"}
-          </Button>
+          </WorkflowCancel>
           {!readOnly && (
             <Button
               onClick={() => {
@@ -85,8 +64,24 @@ export default function RecordDialog({
               Save Changes
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <FormGrid>
+        {fields.map((field) => (
+          <div key={field.key} className="space-y-2">
+            <Label htmlFor={"record-" + field.key}>{field.label}</Label>
+            <Input
+              id={"record-" + field.key}
+              value={draft[field.key] ?? ""}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))
+              }
+              disabled={readOnly || field.readOnly}
+            />
+          </div>
+        ))}
+      </FormGrid>
+    </WorkflowModal>
   );
 }

@@ -13,14 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { EmptyState } from "@/components/shared/panels";
 import FormHeading from "@/components/shared/FormHeading";
 import { FileCheck, FileText, Trash2, Plus } from "lucide-react";
@@ -33,7 +26,7 @@ import {
   branchLabel,
   formatDate,
 } from "../firmData";
-import { checkRequired, FORM_DIALOG } from "@/components/shared/formFields";
+import { checkRequired } from "@/components/shared/formFields";
 
 import DateField from "@/components/shared/DateField";
 /**
@@ -343,16 +336,35 @@ export default function DocumentsSection({ canEdit }) {
       </Card>
 
       {/* The document reference opens its details for reading and editing */}
-      <Dialog
+      {/* Deleting is deliberately not a button in every row. A document
+          is opened first, read, and only then thrown away - so a licence
+          cannot go on a stray click down a column of identical bins. */}
+      <WorkflowModal
         open={Boolean(editing)}
-        onOpenChange={(next) => !next && setEditing(null)}
+        onClose={() => setEditing(null)}
+        size="medium"
+        title={editing?.docId}
+        description={editing?.fileName}
+        footer={
+          <>
+            {canEdit && (
+              <Button
+                variant="outline"
+                className="me-auto border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                onClick={() => {
+                  removeDocument(editing.id);
+                  setEditing(null);
+                }}
+              >
+                <Trash2 className="me-2 h-4 w-4" />
+                Delete Document
+              </Button>
+            )}
+            <WorkflowCancel onClick={() => setEditing(null)}>Close</WorkflowCancel>
+            {canEdit && <Button onClick={saveEdit}>Save Changes</Button>}
+          </>
+        }
       >
-        <DialogContent className={FORM_DIALOG}>
-          <DialogHeader>
-            <DialogTitle>{editing?.docId}</DialogTitle>
-            <DialogDescription>{editing?.fileName}</DialogDescription>
-          </DialogHeader>
-
           {editing && (
             <div className="form-grid">
               <div className="space-y-2">
@@ -438,36 +450,7 @@ export default function DocumentsSection({ canEdit }) {
               </div>
             </div>
           )}
-
-          {/* Deleting is deliberately not a button in every row. A document
-              is opened first, read, and only then thrown away - so a licence
-              cannot go on a stray click down a column of identical bins. */}
-          <DialogFooter className="sm:justify-between">
-            {canEdit ? (
-              <Button
-                variant="outline"
-                className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
-                onClick={() => {
-                  removeDocument(editing.id);
-                  setEditing(null);
-                }}
-              >
-                <Trash2 className="me-2 h-4 w-4" />
-                Delete Document
-              </Button>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setEditing(null)}>
-                Close
-              </Button>
-              {canEdit && <Button onClick={saveEdit}>Save Changes</Button>}
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </WorkflowModal>
     </div>
   );
 }

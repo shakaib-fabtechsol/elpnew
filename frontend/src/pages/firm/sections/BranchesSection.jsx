@@ -14,14 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
   } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  } from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { Plus,
   Lock,
   Building2,
@@ -30,7 +23,6 @@ import { IdStatusDot } from "@/components/shared/panels";
 import { useFirm } from "@/lib/firm/context";
 import { useLanguage, inLanguage } from "@/lib/language/context";
 import { nextBranchNumber, firmStaff } from "../firmData";
-import { FORM_DIALOG } from "@/components/shared/formFields";
 
 const emptyBranch = {
   name: "",
@@ -330,18 +322,19 @@ export default function BranchesSection({ canEdit }) {
       </Card>
 
       {/* The branch number opens its details for reading and editing */}
-      <Dialog
+      <WorkflowModal
         open={Boolean(editing)}
-        onOpenChange={(next) => !next && setEditing(null)}
+        onClose={() => setEditing(null)}
+        size="medium"
+        title={"Branch " + (editing?.branchNumber ?? "")}
+        description="The branch number stays with the branch and cannot be changed."
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setEditing(null)}>Close</WorkflowCancel>
+            {canEdit && <Button onClick={saveEdit}>Save Changes</Button>}
+          </>
+        }
       >
-        <DialogContent className={FORM_DIALOG}>
-          <DialogHeader>
-            <DialogTitle>Branch {editing?.branchNumber}</DialogTitle>
-            <DialogDescription>
-              The branch number stays with the branch and cannot be changed.
-            </DialogDescription>
-          </DialogHeader>
-
           {editing && (
             <div className="form-grid">
               <BranchFields
@@ -352,15 +345,7 @@ export default function BranchesSection({ canEdit }) {
               />
             </div>
           )}
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>
-              Close
-            </Button>
-            {canEdit && <Button onClick={saveEdit}>Save Changes</Button>}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </WorkflowModal>
     </div>
   );
 }

@@ -20,14 +20,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StepTracker from "@/components/shared/StepTracker";
 import FileDrop from "@/components/shared/FileDrop";
@@ -40,7 +32,7 @@ import { notify } from "@/lib/api/notice";
 import { NATIONALITIES } from "@/lib/constants";
 import { useFirm } from "@/lib/firm/context";
 import { cn } from "@/lib/utils";
-import { FORM_DIALOG } from "@/components/shared/formFields";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 
 /**
  * Setting up or editing the Firm Profile - the client's Company File sheets
@@ -565,108 +557,104 @@ export default function FirmSetupWizard({ onClose }) {
       </div>
 
       {/* ------------------------------------------------ add / edit a partner */}
-      <Dialog open={Boolean(partnerDraft)} onOpenChange={(open) => !open && setPartnerDraft(null)}>
-        <DialogContent className={FORM_DIALOG}>
-          {partnerDraft && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{(partnerDraft.index === undefined ? "Add " : "Edit ") + person}</DialogTitle>
-                <DialogDescription>{owner ? "The owner of the law firm and their share." : "A partner of the company and their share of the capital."}</DialogDescription>
-              </DialogHeader>
-              <div className="form-grid">
-                <DialogField id="partner-name" label={person + " Name"} required error={partnerDraft.tried && !partnerDraft.name.trim() && "Enter the name."}>
-                  <Input id="partner-name" value={partnerDraft.name} onChange={(e) => setPartnerDraft({ ...partnerDraft, name: e.target.value })} />
-                </DialogField>
-                <DialogField id="partner-nationality" label="Nationality">
-                  <SearchableSelect
-                    id="partner-nationality"
-                    value={partnerDraft.nationality}
-                    onValueChange={(nationality) => setPartnerDraft({ ...partnerDraft, nationality })}
-                    options={NATIONALITIES.map((n) => ({ value: n, label: n }))}
-                  />
-                </DialogField>
-                <DialogField id="partner-id" label="ID / Passport No.">
-                  <Input id="partner-id" value={partnerDraft.idNumber} onChange={(e) => setPartnerDraft({ ...partnerDraft, idNumber: e.target.value })} className="numeric-value" />
-                </DialogField>
-                <DialogField
-                  id="partner-share"
-                  label="Ownership Percentage (of Share Capital)"
-                  required
-                  error={
-                    partnerDraft.tried &&
-                    (partnerDraft.ownershipPercent === "" || Number(partnerDraft.ownershipPercent) < 0 || Number(partnerDraft.ownershipPercent) > 100) &&
-                    "Enter a percentage from 0 to 100."
-                  }
-                >
-                  <Input
-                    id="partner-share"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={partnerDraft.ownershipPercent}
-                    onChange={(e) => setPartnerDraft({ ...partnerDraft, ownershipPercent: e.target.value })}
-                    className="numeric-value"
-                  />
-                </DialogField>
-                <StatusField id="partner-status" value={partnerDraft.active} onChange={(active) => setPartnerDraft({ ...partnerDraft, active })} />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="cancel" onClick={() => setPartnerDraft(null)}>
-                  Cancel
-                </Button>
-                <Button type="button" variant="navy" onClick={savePartner}>
-                  Save
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <WorkflowModal
+        open={Boolean(partnerDraft)}
+        onClose={() => setPartnerDraft(null)}
+        size="medium"
+        title={partnerDraft ? (partnerDraft.index === undefined ? "Add " : "Edit ") + person : ""}
+        description={owner ? "The owner of the law firm and their share." : "A partner of the company and their share of the capital."}
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setPartnerDraft(null)} />
+            <Button type="button" variant="navy" onClick={savePartner}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        {partnerDraft && (
+          <div className="form-grid">
+            <DialogField id="partner-name" label={person + " Name"} required error={partnerDraft.tried && !partnerDraft.name.trim() && "Enter the name."}>
+              <Input id="partner-name" value={partnerDraft.name} onChange={(e) => setPartnerDraft({ ...partnerDraft, name: e.target.value })} />
+            </DialogField>
+            <DialogField id="partner-nationality" label="Nationality">
+              <SearchableSelect
+                id="partner-nationality"
+                value={partnerDraft.nationality}
+                onValueChange={(nationality) => setPartnerDraft({ ...partnerDraft, nationality })}
+                options={NATIONALITIES.map((n) => ({ value: n, label: n }))}
+              />
+            </DialogField>
+            <DialogField id="partner-id" label="ID / Passport No.">
+              <Input id="partner-id" value={partnerDraft.idNumber} onChange={(e) => setPartnerDraft({ ...partnerDraft, idNumber: e.target.value })} className="numeric-value" />
+            </DialogField>
+            <DialogField
+              id="partner-share"
+              label="Ownership Percentage (of Share Capital)"
+              required
+              error={
+                partnerDraft.tried &&
+                (partnerDraft.ownershipPercent === "" || Number(partnerDraft.ownershipPercent) < 0 || Number(partnerDraft.ownershipPercent) > 100) &&
+                "Enter a percentage from 0 to 100."
+              }
+            >
+              <Input
+                id="partner-share"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={partnerDraft.ownershipPercent}
+                onChange={(e) => setPartnerDraft({ ...partnerDraft, ownershipPercent: e.target.value })}
+                className="numeric-value"
+              />
+            </DialogField>
+            <StatusField id="partner-status" value={partnerDraft.active} onChange={(active) => setPartnerDraft({ ...partnerDraft, active })} />
+          </div>
+        )}
+      </WorkflowModal>
 
       {/* ------------------------------------------------ add / edit a branch */}
-      <Dialog open={Boolean(branchDraft)} onOpenChange={(open) => !open && setBranchDraft(null)}>
-        <DialogContent className={FORM_DIALOG}>
-          {branchDraft && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{branchDraft.index === undefined ? "Add Branch" : "Edit Branch"}</DialogTitle>
-                <DialogDescription>One of the offices the firm works from.</DialogDescription>
-              </DialogHeader>
-              <div className="form-grid">
-                <DialogField id="branch-name" label="Branch Name" required error={branchDraft.tried && !branchDraft.name.trim() && "Enter the branch name."}>
-                  <Input id="branch-name" value={branchDraft.name} onChange={(e) => setBranchDraft({ ...branchDraft, name: e.target.value })} />
-                </DialogField>
-                <DialogField id="branch-manager" label="Branch Manager">
-                  <Input id="branch-manager" value={branchDraft.manager} onChange={(e) => setBranchDraft({ ...branchDraft, manager: e.target.value })} />
-                </DialogField>
-                <DialogField id="branch-location" label="Location">
-                  <Input id="branch-location" value={branchDraft.location} onChange={(e) => setBranchDraft({ ...branchDraft, location: e.target.value })} />
-                </DialogField>
-                <DialogField id="branch-phone" label="Phone">
-                  <Input id="branch-phone" value={branchDraft.phone} onChange={(e) => setBranchDraft({ ...branchDraft, phone: e.target.value })} className="numeric-value" />
-                </DialogField>
-                <DialogField
-                  id="branch-email"
-                  label="Email"
-                  error={branchDraft.tried && branchDraft.email && !EMAIL.test(branchDraft.email) && "Enter a valid email address."}
-                >
-                  <Input id="branch-email" type="email" value={branchDraft.email} onChange={(e) => setBranchDraft({ ...branchDraft, email: e.target.value })} />
-                </DialogField>
-                <StatusField id="branch-status" value={branchDraft.active} onChange={(active) => setBranchDraft({ ...branchDraft, active })} />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="cancel" onClick={() => setBranchDraft(null)}>
-                  Cancel
-                </Button>
-                <Button type="button" variant="navy" onClick={saveBranch}>
-                  Save
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <WorkflowModal
+        open={Boolean(branchDraft)}
+        onClose={() => setBranchDraft(null)}
+        size="medium"
+        title={branchDraft ? branchDraft.index === undefined ? "Add Branch" : "Edit Branch" : ""}
+        description={"One of the offices the firm works from."}
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setBranchDraft(null)} />
+            <Button type="button" variant="navy" onClick={saveBranch}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        {branchDraft && (
+          <div className="form-grid">
+            <DialogField id="branch-name" label="Branch Name" required error={branchDraft.tried && !branchDraft.name.trim() && "Enter the branch name."}>
+              <Input id="branch-name" value={branchDraft.name} onChange={(e) => setBranchDraft({ ...branchDraft, name: e.target.value })} />
+            </DialogField>
+            <DialogField id="branch-manager" label="Branch Manager">
+              <Input id="branch-manager" value={branchDraft.manager} onChange={(e) => setBranchDraft({ ...branchDraft, manager: e.target.value })} />
+            </DialogField>
+            <DialogField id="branch-location" label="Location">
+              <Input id="branch-location" value={branchDraft.location} onChange={(e) => setBranchDraft({ ...branchDraft, location: e.target.value })} />
+            </DialogField>
+            <DialogField id="branch-phone" label="Phone">
+              <Input id="branch-phone" value={branchDraft.phone} onChange={(e) => setBranchDraft({ ...branchDraft, phone: e.target.value })} className="numeric-value" />
+            </DialogField>
+            <DialogField
+              id="branch-email"
+              label="Email"
+              error={branchDraft.tried && branchDraft.email && !EMAIL.test(branchDraft.email) && "Enter a valid email address."}
+            >
+              <Input id="branch-email" type="email" value={branchDraft.email} onChange={(e) => setBranchDraft({ ...branchDraft, email: e.target.value })} />
+            </DialogField>
+            <StatusField id="branch-status" value={branchDraft.active} onChange={(active) => setBranchDraft({ ...branchDraft, active })} />
+          </div>
+        )}
+      </WorkflowModal>
     </div>
   );
 }

@@ -3,14 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import {
   Select,
   SelectContent,
@@ -21,7 +14,7 @@ import {
 import SearchableSelect from "@/components/shared/SearchableSelect";
 import DateField from "@/components/shared/DateField";
 import { cn } from "@/lib/utils";
-import { FormGrid, FormCell, FORM_DIALOG } from "@/components/shared/formFields";
+import { FormGrid, FormCell } from "@/components/shared/formFields";
 import { UserMinus, LogOut, Briefcase, Clock3 } from "lucide-react";
 import { employeeRecords } from "@/pages/employees/employeeData";
 import {
@@ -158,17 +151,25 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
     errors[key] ? <p className="text-xs font-medium text-destructive">{errors[key]}</p> : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-h-[90vh] overflow-y-auto", FORM_DIALOG)}>
-        <DialogHeader>
-          <DialogTitle>{resign ? "Submit Resignation" : "Start Offboarding"}</DialogTitle>
-          <DialogDescription>
-            {resign
-              ? "Your resignation goes to management for approval. Your notice period starts on the notice date."
-              : "Opens an End of Service case. It goes for approval, then through the notice period, clearance and final settlement."}
-          </DialogDescription>
-        </DialogHeader>
-
+    <WorkflowModal
+      open={open}
+      onClose={() => onOpenChange(false)}
+      size="medium"
+      title={resign ? "Submit Resignation" : "Start Offboarding"}
+      description={
+        resign
+          ? "Your resignation goes to management for approval. Your notice period starts on the notice date."
+          : "Opens an End of Service case. It goes for approval, then through the notice period, clearance and final settlement."
+      }
+      footer={
+        <>
+          <WorkflowCancel onClick={() => onOpenChange(false)} />
+          <Button variant="navy" type="button" onClick={submit} disabled={saving}>
+            {resign ? "Submit Resignation" : "Start Offboarding"}
+          </Button>
+        </>
+      }
+    >
         <div className="space-y-5">
           <FormGrid>
             {!fixed && (
@@ -304,15 +305,6 @@ export default function StartOffboardingDialog({ open, onOpenChange, employee, r
           {errors.form && <p className="text-sm font-medium text-destructive">{errors.form}</p>}
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="cancel" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button variant="navy" type="button" onClick={submit} disabled={saving}>
-            {resign ? "Submit Resignation" : "Start Offboarding"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </WorkflowModal>
   );
 }

@@ -56,7 +56,7 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { offboardingApi, REASONS_BY_TYPE } from "@/lib/api/modules/offboarding";
 import { employeeAssetsApi } from "@/lib/api/modules/employeeAssets";
 import { OffboardingStatus, StageTracker } from "./offboardingParts";
-import { FORM_DIALOG } from "@/components/shared/formFields";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 
 /**
  * One End of Service case, from notice to the day the person leaves.
@@ -711,121 +711,154 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
   const setI = (key, value) => setInterview((prev) => ({ ...prev, [key]: value }));
   const reasons = [...new Set([...(REASONS_BY_TYPE[c.type] || []), "Compensation", "Management", "Work-life balance"])];
 
+  // What each window holds, and its Save.
+  const body = (
+    <>
+          {(kind === "return" || kind === "dispose") && (
+            <div className="form-grid">
+              <div className="space-y-2">
+                <Label htmlFor="asset-date">{kind === "return" ? "Return date" : "Write-off date"}</Label>
+                <DateField id="asset-date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
+              <div className="span-12 space-y-2">
+                <Label htmlFor="asset-notes">Condition / notes</Label>
+                <Textarea id="asset-notes" rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+              </div>
+            </div>
+          )}
+
+          {(kind === "reject" || kind === "cancel" || kind === "na") && (
+            <div className="space-y-2">
+              <Label htmlFor="case-text">{kind === "na" ? "Why it does not apply" : "Reason"}</Label>
+              <Textarea id="case-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+            </div>
+          )}
+
+          {kind === "interview" && (
+            <div className="form-grid">
+              <div className="space-y-2">
+                <Label htmlFor="ei-date">Date</Label>
+                <DateField id="ei-date" value={interview.date} onChange={(e) => setI("date", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ei-reason">Main reason for leaving</Label>
+                <Select value={interview.primaryReason} onValueChange={(v) => setI("primaryReason", v)}>
+                  <SelectTrigger id="ei-reason">
+                    <SelectValue placeholder="Choose" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reasons.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ei-sat">Overall satisfaction (1-5)</Label>
+                <Input id="ei-sat" type="number" min={1} max={5} value={interview.satisfaction} onChange={(e) => setI("satisfaction", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ei-rec">Would recommend the firm</Label>
+                <Select value={String(interview.wouldRecommend)} onValueChange={(v) => setI("wouldRecommend", v)}>
+                  <SelectTrigger id="ei-rec">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">Yes</SelectItem>
+                    <SelectItem value="false">No</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ei-rehire">Eligible for rehire</Label>
+                <Select value={String(interview.eligibleForRehire)} onValueChange={(v) => setI("eligibleForRehire", v)}>
+                  <SelectTrigger id="ei-rehire">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">Yes</SelectItem>
+                    <SelectItem value="false">No</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="span-12 space-y-2">
+                <Label htmlFor="ei-comments">Comments</Label>
+                <Textarea id="ei-comments" rows={3} value={interview.comments || ""} onChange={(e) => setI("comments", e.target.value)} />
+              </div>
+            </div>
+          )}
+
+          {kind === "complete" && (
+            <ul className="space-y-1.5 rounded-lg border border-container-border bg-secondary/50 p-3 text-sm text-primary">
+              <li className="flex gap-2">
+                <UserRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                Status Inactive · last working day {formatDate(c.lastWorkingDate)} · {c.decisionMaker}
+              </li>
+              <li className="flex gap-2">
+                <ShieldOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                Sign-in blocked, every device signed out, permissions cleared
+              </li>
+            </ul>
+          )}
+
+          {error && (
+            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+              {error}
+            </p>
+          )}
+    </>
+  );
+  const saveButton = (
+    <Button
+      type="button"
+      variant={kind === "reject" || kind === "cancel" ? "destructive" : "default"}
+      disabled={busy}
+      onClick={save}
+    >
+      {kind === "complete" ? "Complete Offboarding" : kind === "reject" ? "Reject" : kind === "cancel" ? "Cancel Case" : "Save"}
+    </Button>
+  );
+
+  // The forms (an asset's return or write-off, the exit interview) open in
+  // the workflow window: a stray click outside does not close them, and
+  // closing with something entered asks first.
+  if (["interview", "return", "dispose"].includes(kind)) {
+    return (
+      <WorkflowModal
+        open
+        onClose={onClose}
+        size="medium"
+        title={title}
+        description={description}
+        footer={
+          <>
+            <WorkflowCancel onClick={onClose}>Close</WorkflowCancel>
+            {saveButton}
+          </>
+        }
+      >
+        <div className="space-y-4">{body}</div>
+      </WorkflowModal>
+    );
+  }
+
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={["interview", "return", "dispose"].includes(kind) ? FORM_DIALOG : "max-w-lg"}>
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
-        {(kind === "return" || kind === "dispose") && (
-          <div className="form-grid">
-            <div className="space-y-2">
-              <Label htmlFor="asset-date">{kind === "return" ? "Return date" : "Write-off date"}</Label>
-              <DateField id="asset-date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div className="span-12 space-y-2">
-              <Label htmlFor="asset-notes">Condition / notes</Label>
-              <Textarea id="asset-notes" rows={2} value={text} onChange={(e) => setText(e.target.value)} />
-            </div>
-          </div>
-        )}
-
-        {(kind === "reject" || kind === "cancel" || kind === "na") && (
-          <div className="space-y-2">
-            <Label htmlFor="case-text">{kind === "na" ? "Why it does not apply" : "Reason"}</Label>
-            <Textarea id="case-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-        )}
-
-        {kind === "interview" && (
-          <div className="form-grid">
-            <div className="space-y-2">
-              <Label htmlFor="ei-date">Date</Label>
-              <DateField id="ei-date" value={interview.date} onChange={(e) => setI("date", e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ei-reason">Main reason for leaving</Label>
-              <Select value={interview.primaryReason} onValueChange={(v) => setI("primaryReason", v)}>
-                <SelectTrigger id="ei-reason">
-                  <SelectValue placeholder="Choose" />
-                </SelectTrigger>
-                <SelectContent>
-                  {reasons.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {r}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ei-sat">Overall satisfaction (1-5)</Label>
-              <Input id="ei-sat" type="number" min={1} max={5} value={interview.satisfaction} onChange={(e) => setI("satisfaction", e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ei-rec">Would recommend the firm</Label>
-              <Select value={String(interview.wouldRecommend)} onValueChange={(v) => setI("wouldRecommend", v)}>
-                <SelectTrigger id="ei-rec">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="true">Yes</SelectItem>
-                  <SelectItem value="false">No</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ei-rehire">Eligible for rehire</Label>
-              <Select value={String(interview.eligibleForRehire)} onValueChange={(v) => setI("eligibleForRehire", v)}>
-                <SelectTrigger id="ei-rehire">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="true">Yes</SelectItem>
-                  <SelectItem value="false">No</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="span-12 space-y-2">
-              <Label htmlFor="ei-comments">Comments</Label>
-              <Textarea id="ei-comments" rows={3} value={interview.comments || ""} onChange={(e) => setI("comments", e.target.value)} />
-            </div>
-          </div>
-        )}
-
-        {kind === "complete" && (
-          <ul className="space-y-1.5 rounded-lg border border-container-border bg-secondary/50 p-3 text-sm text-primary">
-            <li className="flex gap-2">
-              <UserRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              Status Inactive · last working day {formatDate(c.lastWorkingDate)} · {c.decisionMaker}
-            </li>
-            <li className="flex gap-2">
-              <ShieldOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              Sign-in blocked, every device signed out, permissions cleared
-            </li>
-          </ul>
-        )}
-
-        {error && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {body}
 
         <DialogFooter>
           <Button type="button" variant="cancel" onClick={onClose}>
             Close
           </Button>
-          <Button
-            type="button"
-            variant={kind === "reject" || kind === "cancel" ? "destructive" : "default"}
-            disabled={busy}
-            onClick={save}
-          >
-            {kind === "complete" ? "Complete Offboarding" : kind === "reject" ? "Reject" : kind === "cancel" ? "Cancel Case" : "Save"}
-          </Button>
+          {saveButton}
         </DialogFooter>
       </DialogContent>
     </Dialog>

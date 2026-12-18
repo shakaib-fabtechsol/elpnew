@@ -15,14 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  } from "@/components/ui/dialog";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import DataTable from "@/components/shared/DataTable";
 import SearchableSelect from "@/components/shared/SearchableSelect";
 import FormHeading from "@/components/shared/FormHeading";
@@ -34,7 +27,7 @@ import { FileText,
 import { CONTRACT_TYPES } from "@/lib/constants";
 import { formatDate, dayOffset } from "@/pages/firm/firmData";
 import { clientContracts, clientLinkedCases } from "../clientMockData";
-import { checkRequired, FORM_DIALOG } from "@/components/shared/formFields";
+import { checkRequired } from "@/components/shared/formFields";
 
 import DateField from "@/components/shared/DateField";
 /**
@@ -368,20 +361,23 @@ export default function ClientContractsSection() {
       />
 
       {/* The serial number opens the contract for reading and editing */}
-      <Dialog
+      <WorkflowModal
         open={Boolean(editing)}
-        onOpenChange={(open) => !open && setEditing(null)}
+        onClose={() => setEditing(null)}
+        size="medium"
+        title={"Contract " + (editing?.serial ?? "")}
+        description={
+          editing && isCancelled(editing)
+            ? "Cancelled on " + formatDate(editing.endDate)
+            : "In force"
+        }
+        footer={
+          <>
+            <WorkflowCancel onClick={() => setEditing(null)} />
+            <Button onClick={saveEdit}>Save Changes</Button>
+          </>
+        }
       >
-        <DialogContent className={FORM_DIALOG}>
-          <DialogHeader>
-            <DialogTitle>Contract {editing?.serial}</DialogTitle>
-            <DialogDescription>
-              {editing && isCancelled(editing)
-                ? "Cancelled on " + formatDate(editing.endDate)
-                : "In force"}
-            </DialogDescription>
-          </DialogHeader>
-
           {editing && (
             <div className="form-grid">
               <div className="space-y-2">
@@ -488,14 +484,7 @@ export default function ClientContractsSection() {
             </div>
           )}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>
-              Cancel
-            </Button>
-            <Button onClick={saveEdit}>Save Changes</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </WorkflowModal>
     </div>
   );
 }
