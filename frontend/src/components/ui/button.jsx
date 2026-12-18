@@ -9,27 +9,28 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        // Primary: the navy of the main header (--fill-navy), on every button.
         default:
           "bg-primary text-primary-foreground shadow hover:bg-primary/90",
-        // Submitting: the navy of + Create and of the Add Request window.
-        navy: "bg-[#354F6B] text-white shadow hover:bg-[#354F6B]/90",
+        // Kept as a name for existing callers: the very same primary button.
+        navy: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-primary/60 bg-background font-semibold text-primary shadow-sm hover:bg-secondary",
+          "border border-primary/60 bg-background font-semibold text-(--fill-navy) shadow-sm hover:bg-secondary",
         secondary:
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         // The way out of a form: white, a hairline edge, and the same navy
         // text as everything else. It is not a second primary action.
         cancel:
-          "border border-field-border bg-card font-semibold text-primary hover:bg-menu-hover",
+          "border border-field-border bg-card font-semibold text-(--fill-navy) hover:bg-menu-hover",
         // Adding, wherever it is offered: white, a 1px navy edge, navy text.
         // A list is for reading what is already there; adding to it is one
         // thing it offers, so it is outlined rather than filled.
         add:
-          "border border-primary bg-card font-semibold text-primary shadow-none hover:bg-menu-hover",
-        link: "text-primary hover:opacity-80",
+          "border border-primary bg-card font-semibold text-(--fill-navy) shadow-none hover:bg-menu-hover",
+        link: "text-(--fill-navy) hover:opacity-80",
       },
       size: {
         default: "h-9 px-4 py-2",
