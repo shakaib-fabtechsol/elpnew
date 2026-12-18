@@ -17,7 +17,8 @@ import {
   GOVERNMENT,
   READABLE,
   SOURCE_PAPER,
-  VENDOR,
+  SERVICE_PROVIDER,
+  SUPPLIER,
   documentCards,
   emptyPartner,
   missingFields,
@@ -29,7 +30,7 @@ import {
  * Add Business Partner - the client's Business Partners sheet, in two steps:
  *
  *   1 Documents                  the partner type, and the papers that type
- *                                is asked for (a Vendor's CR is required).
+ *                                is asked for (a supplier's or service provider's CR is required).
  *                                The CR, tax and VAT certificates and the
  *                                bank letter are read into step 2's fields.
  *   2 Business Partner Details   the fields the type's sheet draws, then
@@ -191,7 +192,7 @@ export default function AddPartnerDialog({ open, onClose }) {
       note:
         step === "documents"
           ? "Enter and review partner information"
-          : type === VENDOR
+          : type === SUPPLIER || type === SERVICE_PROVIDER
             ? "Enter category, activity, and contact details"
             : "Enter category and contact details",
     },

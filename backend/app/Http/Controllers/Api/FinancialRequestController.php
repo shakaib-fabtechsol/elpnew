@@ -49,11 +49,11 @@ class FinancialRequestController extends Controller
 
     /**
      * Who a request pays, as the Filters panel's Payee Type names them (the
-     * client, 10 Dec 2026). Courts and government partners are Government
-     * Entities; a vendor selling goods (Office Supplies) is a Supplier, any
-     * other vendor a Service Provider; CSR partners and vendors filed under
-     * Other are Other Entities; employees and the people they ask for are
-     * Individuals.
+     * client, 10 Dec 2026). A business partner is placed by the class it was
+     * given (Part II 10), never by its business activity: Government entities
+     * and courts are Government Entities, Suppliers are Suppliers, Service
+     * Providers are Service Providers, CSR partners are Other Entities;
+     * employees and the people they ask for are Individuals.
      */
     public const GOVERNMENT = 'Government Entities';
 
@@ -129,11 +129,11 @@ class FinancialRequestController extends Controller
             return self::OTHER;
         }
 
-        return match (true) {
-            $supplier->partner_type === Supplier::GOVERNMENT || $supplier->category === 'Government' => self::GOVERNMENT,
-            $supplier->partner_type === Supplier::CSR || $supplier->category === 'Other' => self::OTHER,
-            in_array($supplier->category, [null, '', 'Office Supplies'], true) => self::SUPPLIERS,
-            default => self::SERVICE_PROVIDERS,
+        return match ($supplier->partner_type) {
+            Supplier::GOVERNMENT => self::GOVERNMENT,
+            Supplier::SUPPLIER => self::SUPPLIERS,
+            Supplier::SERVICE_PROVIDER => self::SERVICE_PROVIDERS,
+            default => self::OTHER,
         };
     }
 

@@ -31,13 +31,13 @@ import useDataset from "@/lib/api/useDataset";
 import { cn } from "@/lib/utils";
 import AddPartnerDialog from "./AddPartnerDialog";
 import { DocumentsWindow, TransactionsWindow } from "./PartnerWindows";
-import { CSR, GOVERNMENT, PARTNER_TYPES, VENDOR, documentState, logoOf, partnerType } from "./partnerData";
+import { CSR, GOVERNMENT, PARTNER_TYPES, SERVICE_PROVIDER, SUPPLIER, documentState, logoOf, partnerType } from "./partnerData";
 import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Business Partners - the client's Business Partners sheet: five cards over
- * the list (Active Business Partners, Vendors, CSR Partners, Government
+ * the list (Active Business Partners, Suppliers, Service Providers, CSR Partners, Government
  * Entities, Inactive Partners), each filtering the list and each of its
  * tiles by its part, and the list. A row's View Financial Transactions and
  * View Documents open their windows over the list (PartnerWindows.jsx);
@@ -85,9 +85,12 @@ const hasDocs = (partner, problem) => {
   return state.status === "complete";
 };
 
+const knownTypes = (types) => (types || []).filter((type) => PARTNER_TYPES.some((one) => one.value === type));
+
 const matches = (partner, filters) =>
   (!filters.status || filters.status === "all" || partner.status === filters.status) &&
-  (!filters.type?.length || filters.type.includes(partner.partnerType)) &&
+  // A type no longer offered (a filter kept from before "Vendor" was split) narrows nothing.
+  (!knownTypes(filters.type).length || knownTypes(filters.type).includes(partner.partnerType)) &&
   (!filters.documents?.length || filters.documents.some((problem) => hasDocs(partner, problem)));
 
 /**
@@ -176,14 +179,24 @@ export default function SuppliersPage() {
       active: isOnly({ status: "Active" }),
     },
     {
-      key: "vendors",
+      key: "suppliers",
       icon: Box,
       tone: "blue",
-      label: "Vendors",
-      value: ofType(VENDOR).length,
-      onClick: () => toggle(typeCard(VENDOR)),
-      active: isOnly(typeCard(VENDOR)),
-      tiles: [docTile(VENDOR, "expired", "Expired", "red"), docTile(VENDOR, "expiring", "Expiring Soon", "orange")],
+      label: "Suppliers",
+      value: ofType(SUPPLIER).length,
+      onClick: () => toggle(typeCard(SUPPLIER)),
+      active: isOnly(typeCard(SUPPLIER)),
+      tiles: [docTile(SUPPLIER, "expired", "Expired", "red"), docTile(SUPPLIER, "expiring", "Expiring Soon", "orange")],
+    },
+    {
+      key: "service-providers",
+      icon: Handshake,
+      tone: "purple",
+      label: "Service Providers",
+      value: ofType(SERVICE_PROVIDER).length,
+      onClick: () => toggle(typeCard(SERVICE_PROVIDER)),
+      active: isOnly(typeCard(SERVICE_PROVIDER)),
+      tiles: [docTile(SERVICE_PROVIDER, "expired", "Expired", "red"), docTile(SERVICE_PROVIDER, "expiring", "Expiring Soon", "orange")],
     },
     {
       key: "csr",

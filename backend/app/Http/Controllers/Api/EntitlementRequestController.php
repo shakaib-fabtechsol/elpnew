@@ -79,6 +79,8 @@ class EntitlementRequestController extends MoneyRequestController
                         'commercial_registration' => $invoice['supplierCr'] ?? null,
                         'phone' => $invoice['supplierPhone'] ?? null,
                         'category' => $invoice['supplierCategory'] ?? ($kind === 'medical' ? 'Medical' : 'Other'),
+                        // A clinic, pharmacy or travel agent billing a claim provides a service.
+                        'partner_type' => Supplier::SERVICE_PROVIDER,
                         'auto_registered' => true,
                     ]);
 

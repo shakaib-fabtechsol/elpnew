@@ -13,7 +13,7 @@ export function supplierFromApi(s) {
   return {
     id: s.id,
     supplierId: s.supplierNo,
-    partnerType: s.partnerType || "Vendor",
+    partnerType: s.partnerType || "Supplier",
     name: s.name,
     category: s.category || "",
     // The directory writes "-" where a supplier has no tax number.

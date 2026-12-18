@@ -35,9 +35,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   GET   /suppliers/{supplier}/documents/{id}/download
  *   GET   /suppliers/{supplier}/transactions           the claims paid to it and still to be paid
  *
- * A partner is a Vendor, a CSR Partner or a Government entity, and each asks
- * for its own details (the Business Partners sheet). A partner added without
- * a type - from an invoice form - is a Vendor, checked as suppliers always were.
+ * A partner is a Supplier, a Service Provider, a CSR Partner or a Government
+ * entity, and each asks for its own details (the Business Partners sheet; a
+ * supplier and a service provider ask for the same). A partner added without
+ * a type - from an invoice form - is checked as suppliers always were.
  */
 class SupplierController extends Controller
 {
@@ -96,7 +97,7 @@ class SupplierController extends Controller
     {
         Gate::authorize('manage');
         $data = $request->validate([
-            'type' => ['required', Rule::in(Supplier::DOCUMENT_TYPES[$supplier->partner_type] ?? Supplier::DOCUMENT_TYPES[Supplier::VENDOR])],
+            'type' => ['required', Rule::in(Supplier::DOCUMENT_TYPES[$supplier->partner_type] ?? Supplier::DOCUMENT_TYPES[Supplier::SUPPLIER])],
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'documentNumber' => ['nullable', 'string', 'max:60'],
             'expiry' => ['nullable', 'date_format:Y-m-d'],
@@ -232,7 +233,7 @@ class SupplierController extends Controller
         $data['partnerType'] = $type;
 
         // What the type does not ask for is not kept: a partner moved from
-        // Vendor to Government keeps no CR, TIN or VAT number of its old kind.
+        // Supplier to Government keeps no CR, TIN or VAT number of its old kind.
         $all = ['category', 'commercialRegistration', 'taxIdentificationNumber', 'vatNumber', 'iban', 'swift', 'accountHolderName', 'communicationLanguage'];
         foreach (array_diff($all, array_keys($rules)) as $field) {
             $data[$field] = null;

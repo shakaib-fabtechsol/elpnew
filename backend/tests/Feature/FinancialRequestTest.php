@@ -242,15 +242,16 @@ class FinancialRequestTest extends ApiTestCase
         $this->assertContains(\App\Models\Employee::where('status', 'Active')->value('name'), $payees['Individuals']);
     }
 
-    public function test_a_partner_is_typed_by_its_kind_and_category(): void
+    public function test_a_partner_is_typed_by_its_class_alone(): void
     {
         $type = fn (array $attributes) => FinancialRequestController::payeeTypeOf(new Supplier($attributes));
 
         $this->assertSame('Government Entities', $type(['partner_type' => Supplier::GOVERNMENT]));
         $this->assertSame('Other Entities', $type(['partner_type' => Supplier::CSR]));
-        $this->assertSame('Suppliers', $type(['partner_type' => Supplier::VENDOR, 'category' => 'Office Supplies']));
-        $this->assertSame('Service Providers', $type(['partner_type' => Supplier::VENDOR, 'category' => 'IT & Software']));
-        $this->assertSame('Other Entities', $type(['partner_type' => Supplier::VENDOR, 'category' => 'Other']));
+        // The class decides, never the business activity.
+        $this->assertSame('Suppliers', $type(['partner_type' => Supplier::SUPPLIER, 'category' => 'IT & Technology']));
+        $this->assertSame('Service Providers', $type(['partner_type' => Supplier::SERVICE_PROVIDER, 'category' => 'Office Supplies']));
+        $this->assertSame('Service Providers', $type(['partner_type' => Supplier::SERVICE_PROVIDER, 'category' => 'Government']));
         $this->assertSame('Other Entities', FinancialRequestController::payeeTypeOf(null));
     }
 

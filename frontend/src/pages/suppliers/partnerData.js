@@ -15,30 +15,43 @@ import {
   IdCard,
   ImageIcon,
   Landmark,
+  Package,
   Sprout,
 } from "lucide-react";
 import { expiryState } from "@/lib/expiry";
 import { DEFAULT_DIAL_CODE } from "@/lib/constants";
 
-export const VENDOR = "Vendor";
+export const SUPPLIER = "Supplier";
+export const SERVICE_PROVIDER = "Service Provider";
 export const CSR = "CSR Partner";
 export const GOVERNMENT = "Government";
 
 /**
  * The three kinds of partner. `plural` is the Documents step's card title
- * ("Vendors"), `label` step 2's ("Vendor"), `info` the line under step 2's
+ * ("Suppliers"), `label` step 2's ("Supplier"), `info` the line under step 2's
  * cards, `pill` the list's pill.
  */
 export const PARTNER_TYPES = [
   {
-    value: VENDOR,
-    plural: "Vendors",
-    label: "Vendor",
-    note: "Suppliers & Service Providers",
-    icon: Handshake,
-    info: "A business partner can provide products and/or services.",
-    pill: "Vendor",
+    value: SUPPLIER,
+    plural: "Suppliers",
+    label: "Supplier",
+    note: "Goods & Products",
+    icon: Package,
+    info: "A supplier provides goods or products to the firm. It appears under Suppliers in Financial Requests and Payee filters.",
+    pill: "Supplier",
     pillClass: "bg-blue-50 text-blue-700",
+    avatarClass: "bg-blue-50 text-blue-700",
+  },
+  {
+    value: SERVICE_PROVIDER,
+    plural: "Service Providers",
+    label: "Service Provider",
+    note: "Services & Utilities",
+    icon: Handshake,
+    info: "A service provider provides services to the firm. It appears under Service Providers in Financial Requests and Payee filters.",
+    pill: "Service Provider",
+    pillClass: "bg-violet-50 text-violet-700",
     avatarClass: "bg-violet-50 text-violet-700",
   },
   {
@@ -82,22 +95,26 @@ const PAPER = {
 };
 
 /**
- * The papers each kind of partner is asked for. A Vendor's are the sheet's;
+ * The papers each kind of partner is asked for. A supplier's and a service
+ * provider's are the sheet's Vendor list;
  * a CSR partner and a government entity are asked only for the paper behind
  * the details their step 2 holds - the bank account.
  */
+const TRADING_PAPERS = [
+  "Commercial Registration",
+  "Tax Registration Certificate",
+  "VAT Certificate",
+  "Bank Account Confirmation",
+  "Civil ID",
+  "Passport",
+  "Power of Attorney",
+  "Employment Contract",
+  "Logo",
+];
+
 const PAPERS_FOR = {
-  [VENDOR]: [
-    "Commercial Registration",
-    "Tax Registration Certificate",
-    "VAT Certificate",
-    "Bank Account Confirmation",
-    "Civil ID",
-    "Passport",
-    "Power of Attorney",
-    "Employment Contract",
-    "Logo",
-  ],
+  [SUPPLIER]: TRADING_PAPERS,
+  [SERVICE_PROVIDER]: TRADING_PAPERS,
   [CSR]: ["Bank Account Confirmation", "Logo"],
   [GOVERNMENT]: ["Bank Account Confirmation", "Logo"],
 };
@@ -108,11 +125,11 @@ export const logoOf = (partner) =>
     .filter((paper) => paper.type === "Logo" && (paper.fileUrl || paper.downloadPath))
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
 
-const REQUIRED = { [VENDOR]: ["Commercial Registration"], [CSR]: [], [GOVERNMENT]: [] };
+const REQUIRED = { [SUPPLIER]: ["Commercial Registration"], [SERVICE_PROVIDER]: ["Commercial Registration"], [CSR]: [], [GOVERNMENT]: [] };
 
 /** The Documents step's cards for a kind of partner. */
 export const documentCards = (type) =>
-  (PAPERS_FOR[type] || PAPERS_FOR[VENDOR]).map((key) => ({
+  (PAPERS_FOR[type] || PAPERS_FOR[SUPPLIER]).map((key) => ({
     type: key,
     ...PAPER[key],
     required: (REQUIRED[type] || []).includes(key),
@@ -183,7 +200,7 @@ export const NOTES_LIMIT = 500;
 /* ------------------------------------------------------------ the draft */
 
 export const emptyPartner = {
-  partnerType: VENDOR,
+  partnerType: SUPPLIER,
   category: "",
   name: "",
   commercialRegistration: "",
@@ -228,7 +245,8 @@ export function partnerRecord(draft) {
 
 /** The fields each type requires (the sheet's * fields). */
 export const REQUIRED_FIELDS = {
-  [VENDOR]: ["category", "name", "bank", "accountNumber", "iban", "accountHolderName", "communicationLanguage"],
+  [SUPPLIER]: ["category", "name", "bank", "accountNumber", "iban", "accountHolderName", "communicationLanguage"],
+  [SERVICE_PROVIDER]: ["category", "name", "bank", "accountNumber", "iban", "accountHolderName", "communicationLanguage"],
   [CSR]: ["category", "name", "bank", "accountHolderName", "accountNumber"],
   [GOVERNMENT]: ["name"],
 };

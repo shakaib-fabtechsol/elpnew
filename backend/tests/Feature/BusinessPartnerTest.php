@@ -8,13 +8,13 @@ use App\Services\Documents\Standard\PartnerPaperReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-/** Business Partners: Vendors, CSR partners and government entities, their papers and what was paid to them. */
+/** Business Partners: suppliers, service providers, CSR partners and government entities, their papers and what was paid to them. */
 class BusinessPartnerTest extends ApiTestCase
 {
     private function vendor(array $overrides = []): array
     {
         return [
-            'partnerType' => 'Vendor', 'category' => 'IT & Technology', 'name' => 'Waleed LLC',
+            'partnerType' => 'Supplier', 'category' => 'IT & Technology', 'name' => 'Waleed LLC',
             'commercialRegistration' => '1999001', 'taxIdentificationNumber' => '8001234', 'vatNumber' => 'OM1100999001',
             'bank' => 'Bank Muscat', 'accountNumber' => '0301 2345 6789', 'iban' => 'OM81 0270 0301 2345 6789 000',
             'swift' => 'BMUSOMRX', 'accountHolderName' => 'Waleed LLC', 'communicationLanguage' => 'Arabic, English',
@@ -23,11 +23,11 @@ class BusinessPartnerTest extends ApiTestCase
         ];
     }
 
-    public function test_existing_suppliers_are_vendors_numbered_as_partners(): void
+    public function test_existing_suppliers_are_classed_and_numbered_as_partners(): void
     {
         $this->as('admin')->getJson($this->api('suppliers?perPage=100'))
             ->assertOk()
-            ->assertJsonPath('data.0.partnerType', 'Vendor')
+            ->assertJsonPath('data.0.partnerType', 'Service Provider')
             ->assertJsonPath('data.0.supplierNo', 'BP-0001')
             ->assertJsonStructure(['data' => [['documents', 'paymentsTotal', 'pendingCount', 'pendingAmount']]]);
     }
@@ -36,7 +36,7 @@ class BusinessPartnerTest extends ApiTestCase
     {
         $this->as('admin')->postJson($this->api('suppliers'), $this->vendor())
             ->assertCreated()
-            ->assertJsonPath('data.partnerType', 'Vendor')
+            ->assertJsonPath('data.partnerType', 'Supplier')
             ->assertJsonPath('data.supplierNo', 'BP-0017')
             ->assertJsonPath('data.iban', 'OM81 0270 0301 2345 6789 000')
             ->assertJsonPath('data.swift', 'BMUSOMRX')
@@ -48,7 +48,7 @@ class BusinessPartnerTest extends ApiTestCase
 
     public function test_each_type_asks_for_its_own_details(): void
     {
-        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Vendor'])
+        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Supplier'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['category', 'name', 'bank', 'accountNumber', 'iban', 'accountHolderName', 'communicationLanguage'])
             ->assertJsonMissingValidationErrors(['commercialRegistration', 'swift', 'phone', 'email']);
@@ -62,6 +62,14 @@ class BusinessPartnerTest extends ApiTestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name'])
             ->assertJsonMissingValidationErrors(['category', 'bank', 'accountNumber', 'iban']);
+
+        // A service provider is asked for what a supplier is.
+        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Service Provider'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['category', 'name', 'bank', 'accountNumber', 'iban', 'accountHolderName', 'communicationLanguage']);
+
+        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Vendor'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['partnerType']);
 
         $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Partner'])
             ->assertUnprocessable()->assertJsonValidationErrors(['partnerType']);
@@ -89,16 +97,17 @@ class BusinessPartnerTest extends ApiTestCase
             ->assertJsonPath('data.bank', null);
 
         $this->as('admin')->getJson($this->api('suppliers?type=Government'))
-            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Ministry of Labour');
+            ->assertOk()->assertJsonCount(3, 'data') // with the seeded Tax Authority and Ministry of Commerce
+            ->assertJsonFragment(['name' => 'Ministry of Labour']);
     }
 
     public function test_a_change_cannot_empty_a_required_field(): void
     {
         $id = $this->as('admin')->postJson($this->api('suppliers'), $this->vendor())->json('data.id');
 
-        $this->as('admin')->patchJson($this->api("suppliers/$id"), ['partnerType' => 'Vendor', 'iban' => ''])
+        $this->as('admin')->patchJson($this->api("suppliers/$id"), ['partnerType' => 'Supplier', 'iban' => ''])
             ->assertUnprocessable()->assertJsonValidationErrors(['iban']);
-        $this->as('admin')->patchJson($this->api("suppliers/$id"), ['partnerType' => 'Vendor', 'email' => 'sales@waleed.om'])
+        $this->as('admin')->patchJson($this->api("suppliers/$id"), ['partnerType' => 'Supplier', 'email' => 'sales@waleed.om'])
             ->assertOk()->assertJsonPath('data.email', 'sales@waleed.om')->assertJsonPath('data.iban', 'OM81 0270 0301 2345 6789 000');
     }
 

@@ -48,7 +48,7 @@ export function InfoLine({ children, className }) {
   );
 }
 
-/** Vendor | CSR Partner | Government, as three radio cards. */
+/** Supplier | Service Provider | CSR Partner | Government, as four radio cards (Part II 10). */
 export function PartnerTypeCards({ value, onChange, plural = false, label = "Partner Type" }) {
   return (
     <div className="space-y-2">
@@ -56,7 +56,7 @@ export function PartnerTypeCards({ value, onChange, plural = false, label = "Par
         {label}
         <span className="ms-0.5 text-red-600">*</span>
       </p>
-      <div role="radiogroup" aria-label={label} className="grid gap-3 md:grid-cols-3">
+      <div role="radiogroup" aria-label={label} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {PARTNER_TYPES.map((type) => {
           const on = value === type.value;
           const Icon = type.icon;
@@ -100,7 +100,7 @@ const sizeText = (bytes) =>
   bytes > 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
 
 /**
- * "Required Documents - Vendors": a card for each paper the type is asked
+ * "Required Documents - Suppliers": a card for each paper the type is asked
  * for, its Upload File opening the file picker at once (FileDrop). A paper
  * chosen shows under its card's title, being read, and can be taken off.
  *

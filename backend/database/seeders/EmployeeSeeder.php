@@ -122,7 +122,12 @@ class EmployeeSeeder extends Seeder
             ['Muscat Pharmacy LLC', 'Medical', '1458812', 'OM1100458812'],
             ['Starcare Hospital', 'Medical', '1223344', 'OM1100223344'],
         ] as [$name, $category, $cr, $vat]) {
-            Supplier::create(['name' => $name, 'category' => $category, 'commercial_registration' => $cr, 'vat_number' => $vat, 'status' => $name === 'Nizwa Print House' ? 'Inactive' : 'Active']);
+            $class = match ($category) {
+                'Government' => Supplier::GOVERNMENT,
+                'Office Supplies' => Supplier::SUPPLIER,
+                default => Supplier::SERVICE_PROVIDER,
+            };
+            Supplier::create(['partner_type' => $class, 'name' => $name, 'category' => $class === Supplier::GOVERNMENT ? null : $category, 'commercial_registration' => $cr, 'vat_number' => $vat, 'status' => $name === 'Nizwa Print House' ? 'Inactive' : 'Active']);
         }
     }
 }
