@@ -36,6 +36,7 @@ class SalaryPayment extends Model
             'advance_deducted' => Money::class,
             'administrative' => Money::class,
             'payment_date' => 'date:Y-m-d',
+            'paid_to' => 'array',
         ];
     }
 
@@ -105,6 +106,26 @@ class SalaryPayment extends Model
     {
         $this->salary_no ??= Numbering::code('SAL');
         $this->status = self::TRANSFERRED;
+        $this->paid_to ??= self::payee($this->relationLoaded('employee') ? $this->employee : Employee::find($this->employee_id));
+    }
+
+    /**
+     * Who was paid and into which account, as their profile stood when the
+     * money went out (Part II 8): the payslip and the paid request keep
+     * saying this after the profile is changed.
+     *
+     * @return array{name:?string, empNo:?string, department:?string, position:?string, bankName:?string, accountNumber:?string}|null
+     */
+    public static function payee(?Employee $employee): ?array
+    {
+        return $employee ? [
+            'name' => $employee->name,
+            'empNo' => $employee->emp_no,
+            'department' => $employee->department,
+            'position' => $employee->position ?: $employee->occupation,
+            'bankName' => $employee->bank_name,
+            'accountNumber' => $employee->account_number,
+        ] : null;
     }
 
     public function scopeVisibleTo(Builder $query, User $user): Builder

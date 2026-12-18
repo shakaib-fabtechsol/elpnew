@@ -37,6 +37,9 @@ class FirmProfileResource extends ApiResource
             'fileSize' => $document->file_size,
             'uploadedAt' => $document->uploaded_at?->format('Y-m-d H:i'),
             'downloadPath' => 'firm/documents/'.$document->id.'/download',
+            // Versions (Part II 9): the copy that replaced this one, if any.
+            'replacedById' => $document->replaced_by_id,
+            'uploadedByName' => $document->uploaderName(),
         ];
     }
 }

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The requests the app's demo shows, at every stage - most of all on
- * Aisha Al Kindi (EMP-0007), the record the client tests on.
+ * Aisha Al Kindi (EMP0007), the record the client tests on.
  */
 class RequestSeeder extends Seeder
 {

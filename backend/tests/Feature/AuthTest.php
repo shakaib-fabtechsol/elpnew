@@ -12,7 +12,7 @@ class AuthTest extends ApiTestCase
         $response = $this->postJson($this->api('auth/login'), ['email' => 'aisha@sadeed.om', 'password' => 'password'])
             ->assertOk()
             ->assertJsonPath('data.user.role', 'lawyer')
-            ->assertJsonPath('data.user.employee.empNo', 'EMP-0007')
+            ->assertJsonPath('data.user.employee.empNo', 'EMP0007')
             ->assertJsonPath('data.user.permissions.manage', false);
 
         $this->withToken($response->json('data.token'))
@@ -30,7 +30,7 @@ class AuthTest extends ApiTestCase
 
     public function test_an_employee_who_has_left_cannot_sign_in(): void
     {
-        User::create(['name' => 'Rajesh Kumar', 'email' => 'rajesh@sadeed.om', 'password' => 'password', 'role' => 'accounting', 'employee_id' => Employee::where('emp_no', 'EMP-0005')->value('id')]);
+        User::create(['name' => 'Rajesh Kumar', 'email' => 'rajesh@sadeed.om', 'password' => 'password', 'role' => 'accounting', 'employee_id' => Employee::where('emp_no', 'EMP0005')->value('id')]);
 
         $this->postJson($this->api('auth/login'), ['email' => 'rajesh@sadeed.om', 'password' => 'password'])
             ->assertUnprocessable()

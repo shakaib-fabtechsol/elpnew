@@ -73,7 +73,7 @@ function AgeChip({ days }) {
   );
 }
 
-/** "EMP-0142 | Ahmed Al Balushi", or the name alone where there is no number. */
+/** "EMP0142 | Ahmed Al Balushi", or the name alone where there is no number. */
 const personLine = (employee, name) =>
   [employee?.empNo, name ?? employee?.name].filter(Boolean).join(" | ");
 

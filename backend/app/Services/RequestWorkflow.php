@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Enums\Decision;
 use App\Enums\RequestStatus;
+use App\Models\Employee;
 use App\Models\RequestEvent;
+use App\Models\SalaryPayment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -116,6 +118,8 @@ final class RequestWorkflow
                 'status' => RequestStatus::Paid,
                 'paid_by' => $by->id,
                 'paid_at' => now(),
+                // Whose account it went into, as it stood then (Part II 8).
+                'paid_to' => SalaryPayment::payee($request->relationLoaded('employee') ? $request->employee : Employee::find($request->employee_id)),
             ]);
 
             $request->whenPaid();

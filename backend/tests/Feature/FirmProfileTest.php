@@ -99,12 +99,18 @@ class FirmProfileTest extends ApiTestCase
             'type' => 'cr', 'file' => UploadedFile::fake()->create($name, 40, 'application/pdf'),
         ], ['Accept' => 'application/json']);
 
-        $upload('cr-old.pdf')->assertCreated();
+        $old = $upload('cr-old.pdf')->assertCreated()->json('data.id');
         $id = $upload('cr-new.pdf')->assertCreated()->assertJsonPath('data.fileName', 'cr-new.pdf')->json('data.id');
-        $this->assertSame(1, FirmDocument::where('type', 'cr')->count());
+        // Part II 9: the one before is kept, as an earlier version.
+        $this->assertSame(1, FirmDocument::where('type', 'cr')->current()->count());
+        $this->assertSame($id, FirmDocument::find($old)->replaced_by_id);
 
         $this->as('aisha')->get($this->api("firm/documents/$id/download"))->assertOk();
-        $this->as('aisha')->getJson($this->api('firm'))->assertJsonPath('data.documents.0.downloadPath', "firm/documents/$id/download");
+        $this->as('aisha')->get($this->api("firm/documents/$old/download"))->assertOk();
+        $this->as('aisha')->getJson($this->api('firm'))
+            ->assertJsonPath('data.documents.0.replacedById', $id)
+            ->assertJsonPath('data.documents.1.downloadPath', "firm/documents/$id/download")
+            ->assertJsonPath('data.documents.1.replacedById', null);
 
         $this->as('admin')->post($this->api('firm/documents'), ['type' => 'logo', 'file' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
             ->assertUnprocessable();
@@ -147,5 +153,25 @@ class FirmProfileTest extends ApiTestCase
             ->assertJsonPath('data.typeKey', 'vat')
             ->assertJsonPath('data.fields.vatRegistrationNo.value', 'OM1100012345')
             ->assertJsonPath('data.fields.vatExpiry.value', '2027-08-15');
+    }
+
+    /** Part II 11: the display name is the firm's own choice, kept apart from the legal name. */
+    public function test_firm_branding_display_names_are_kept_apart_from_the_legal_name(): void
+    {
+        $this->as('admin')->putJson($this->api('firm'), $this->payload(['displayNameEn' => 'Al Yahyaei Law', 'displayNameAr' => 'اليحيائي للمحاماة']))
+            ->assertOk()
+            ->assertJsonPath('data.nameEn', 'Al Yahyaei & Partners Law Firm')
+            ->assertJsonPath('data.displayNameEn', 'Al Yahyaei Law')
+            ->assertJsonPath('data.displayNameAr', 'اليحيائي للمحاماة');
+
+        // Everyone signed in reads it: it heads every page of the workspace.
+        $this->as('aisha')->getJson($this->api('firm'))->assertOk()->assertJsonPath('data.displayNameEn', 'Al Yahyaei Law');
+
+        // Cleared, the header falls back to the legal name.
+        $this->as('admin')->putJson($this->api('firm'), $this->payload(['displayNameEn' => null, 'displayNameAr' => null]))
+            ->assertOk()->assertJsonPath('data.displayNameEn', null);
+
+        $this->as('admin')->putJson($this->api('firm'), $this->payload(['displayNameEn' => str_repeat('x', 161)]))
+            ->assertUnprocessable()->assertJsonValidationErrors('displayNameEn');
     }
 }

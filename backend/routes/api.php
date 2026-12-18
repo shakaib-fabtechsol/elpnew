@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\EntitlementRequestController;
 use App\Http\Controllers\Api\FinancialRequestController;
 use App\Http\Controllers\Api\FirmBankAccountController;
 use App\Http\Controllers\Api\FirmProfileController;
+use App\Http\Controllers\Api\NumberingController;
 use App\Http\Controllers\Api\GeneralRequestController;
 use App\Http\Controllers\Api\InvoiceAnalysisController;
 use App\Http\Controllers\Api\InvoiceController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\Api\PaymentRequestController;
 use App\Http\Controllers\Api\PreferenceController;
 use App\Http\Controllers\Api\NoticeController;
 use App\Http\Controllers\Api\PayrollController;
+use App\Http\Controllers\Api\ProfileHistoryController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
 use App\Http\Controllers\Api\SalaryPaymentController;
 use App\Http\Controllers\Api\SmartAddController;
@@ -105,17 +107,24 @@ Route::prefix('v1')->group(function () {
 
         /* ------------------------------------------------ the Firm Profile */
         Route::get('firm', [FirmProfileController::class, 'show']);
+        Route::get('firm/history', [ProfileHistoryController::class, 'firm']);
         Route::put('firm', [FirmProfileController::class, 'update']);
+        Route::get('numbering', [NumberingController::class, 'show']);
+        Route::put('numbering', [NumberingController::class, 'update']);
         Route::post('firm/documents', [FirmProfileController::class, 'storeDocument']);
         Route::get('firm/documents/{document}/download', [FirmProfileController::class, 'downloadDocument']);
+        Route::put('firm/settings', [FirmProfileController::class, 'updateSettings']);
         Route::post('firm/papers/read', [FirmProfileController::class, 'readPaper'])->middleware('throttle:40,1');
 
         /* ------------------------------------------------------ employees */
         Route::get('employees/next-number', [EmployeeController::class, 'nextNumber']);
         Route::get('employees/short-name', [EmployeeController::class, 'shortName']);
+        // Possible duplicates of an employee being added (Part II 7).
+        Route::post('employees/duplicate-check', [EmployeeController::class, 'duplicateCheck'])->middleware('throttle:120,1');
         // Document Intake: one paper read by AI into the record's fields.
         Route::post('employees/papers/read', EmployeePaperController::class)->middleware('throttle:40,1');
         Route::apiResource('employees', EmployeeController::class);
+        Route::get('employees/{employee}/history', [ProfileHistoryController::class, 'employee']);
         Route::get('employees/{employee}/requests-overview', [EmployeeController::class, 'requestsOverview']);
         Route::get('employees/{employee}/leave-balance', [LeaveController::class, 'balance']);
 
@@ -251,6 +260,10 @@ Route::prefix('v1')->group(function () {
         Route::get('clients/{client}/cases', [ClientController::class, 'cases']);
         Route::get('clients/{client}/invoices', [ClientController::class, 'invoices']);
         Route::get('clients/{client}/status-check', [ClientController::class, 'statusCheck']);
+        Route::get('clients/{client}/history', [ProfileHistoryController::class, 'client']);
+        // Possible conflicts of interest and their review by an authorised lawyer (Part II 7).
+        Route::get('clients/{client}/conflict-checks', [ClientController::class, 'conflictChecks']);
+        Route::post('clients/{client}/conflict-checks/{check}/review', [ClientController::class, 'reviewConflict']);
 
         /* ------------------------------------------------ Finance > Invoices */
         Route::get('invoices', [InvoiceController::class, 'index']);
@@ -258,11 +271,13 @@ Route::prefix('v1')->group(function () {
 
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);
+        Route::post('suppliers/duplicate-check', [SupplierController::class, 'duplicateCheck'])->middleware('throttle:120,1');
         Route::patch('suppliers/{supplier}', [SupplierController::class, 'update']);
         Route::post('suppliers/papers/read', [SupplierController::class, 'readPaper'])->middleware('throttle:40,1');
         Route::post('suppliers/{supplier}/documents', [SupplierController::class, 'storeDocument']);
         Route::get('suppliers/{supplier}/documents/{document}/download', [SupplierController::class, 'downloadDocument']);
         Route::get('suppliers/{supplier}/transactions', [SupplierController::class, 'transactions']);
+        Route::get('suppliers/{supplier}/history', [ProfileHistoryController::class, 'supplier']);
 
         /* ---------------------------------------------------------- leave */
         Route::get('leaves', [LeaveController::class, 'index']);

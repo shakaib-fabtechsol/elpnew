@@ -16,4 +16,10 @@ class FirmBranch extends Model
             'active' => 'boolean',
         ];
     }
+
+    /** The code its case file numbers start with (Part II 17): set in Numbering, else its branch number. */
+    public function caseCode(): string
+    {
+        return (string) ($this->case_code ?: $this->branch_number);
+    }
 }

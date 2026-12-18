@@ -1,3 +1,4 @@
+import { viewDocument } from "@/lib/api/modules/documents";
 import { useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -368,7 +369,7 @@ export default function DocumentIntake({
                               label={"View " + doc.fileName}
                               onClick={() =>
                                 // A filed paper is fetched from the API; a new one is still in the browser.
-                                doc.onView ? doc.onView() : window.open(doc.fileUrl, "_blank", "noopener,noreferrer")
+                                doc.onView ? doc.onView() : viewDocument({ fileUrl: doc.fileUrl, fileName: doc.fileName })
                               }
                             >
                               <Eye className="size-4" aria-hidden="true" />

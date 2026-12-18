@@ -1,3 +1,4 @@
+import { previewDocument } from "@/lib/documentPreview";
 import { useRef, useState } from "react";
 import { ArrowRight, FileText, Handshake, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import StepTracker from "@/components/shared/StepTracker";
+import DuplicateNotice from "@/components/shared/DuplicateNotice";
+import useDuplicateCheck from "@/lib/useDuplicateCheck";
 import { notify } from "@/lib/api/notice";
 import { suppliersApi } from "@/lib/api/modules/suppliers";
 import { useSuppliers } from "@/lib/suppliers/context";
@@ -68,6 +71,8 @@ export default function AddPartnerDialog({ open, onClose }) {
   const [errors, setErrors] = useState({});
   const [docError, setDocError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Possible duplicates (Part II 7): saved only once seen ("Save anyway").
+  const [askDuplicates, setAskDuplicates] = useState(false);
   const draftRef = useRef(draft);
 
   const reset = () => {
@@ -78,6 +83,7 @@ export default function AddPartnerDialog({ open, onClose }) {
     setErrors({});
     setDocError("");
     setSaving(false);
+    setAskDuplicates(false);
   };
   const close = () => {
     reset();
@@ -152,13 +158,20 @@ export default function AddPartnerDialog({ open, onClose }) {
     const wanted = SOURCE_PAPER[key];
     return [...ownPapers].reverse().find((paper) => paper.type === wanted) || null;
   };
-  const viewPaper = (paper) => window.open(URL.createObjectURL(paper.file), "_blank", "noopener,noreferrer");
+  // Shown in the document preview, over the window (Part II 9).
+  const viewPaper = (paper) => previewDocument({ fileUrl: URL.createObjectURL(paper.file), fileName: paper.file.name });
 
-  const save = async () => {
+  const save = async ({ anyway = false } = {}) => {
     if (saving) return;
     const missing = missingFields(draft);
     if (missing.length) {
       setErrors(Object.fromEntries(missing.map((key) => [key, "This field is required."])));
+      return;
+    }
+    // A CR or VAT number already taken is refused by the server; any other
+    // likeness is saved once the person has seen it.
+    if (duplicates.length && !duplicates.some((one) => one.blocking) && !anyway) {
+      setAskDuplicates(true);
       return;
     }
     setSaving(true);
@@ -182,6 +195,19 @@ export default function AddPartnerDialog({ open, onClose }) {
     );
     close();
   };
+
+  const duplicates = useDuplicateCheck(
+    suppliersApi.duplicateCheck,
+    {
+      name: draft.name,
+      commercialRegistration: draft.commercialRegistration,
+      vatNumber: draft.vatNumber,
+      taxIdentificationNumber: draft.taxIdentificationNumber,
+      email: draft.email,
+      phone: draft.phone ? (draft.dialCode || "") + draft.phone : "",
+    },
+    { enabled: open && step === "details" }
+  );
 
   const steps = [
     { key: "documents", label: "Documents", icon: FileText, note: "Upload required documents" },
@@ -253,6 +279,16 @@ export default function AddPartnerDialog({ open, onClose }) {
               <InfoLine>{partnerType(type).info}</InfoLine>
             </div>
             <PartnerFields draft={draft} set={set} errors={errors} paperFor={paperFor} onViewPaper={viewPaper} />
+            <DuplicateNotice matches={duplicates}>
+              {askDuplicates && !duplicates.some((one) => one.blocking) && (
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <span>Is this a different business partner?</span>
+                  <Button type="button" variant="navy" size="sm" onClick={() => save({ anyway: true })} disabled={saving}>
+                    Save anyway
+                  </Button>
+                </div>
+              )}
+            </DuplicateNotice>
           </div>
         )}
 
@@ -270,7 +306,7 @@ export default function AddPartnerDialog({ open, onClose }) {
               <Button type="button" variant="cancel" className="ms-auto" onClick={() => setStep("documents")}>
                 Back
               </Button>
-              <Button type="button" variant="navy" onClick={save} disabled={saving}>
+              <Button type="button" variant="navy" onClick={() => save()} disabled={saving}>
                 <Save aria-hidden="true" />
                 {type === GOVERNMENT ? "Save Government Entity" : "Save Business Partner"}
               </Button>

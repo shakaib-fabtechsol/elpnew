@@ -6,6 +6,7 @@ use App\Casts\Money;
 use App\Support\Numbering;
 use App\Support\ShortName;
 use Illuminate\Database\Eloquent\Builder;
+use App\Models\Concerns\HasPermanentId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -13,7 +14,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Employee extends Model
 {
-    use SoftDeletes;
+    use HasPermanentId, SoftDeletes;
+
+    // Every change to the profile is kept (Part II 8).
+    use Concerns\LogsProfileChanges;
 
     /** How a salary is paid; Bank Transfer unless said otherwise. */
     public const SALARY_PAYMENT_METHODS = ['Bank Transfer', 'Check', 'Cash'];
@@ -41,9 +45,11 @@ class Employee extends Model
 
     protected static function booted(): void
     {
-        // EMP-0026: handed out by the server, never typed.
+        // EMP0026: handed out by the server, never typed (Part II 17). It
+        // stays with the employee through transfers, department changes and
+        // leaving.
         static::creating(function (Employee $employee): void {
-            $employee->emp_no ??= Numbering::code('EMP', 4);
+            $employee->emp_no ??= Numbering::record('EMP');
         });
 
         // A record saved without a short name is given one: first and family

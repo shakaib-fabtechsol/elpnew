@@ -32,7 +32,6 @@ import {
   Upload,
   UserPlus,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +43,7 @@ import PaperDownload from "@/components/shared/PaperDownload";
 import FileDrop from "@/components/shared/FileDrop";
 import { Loader } from "@/components/shared/Loader";
 import StepTracker from "@/components/shared/StepTracker";
+import DuplicateNotice from "@/components/shared/DuplicateNotice";
 import { notify } from "@/lib/api/notice";
 import { takeHandOver } from "@/lib/smartAdd";
 import { RECEIVING_BANKS } from "@/lib/constants";
@@ -171,7 +171,10 @@ function missingIn(step, values, conflict, contracts = []) {
   const need = [];
   const want = (key, when = true) => when && isBlank(values[key]) && need.push(key);
   if (step === "conflict") {
-    if (conflict?.result !== "none" && conflict?.result !== "skipped") need.push("conflict");
+    // A possible conflict lets the client be added once it has been seen: it
+    // then goes to an authorised lawyer for review (Part II 7).
+    const seen = conflict?.result === "previous" && conflict?.acknowledged;
+    if (conflict?.result !== "none" && conflict?.result !== "skipped" && !seen) need.push("conflict");
   }
   if (step === "documents") want("type");
   if (step === "information") {
@@ -368,6 +371,19 @@ function Choose({ id, value, onChange, options, placeholder = "Please select", i
   );
 }
 
+/** What the conflict of interest check is run on: the names and every identifier entered so far (Part II 7). */
+const checkBody = (values, exceptId = null) => ({
+  nameAr: values.nameAr || null,
+  nameEn: values.nameEn || null,
+  reference: values.referenceNo || null,
+  vatNo: values.vatNo || null,
+  tin: values.tin || null,
+  emails: (values.emails || []).filter(Boolean),
+  phones: (values.phones || []).filter(Boolean),
+  exceptId,
+});
+const matchKey = (one) => one.kind + ":" + one.id + ":" + one.name;
+
 /* ------------------------------------------------------------------ the form */
 
 export default function ClientForm({ clientId = null, initialStep = null, framed = false, headless = false, onClose, onSaved }) {
@@ -446,12 +462,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
     }
     setConflict({ checking: true });
     try {
-      const answer = await clientsApi.conflictCheck({
-        nameAr: values.nameAr || null,
-        nameEn: values.nameEn || null,
-        reference: values.referenceNo || null,
-        exceptId: clientId,
-      });
+      const answer = await clientsApi.conflictCheck(checkBody(values, clientId));
       setConflict(answer);
     } catch (error) {
       setConflict({ result: "error", message: error?.message });
@@ -602,7 +613,9 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
     });
     if (body.paymentTermsDays != null) body.paymentTermsDays = Number(body.paymentTermsDays);
     if (body.contract) body.contract = Object.fromEntries(Object.entries(body.contract).map(([key, value]) => [key, value === "" ? null : value]));
-    body.conflictCheck = conflict?.result ? { result: conflict.result, checkedAt: new Date().toISOString() } : null;
+    body.conflictCheck = conflict?.result
+      ? { result: conflict.result, acknowledged: Boolean(conflict.acknowledged), checkedAt: new Date().toISOString() }
+      : null;
     return body;
   };
 
@@ -615,6 +628,21 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
       return;
     }
     setBusy("saving");
+    // Checked once more on everything entered - a VAT number, email or phone
+    // typed after step 1 may match too. Anything not yet seen is shown first.
+    try {
+      const answer = await clientsApi.conflictCheck(checkBody(values));
+      const seen = new Set(conflict?.acknowledged ? (conflict.matches || []).map(matchKey) : []);
+      if (answer.result !== "none" && answer.matches.some((one) => !seen.has(matchKey(one)))) {
+        setConflict(answer);
+        setStep("conflict");
+        notify("Possible duplicate or conflict of interest found. Review the matches before saving.");
+        setBusy("");
+        return;
+      }
+    } catch {
+      // The server checks again on saving.
+    }
     try {
       const created = await clientsApi.create(payload());
       for (const paper of papers) {
@@ -624,7 +652,11 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
           notify(paper.file.name + " could not be filed. Upload it again on the client's page.");
         }
       }
-      notify("Client " + created.clientNo + " - " + created.name + " was added.", "success");
+      notify(
+        "Client " + created.clientNo + " - " + created.name + " was added." +
+          (conflict?.acknowledged ? " The possible conflict was sent to an authorised lawyer for review." : ""),
+        "success"
+      );
       onSaved?.(created);
     } catch (error) {
       const lines = Object.entries(error?.errors || {}).map(([key, messages]) => (FIELD_LABELS[key] || key) + ": " + [].concat(messages)[0]);
@@ -819,18 +851,23 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
             )}
             {conflict?.result === "previous" && (
               <ResultCard
-                tone="blue"
-                icon={Info}
-                title="Previous Client Found"
-                condition="A matching client record exists."
+                tone="amber"
+                icon={AlertTriangle}
+                title="Possible Duplicate or Conflict of Interest"
+                condition="Existing clients, or parties on clients' matters, match the names or identifiers entered (Arabic and English spellings compared)."
                 body={
-                  <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                    <Fact label="Client Name">{conflict.client.name}</Fact>
-                    <Fact label="Client ID">{conflict.client.clientNo}</Fact>
-                    <Fact label="Registration Date">{longDate(conflict.client.registrationDate) || "–"}</Fact>
-                    <Fact label="Record Status">{conflict.client.status}</Fact>
-                    {conflict.client.cancelledAt && <Fact label="Cancellation Date">{longDate(conflict.client.cancelledAt)}</Fact>}
-                  </dl>
+                  <div className="space-y-3">
+                    <DuplicateNotice
+                      matches={conflict.matches || []}
+                      note="Open each record to check it. A client can still be added: the check is then sent to an authorised lawyer, who clears or flags it on the client's page."
+                    />
+                    {conflict.acknowledged && (
+                      <p className="flex items-center gap-1.5 font-semibold text-amber-800">
+                        <Check className="size-4" aria-hidden="true" />
+                        Seen - this client will be sent for conflict review when saved.
+                      </p>
+                    )}
+                  </div>
                 }
                 actions={
                   <>
@@ -838,12 +875,17 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
                       <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
                       Back to Check
                     </Button>
-                    {conflict.client.status !== "Cancelled" && (
-                      <Button type="button" onClick={() => window.location.assign("/clients/" + conflict.client.id)}>
-                        <Users aria-hidden="true" />
-                        View Client
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setConflict((prev) => ({ ...prev, acknowledged: true }));
+                        setDone((prev) => new Set(prev).add("conflict"));
+                        setStep("documents");
+                      }}
+                    >
+                      Continue - Send for Lawyer Review
+                      <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+                    </Button>
                   </>
                 }
               />
@@ -1412,15 +1454,6 @@ function ResultCard({ tone, icon, title, condition, body, actions }) {
       <div className="rounded-lg bg-white/70 px-4 py-3 text-sm text-primary">{body}</div>
       <div className="flex flex-wrap items-center gap-3">{actions}</div>
     </section>
-  );
-}
-
-function Fact({ label, children }) {
-  return (
-    <div className="flex gap-1.5">
-      <dt className="text-primary/70">{label}:</dt>
-      <dd className="font-semibold text-primary">{children}</dd>
-    </div>
   );
 }
 

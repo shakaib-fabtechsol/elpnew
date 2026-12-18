@@ -22,8 +22,10 @@ class MoneyRequestResource extends ApiResource
                 'id' => $this->employee->id,
                 'empNo' => $this->employee->emp_no,
                 'name' => $this->employee->name,
-                'bankName' => $this->employee->bank_name,
-                'accountNumber' => $this->employee->account_number,
+                // Once paid, the account it went into - not whatever the
+                // profile says now (Part II 8; the whole record is paidTo).
+                'bankName' => $this->paid_to ? $this->paid_to['bankName'] : $this->employee->bank_name,
+                'accountNumber' => $this->paid_to ? $this->paid_to['accountNumber'] : $this->employee->account_number,
             ]),
             'status_label' => $this->statusLabel(),
             'decision_label' => $this->decision?->label(),

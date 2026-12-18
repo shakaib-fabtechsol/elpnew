@@ -17,6 +17,9 @@ class ClientResource extends ApiResource
             'requiredDocuments' => $this->requiredDocuments(),
             'hasContract' => $this->hasContract(),
             'hasPoa' => $this->hasPoa(),
+            // Missing, Expired, Expiring Soon or Valid, for the cards and filters (Part II 6).
+            'contractState' => $this->contractState(),
+            'poaState' => $this->poaState(),
             'cancelledAt' => $this->deleted_at?->format('Y-m-d'),
             // Counted from the Cases module once it keeps its records in
             // SADEED; none until then.

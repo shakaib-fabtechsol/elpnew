@@ -16,3 +16,16 @@ export function useFirm() {
   }
   return value;
 }
+
+/**
+ * The name the firm's workspace goes by (Part II 11, Firm Branding): the
+ * display name in the language being read, else the legal name in it, else
+ * the other language's. The legal name itself stays on the firm's
+ * papers and anything that has to carry it.
+ */
+export function firmDisplayName(firmInfo, language = "en") {
+  const info = firmInfo || {};
+  const english = info.displayNameEn || info.nameEn || "";
+  const arabic = info.displayNameAr || info.nameAr || "";
+  return language === "ar" ? arabic || english : english || arabic;
+}

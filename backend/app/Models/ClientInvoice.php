@@ -31,9 +31,40 @@ class ClientInvoice extends Model
         ];
     }
 
+    /**
+     * An issued invoice keeps what it was raised with (Part II 8): the
+     * client's name when it is raised, the firm account a payment went into
+     * when the first one comes in, and the payment terms once it is settled
+     * (paid in full or cancelled) - so a later change to the client's profile
+     * leaves it as it was. An open invoice still follows the client's terms.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (ClientInvoice $invoice): void {
+            $client = $invoice->relationLoaded('client') ? $invoice->client : Client::find($invoice->client_id);
+            if (! $client) {
+                return;
+            }
+            $invoice->client_name ??= $client->displayName();
+            if ($invoice->paid_into_account_id === null && (float) $invoice->paid_amount > 0) {
+                $invoice->paid_into_account_id = $client->firm_bank_account_id;
+            }
+            $settling = ! $invoice->exists || $invoice->isDirty(['paid_amount', 'cancelled_at']);
+            if ($settling && $invoice->settled_terms_days === null && $invoice->isSettled()) {
+                $invoice->settled_terms_days = $client->payment_terms_days;
+            }
+        });
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    /** Settled: paid in full or cancelled - its due date no longer moves. */
+    public function isSettled(): bool
+    {
+        return $this->cancelled_at !== null || $this->unpaid() <= 0;
     }
 
     /** What is still owed: a part-paid invoice is unpaid for its balance. */
@@ -55,11 +86,11 @@ class ClientInvoice extends Model
     /**
      * The client's agreed payment period, when one is set: the due date is
      * counted from it, so a change to the terms moves every open invoice's
-     * due date with it.
+     * due date with it. A settled invoice keeps the terms it was settled on.
      */
     public function paymentTerms(): ?int
     {
-        $days = $this->client?->payment_terms_days;
+        $days = $this->isSettled() ? $this->settled_terms_days : $this->client?->payment_terms_days;
 
         return $days === null ? null : (int) $days;
     }
@@ -109,7 +140,8 @@ class ClientInvoice extends Model
         return [
             ...$this->toRow(),
             'clientId' => $this->client_id,
-            'clientName' => $client?->displayName(),
+            // As the invoice was raised, whatever the client is called now.
+            'clientName' => $this->client_name ?: $client?->displayName(),
             'clientNo' => $client?->client_no,
             'clientRef' => $client?->reference_no,
             'updatedAt' => $this->updated_at?->format('Y-m-d'),

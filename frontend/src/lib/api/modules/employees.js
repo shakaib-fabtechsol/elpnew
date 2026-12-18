@@ -86,6 +86,11 @@ function employeeBody(form, { change = false } = {}) {
 }
 
 export const employeesApi = {
+  /** Every change to the employee's record: field, from, to, by, at (Part II 8). */
+  async history(id) {
+    return (await api("employees/" + id + "/history")).data;
+  },
+
   /** The number the next employee will be given - shown before saving only. */
   async nextNumber() {
     const json = await api("employees/next-number");
@@ -100,6 +105,16 @@ export const employeesApi = {
   async shortName({ name, nameAr, except }) {
     const json = await api("employees/short-name", { query: { name, nameAr, except } });
     return json.data;
+  },
+
+  /**
+   * Employees already on record like the one being added (Part II 7): same
+   * Civil ID, passport, email, phone, or a near name in English or Arabic.
+   */
+  async duplicateCheck({ name, nameAr, civilId, passportNumber, workEmail, personalEmail, phone, workPhone, except }) {
+    const body = { name, nameAr, civilId, passportNumber, workEmail, personalEmail, phone, workPhone, except };
+    const json = await api("employees/duplicate-check", { method: "POST", body });
+    return json.data.matches;
   },
 
   /**

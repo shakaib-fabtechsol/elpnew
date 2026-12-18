@@ -11,6 +11,11 @@ import { expiryState } from "@/lib/expiry";
 import { money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { documentState, paperLook } from "./partnerData";
+import { DocumentVersions, ReplaceDocument } from "@/components/shared/DocumentVersions";
+import { currentPapers, withReplacement } from "@/lib/documentVersions";
+import { canEditFirmSettings } from "@/lib/permissions";
+import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { useSuppliers } from "@/lib/suppliers/context";
 import { useSavedFilters } from "@/lib/preferences";
 
 /**
@@ -176,10 +181,22 @@ export function TransactionsWindow({ partner, onClose }) {
 
 const EXPIRY_WORD = { expired: "Expired", soon: "Expiring Soon", valid: "Active", none: "Active" };
 
-export function DocumentsWindow({ partner, onClose }) {
+export function DocumentsWindow({ partner: given, onClose }) {
+  const { refreshSuppliers } = useSuppliers();
+  // Held here, so a replace shows at once (Part II 9).
+  const [papers, setPapers] = useState(given.documents || []);
+  const partner = { ...given, documents: papers };
+  const replace = canEditFirmSettings(CURRENT_USER.role)
+    ? async (paper, file) => {
+        const saved = await suppliersApi.uploadDocument(partner.id, { type: paper.type, file, replaces: paper.id });
+        setPapers((prev) => withReplacement(prev, paper, saved));
+        refreshSuppliers?.();
+      }
+    : null;
   const missing = documentState(partner).missing.map((type) => ({ id: "missing-" + type, type, status: "Missing" }));
+  // Only the current copies; the ones they replaced are under Versions.
   const rows = [
-    ...(partner.documents || []).map((doc) => ({ ...doc, status: EXPIRY_WORD[expiryState(doc.expiry)] })),
+    ...currentPapers(papers).map((doc) => ({ ...doc, status: EXPIRY_WORD[expiryState(doc.expiry)] })),
     ...missing,
   ];
 
@@ -222,6 +239,8 @@ export function DocumentsWindow({ partner, onClose }) {
               <Download className="size-4" aria-hidden="true" />
               <span className="sr-only">Download {row.fileName}</span>
             </Button>
+            <ReplaceDocument paper={row} label={paperLook(row.type).label} onReplace={replace} />
+            <DocumentVersions paper={row} papers={papers} label={paperLook(row.type).label} />
           </div>
         ) : (
           <span className="text-muted-foreground">–</span>

@@ -41,7 +41,7 @@ class ClientTest extends ApiTestCase
     {
         $client = $this->as('admin')->postJson($this->api('clients'), $this->company())
             ->assertCreated()
-            ->assertJsonPath('data.clientNo', 'CL-0001')
+            ->assertJsonPath('data.clientNo', 'CL0001')
             ->assertJsonPath('data.name', 'Al Noor Contracting LLC')
             ->assertJsonPath('data.hasContract', true)
             ->assertJsonPath('data.hasPoa', true)
@@ -83,7 +83,7 @@ class ClientTest extends ApiTestCase
         // Same CR number.
         $this->as('admin')->postJson($this->api('clients/conflict-check'), ['reference' => '1010847265'])
             ->assertJsonPath('data.result', 'previous')
-            ->assertJsonPath('data.client.clientNo', 'CL-0001');
+            ->assertJsonPath('data.client.clientNo', 'CL0001');
         // Same name, without "LLC".
         $this->as('admin')->postJson($this->api('clients/conflict-check'), ['nameEn' => 'AL NOOR CONTRACTING'])
             ->assertJsonPath('data.result', 'previous');

@@ -186,18 +186,19 @@ class BookEntries
 
     /**
      * What clients have paid on their invoices, into the firm account set on
-     * the client. The invoice keeps no date of payment, so the payment is
+     * the client when the payment came in (kept on the invoice, so a later
+     * change of the client's account does not move it - Part II 8). The invoice keeps no date of payment, so the payment is
      * dated at the invoice's due date (its issue date where it has none).
      */
     private function invoicePayments(): Collection
     {
         return ClientInvoice::with('client')->where('paid_amount', '>', 0)->orderBy('id')->get()
             ->map(fn (ClientInvoice $i) => [
-                'key' => 'invoice:'.$i->id, 'accountId' => $i->client?->firm_bank_account_id,
+                'key' => 'invoice:'.$i->id, 'accountId' => $i->paid_into_account_id ?? $i->client?->firm_bank_account_id,
                 'date' => ($i->due_date ?? $i->invoice_date)?->format('Y-m-d'),
                 'amount' => (float) $i->paid_amount, 'reference' => $i->invoice_no,
                 'title' => 'Client Payment – '.$i->description,
-                'details' => array_values(array_filter([$i->invoice_no, $i->file_no ? 'File: '.$i->file_no : null, $i->client ? 'Client: '.$i->client->displayName() : null])),
+                'details' => array_values(array_filter([$i->invoice_no, $i->file_no ? 'File: '.$i->file_no : null, ($name = $i->client_name ?: $i->client?->displayName()) ? 'Client: '.$name : null])),
                 'kind' => 'Invoice Payment', 'flow' => 'income', 'recordPath' => $i->client ? '/clients/'.$i->client_id : null,
             ]);
     }
@@ -209,7 +210,7 @@ class BookEntries
                 'key' => 'salary:'.$s->id, 'accountId' => $this->resolveAccount($s->bank_account), 'date' => $s->payment_date->format('Y-m-d'),
                 'amount' => -$s->net(), 'reference' => $s->payment_reference ?: $s->salary_no,
                 'title' => 'Salary – '.date('M Y', mktime(0, 0, 0, $s->month, 1, $s->year)),
-                'details' => array_values(array_filter([$s->salary_no, $s->employee ? 'Employee: '.$s->employee->name : null])),
+                'details' => array_values(array_filter([$s->salary_no, ($name = $s->paid_to['name'] ?? $s->employee?->name) ? 'Employee: '.$name : null])),
                 'kind' => 'Salary', 'flow' => 'expense', 'recordPath' => '/finance/salaries',
             ]);
     }
@@ -229,7 +230,8 @@ class BookEntries
                     'key' => $table.':'.$row->id, 'accountId' => $this->resolveAccount($row->bank_account),
                     'date' => substr((string) $row->payment_date, 0, 10), 'amount' => -$amount,
                     'reference' => $row->payment_reference ?: $row->{$numberColumn},
-                    'title' => $kind.' – '.($names[$row->employee_id] ?? 'Employee'),
+                    // Named as when it was paid (Part II 8).
+                    'title' => $kind.' – '.(json_decode($row->paid_to ?? 'null', true)['name'] ?? $names[$row->employee_id] ?? 'Employee'),
                     'details' => array_values(array_filter([$row->{$numberColumn}, $row->payment_reference ? 'Ref: '.$row->payment_reference : null])),
                     'kind' => $kind, 'flow' => $flow, 'recordPath' => '/employees/'.$row->employee_id,
                 ]);

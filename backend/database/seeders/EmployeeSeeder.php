@@ -68,7 +68,7 @@ class EmployeeSeeder extends Seeder
                 ...($row[18] ?? []),
             ]);
             $employee->id = $id;
-            $employee->emp_no = 'EMP-'.str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+            $employee->emp_no = Numbering::format('EMP', $id);
             $employee->save();
         }
         Numbering::atLeast('EMP', 25);

@@ -32,6 +32,7 @@ trait HasRequestWorkflow
             'decided_at' => 'datetime',
             'payment_date' => 'date:Y-m-d',
             'paid_at' => 'datetime',
+            'paid_to' => 'array',
         ]);
     }
 

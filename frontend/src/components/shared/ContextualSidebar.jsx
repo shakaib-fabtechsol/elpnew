@@ -38,7 +38,7 @@ import { usePreference } from "@/lib/preferences";
  * Props:
  *   photo     the record's photo or logo, drawn to fill a circle
  *   title     the record's name
- *   code      its number (EMP-0001)
+ *   code      its number (EMP0001)
  *   status    its standing, after the number; statusTone "positive" is green
  *   meta      further lines under the name (job title, department)
  *   backTo / backLabel   where Back goes, and what it says

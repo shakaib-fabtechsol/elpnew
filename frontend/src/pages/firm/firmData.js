@@ -14,6 +14,7 @@
  */
 
 import { withRial } from "@/lib/money";
+import { expiringSoonDays } from "@/lib/expiry";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -107,8 +108,6 @@ export function nextDocumentId(documents) {
   return formatDocumentId(highest + 1);
 }
 
-// A document is Expiring Soon inside this window.
-export const EXPIRY_WARNING_DAYS = 60;
 
 /**
  * Status is never stored - it is read off the expiry date every time, so it can
@@ -118,7 +117,8 @@ export function documentStatus(document) {
   if (!document.expiryDate) return "Active";
   const days = daysUntil(document.expiryDate);
   if (days < 0) return "Expired";
-  if (days <= EXPIRY_WARNING_DAYS) return "Expiring Soon";
+  // Inside the firm's own warning window (Firm Profile > Settings, Part II 9).
+  if (days <= expiringSoonDays()) return "Expiring Soon";
   return "Active";
 }
 

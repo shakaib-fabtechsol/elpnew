@@ -51,12 +51,19 @@ export const clientsApi = {
   update: async (id, body) => (await api("clients/" + id, { method: "PATCH", body })).data,
   // Before Make Inactive: what is still open, and the status history (Part II 7.1, 7.2).
   statusCheck: async (id) => (await api("clients/" + id + "/status-check")).data,
+  // Every change to the client's details: field, from, to, by, at (Part II 8).
+  history: async (id) => (await api("clients/" + id + "/history")).data,
   cancel: (id) => api("clients/" + id, { method: "DELETE" }),
   conflictCheck: async (body) => (await api("clients/conflict-check", { method: "POST", body })).data,
+  /** Possible conflicts sent for an authorised lawyer's review (Part II 7): { data: rows, meta: { canReview } }. */
+  conflictChecks: (id) => api("clients/" + id + "/conflict-checks"),
+  reviewConflict: async (id, checkId, { decision, note }) =>
+    (await api("clients/" + id + "/conflict-checks/" + checkId + "/review", { method: "POST", body: { decision, note: note || null } })).data,
   readPaper: async (file, typeKey) =>
     (await api("clients/papers/read", { method: "POST", body: { file, typeKey: typeKey || null } })).data,
-  uploadDocument: async (id, { type, file, documentNumber, expiry }) =>
-    (await api("clients/" + id + "/documents", { method: "POST", body: { type, file, documentNumber, expiry } })).data,
+  // `replaces`: the copy this one replaces, kept as an earlier version (Part II 9).
+  uploadDocument: async (id, { type, file, documentNumber, expiry, replaces }) =>
+    (await api("clients/" + id + "/documents", { method: "POST", body: { type, file, documentNumber, expiry, replaces: replaces || null } })).data,
   deleteDocument: (id, documentId) => api("clients/" + id + "/documents/" + documentId, { method: "DELETE" }),
   addContract: async (id, body) => (await api("clients/" + id + "/contracts", { method: "POST", body })).data,
   deleteContract: (id, contractId) => api("clients/" + id + "/contracts/" + contractId, { method: "DELETE" }),

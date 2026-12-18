@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPermanentId;
+use App\Support\Numbering;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +20,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Client extends Model
 {
-    use SoftDeletes;
+    // Every change to the profile is kept (Part II 8).
+    use Concerns\LogsProfileChanges;
+
+    use HasPermanentId, SoftDeletes;
 
     public const TYPES = ['Individual', 'Company', 'Other Entity'];
 
@@ -42,9 +47,6 @@ class Client extends Model
 
     /** Every paper a client can have filed. */
     public const DOCUMENT_TYPES = ['Profile Photo', 'Company Logo', 'Entity Logo', 'Identity Card', 'Passport', 'Commercial Registration', 'Power of Attorney', 'Chamber of Commerce Certificate', 'Tax Certificate', 'VAT Certificate', 'Contract', 'Bank Account Confirmation Letter', 'Other'];
-
-    /** A paper this close to its expiry is "expiring soon". */
-    public const EXPIRING_DAYS = 30;
 
     protected $guarded = ['id'];
 
@@ -87,6 +89,12 @@ class Client extends Model
     public function statusEvents(): HasMany
     {
         return $this->hasMany(ClientStatusEvent::class)->orderByDesc('id');
+    }
+
+    /** Possible conflicts of interest sent for a lawyer's review, newest first (Part II 7). */
+    public function conflictChecks(): HasMany
+    {
+        return $this->hasMany(ConflictCheck::class)->orderByDesc('id');
     }
 
     /**
@@ -144,7 +152,9 @@ class Client extends Model
      */
     public function documentState(): array
     {
-        $papers = $this->relationLoaded('documents') ? $this->documents : $this->documents()->get();
+        // Only the current copies count: a replaced one is an earlier version (Part II 9).
+        $papers = ($this->relationLoaded('documents') ? $this->documents : $this->documents()->get())
+            ->filter(fn ($paper) => $paper->replaced_by_id === null);
         $required = $this->requiredDocuments();
         // An individual's identity paper may be the passport.
         $has = fn (string $type) => $papers->contains('type', $type)
@@ -152,7 +162,7 @@ class Client extends Model
         $missing = array_values(array_filter($required, fn ($type) => ! $has($type)));
 
         $today = CarbonImmutable::today();
-        $soon = $today->addDays(self::EXPIRING_DAYS);
+        $soon = $today->addDays(FirmProfile::expiryReminderDays());
         // The latest paper of each type is the one that counts.
         $latest = $papers->sortByDesc('uploaded_at')->unique('type')->filter(fn ($paper) => $paper->expiry);
         $expired = $latest->filter(fn ($paper) => $paper->expiry->lt($today))->count();
@@ -190,12 +200,68 @@ class Client extends Model
         return $this->poa_status === 'Available' && filled($this->poa_no);
     }
 
-    /** The next client number: CL-0001, CL-0002 ... */
+    /**
+     * Where the client's contract stands (Part II 6): Missing when there is
+     * none, Expired when none is in force any more, Expiring Soon when every
+     * one in force runs out within the warning, else Valid. A contract whose
+     * case is closed is no longer in force; one with no expiry never lapses.
+     * A client may be registered without one - this only says so.
+     *
+     * @return array{state: string, expiry: ?string}
+     */
+    public function contractState(): array
+    {
+        if (! $this->hasContract()) {
+            return ['state' => 'Missing', 'expiry' => null];
+        }
+        $contracts = $this->relationLoaded('contracts') ? $this->contracts : $this->contracts()->get();
+        $today = CarbonImmutable::today();
+        $open = $contracts->filter(fn (ClientContract $contract) => $contract->case_closed_at === null);
+        $inForce = $open->filter(fn (ClientContract $contract) => ! $contract->expiry_date || $contract->expiry_date->gte($today));
+        if ($inForce->isEmpty()) {
+            $last = $contracts->max(fn (ClientContract $contract) => ($contract->expiry_date ?? $contract->case_closed_at)?->format('Y-m-d'));
+
+            return ['state' => 'Expired', 'expiry' => $last];
+        }
+        if ($inForce->contains(fn (ClientContract $contract) => ! $contract->expiry_date)) {
+            return ['state' => 'Valid', 'expiry' => null];
+        }
+        $last = $inForce->max(fn (ClientContract $contract) => $contract->expiry_date->format('Y-m-d'));
+
+        return ['state' => self::expiryState($last), 'expiry' => $last];
+    }
+
+    /**
+     * Where the client's power of attorney stands (Part II 6): Missing,
+     * Expired, Expiring Soon or Valid - one with no expiry stays Valid.
+     *
+     * @return array{state: string, expiry: ?string}
+     */
+    public function poaState(): array
+    {
+        if (! $this->hasPoa()) {
+            return ['state' => 'Missing', 'expiry' => null];
+        }
+        $expiry = $this->poa_expiry?->format('Y-m-d');
+
+        return ['state' => $expiry ? self::expiryState($expiry) : 'Valid', 'expiry' => $expiry];
+    }
+
+    /** Expired, Expiring Soon or Valid, for a paper running out on this day. */
+    private static function expiryState(string $date): string
+    {
+        $today = CarbonImmutable::today();
+
+        return match (true) {
+            $date < $today->format('Y-m-d') => 'Expired',
+            $date <= $today->addDays(FirmProfile::expiryReminderDays())->format('Y-m-d') => 'Expiring Soon',
+            default => 'Valid',
+        };
+    }
+
+    /** What the next client's number will be (CL0001, CL0002 ...), without taking it. */
     public static function nextNumber(): string
     {
-        $last = static::withTrashed()->where('client_no', 'like', 'CL-%')->orderByDesc('id')->value('client_no');
-        $n = $last ? (int) substr($last, 3) + 1 : 1;
-
-        return 'CL-'.str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+        return Numbering::peek('CL');
     }
 }

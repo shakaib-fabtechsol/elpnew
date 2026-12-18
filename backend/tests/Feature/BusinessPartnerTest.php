@@ -28,7 +28,7 @@ class BusinessPartnerTest extends ApiTestCase
         $this->as('admin')->getJson($this->api('suppliers?perPage=100'))
             ->assertOk()
             ->assertJsonPath('data.0.partnerType', 'Service Provider')
-            ->assertJsonPath('data.0.supplierNo', 'BP-0001')
+            ->assertJsonPath('data.0.supplierNo', 'BP0001')
             ->assertJsonStructure(['data' => [['documents', 'paymentsTotal', 'pendingCount', 'pendingAmount']]]);
     }
 
@@ -37,7 +37,7 @@ class BusinessPartnerTest extends ApiTestCase
         $this->as('admin')->postJson($this->api('suppliers'), $this->vendor())
             ->assertCreated()
             ->assertJsonPath('data.partnerType', 'Supplier')
-            ->assertJsonPath('data.supplierNo', 'BP-0017')
+            ->assertJsonPath('data.supplierNo', 'BP0017')
             ->assertJsonPath('data.iban', 'OM81 0270 0301 2345 6789 000')
             ->assertJsonPath('data.swift', 'BMUSOMRX')
             ->assertJsonPath('data.accountHolderName', 'Waleed LLC')

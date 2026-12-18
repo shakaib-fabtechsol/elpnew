@@ -9,7 +9,7 @@ class EmployeeTest extends ApiTestCase
         $this->as('admin')->getJson($this->api('employees?perPage=50'))
             ->assertOk()
             ->assertJsonCount(25, 'data')
-            ->assertJsonPath('data.6.empNo', 'EMP-0007')
+            ->assertJsonPath('data.6.empNo', 'EMP0007')
             ->assertJsonPath('data.6.employeeName', 'Aisha Al Kindi')
             // 1800 + 216 + 90 + 54 allowances - 126 administrative
             ->assertJsonPath('data.6.netSalary', 2034);
@@ -24,7 +24,7 @@ class EmployeeTest extends ApiTestCase
 
     public function test_adding_an_employee_hands_out_the_next_number(): void
     {
-        $this->as('admin')->getJson($this->api('employees/next-number'))->assertJsonPath('data.empNo', 'EMP-0026');
+        $this->as('admin')->getJson($this->api('employees/next-number'))->assertJsonPath('data.empNo', 'EMP0026');
 
         $this->as('admin')->postJson($this->api('employees'), [
             'employeeName' => 'Said Al Amri',
@@ -37,7 +37,7 @@ class EmployeeTest extends ApiTestCase
             'housing' => 100,
             'iban' => 'OM12 0123 4567 8901 2345',
         ])->assertCreated()
-            ->assertJsonPath('data.empNo', 'EMP-0026')
+            ->assertJsonPath('data.empNo', 'EMP0026')
             ->assertJsonPath('data.name', 'Said Al Amri')
             ->assertJsonPath('data.netSalary', 1000);
     }

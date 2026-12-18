@@ -1,5 +1,6 @@
 import { api } from "../client";
 import { registerLoader } from "../session";
+import { setExpiringSoonDays } from "@/lib/expiry";
 
 /**
  * The Firm Profile (/firm): the firm's details, its owner or partners, its
@@ -16,6 +17,9 @@ export const firmFromApi = (f) => ({
   nameEn: blank(f.nameEn),
   tradeName: blank(f.tradeName),
   nameAr: blank(f.nameAr),
+  // Firm Branding (Part II 11): what the header shows; empty means the legal name.
+  displayNameEn: blank(f.displayNameEn),
+  displayNameAr: blank(f.displayNameAr),
   mojLicenseNo: blank(f.mojLicenseNo),
   mojLicenseExpiry: blank(f.mojLicenseExpiry),
   mainPhone: blank(f.mainPhone),
@@ -31,6 +35,8 @@ export const firmFromApi = (f) => ({
   chamberNo: blank(f.chamberNo),
   chamberExpiry: blank(f.chamberExpiry),
   address: blank(f.address),
+  // Part II 9: days before expiry a paper counts as Expiring Soon.
+  expiryReminderDays: Number(f.expiryReminderDays) || 30,
 });
 
 export const partnerFromApi = (p) => ({
@@ -69,7 +75,7 @@ const orNull = (value) => (value === "" || value === undefined ? null : value);
 const body = (info, partners, branches) => ({
   ...Object.fromEntries(
     [
-      "companyType", "nameEn", "tradeName", "nameAr", "mojLicenseNo", "mojLicenseExpiry", "mainPhone", "mainEmail",
+      "companyType", "nameEn", "tradeName", "nameAr", "displayNameEn", "displayNameAr", "mojLicenseNo", "mojLicenseExpiry", "mainPhone", "mainEmail",
       "crNumber", "crExpiry", "taxRegistrationNo", "taxExpiry", "vatRegistrationNo", "vatExpiry", "chamberNo", "chamberExpiry",
     ].map((key) => [key, orNull(info[key])])
   ),
@@ -93,11 +99,21 @@ const body = (info, partners, branches) => ({
   })),
 });
 
+/** The firm's answer, with its expiry warning window put in force for every page (lib/expiry). */
+const taken = (data) => {
+  setExpiringSoonDays(data.expiryReminderDays);
+  return profileFromApi(data);
+};
+
 export const firmProfileApi = {
-  get: async () => profileFromApi((await api("firm")).data),
+  get: async () => taken((await api("firm")).data),
   save: async (info, partners, branches) =>
-    profileFromApi((await api("firm", { method: "PUT", body: body(info, partners, branches) })).data),
-  uploadDocument: async (type, file) => (await api("firm/documents", { method: "POST", body: { type, file } })).data,
+    taken((await api("firm", { method: "PUT", body: body(info, partners, branches) })).data),
+  // `replaces`: an Other Document this one replaces; a card's paper replaces the one before by itself.
+  uploadDocument: async (type, file, replaces) =>
+    (await api("firm/documents", { method: "POST", body: { type, file, replaces: replaces || null } })).data,
+  /** Firm Profile > Settings: { expiryReminderDays }. */
+  saveSettings: async (settings) => taken((await api("firm/settings", { method: "PUT", body: settings })).data),
   readPaper: async (file, typeKey) =>
     (await api("firm/papers/read", { method: "POST", body: { file, typeKey: typeKey || null } })).data,
 };

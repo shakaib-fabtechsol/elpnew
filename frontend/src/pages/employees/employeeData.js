@@ -16,13 +16,13 @@ import {
 
 export const employeeRecords = [];
 
-/** The number the next new employee will be given: EMP-0026 and so on. */
+/** The number the next new employee will be given: EMP0026 and so on (the server's is final). */
 export function nextEmployeeNo(records) {
   const highest = records.reduce((max, e) => {
-    const serial = Number(String(e.empNo || '').split('-')[1]) || 0;
+    const serial = Number((String(e.empNo || '').match(/(\d+)$/) || [])[1]) || 0;
     return Math.max(max, serial);
   }, 0);
-  return 'EMP-' + String(highest + 1).padStart(4, '0');
+  return 'EMP' + String(highest + 1).padStart(4, '0');
 }
 
 /**

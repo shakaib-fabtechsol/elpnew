@@ -1,5 +1,6 @@
 import { api, getToken } from "../client";
 import { notify } from "../notice";
+import { previewDocument } from "@/lib/documentPreview";
 import { registerLoader } from "../session";
 import { replaceAll, upsert } from "../store";
 import { employeesLoaded } from "./employees";
@@ -66,26 +67,25 @@ export const documentsApi = {
   },
 };
 
-/** Opens a filed paper in a new tab, fetched with the signed-in user's token. */
-export async function viewDocument(paper) {
-  if (paper.fileUrl) {
-    window.open(paper.fileUrl, "_blank", "noopener,noreferrer");
-    return;
-  }
-  // Opened before the fetch, so the browser does not take it for a pop-up.
-  const tab = window.open("", "_blank");
-  try {
-    const response = await fetch(BASE + "/" + paper.downloadPath, {
-      headers: { Authorization: "Bearer " + getToken() },
-    });
-    if (!response.ok) throw new Error();
-    const url = URL.createObjectURL(await response.blob());
-    if (tab) tab.location.href = url;
-    else window.open(url, "_blank", "noopener,noreferrer");
-  } catch {
-    tab?.close();
-    notify("The copy of this document could not be opened.");
-  }
+/**
+ * Opens a filed paper in the document preview, over the page it was viewed
+ * from (Part II 9): nothing is downloaded and the page is never left.
+ */
+export function viewDocument(paper) {
+  previewDocument(paper);
+}
+
+/**
+ * A filed paper's copy, fetched with the signed-in user's token (the copies
+ * are not public). Throws when it cannot be had.
+ */
+export async function fetchPaperBlob(paper) {
+  if (paper.fileUrl) return (await fetch(paper.fileUrl)).blob();
+  const response = await fetch(BASE + "/" + paper.downloadPath, {
+    headers: { Authorization: "Bearer " + getToken() },
+  });
+  if (!response.ok) throw new Error("The copy of this document could not be opened.");
+  return response.blob();
 }
 
 /**
@@ -109,16 +109,7 @@ export async function paperImageUrl(paper) {
 /** Saves a filed paper's copy to the computer, under the name it was filed with. */
 export async function downloadDocument(paper) {
   try {
-    let blob;
-    if (paper.fileUrl) {
-      blob = await (await fetch(paper.fileUrl)).blob();
-    } else {
-      const response = await fetch(BASE + "/" + paper.downloadPath, {
-        headers: { Authorization: "Bearer " + getToken() },
-      });
-      if (!response.ok) throw new Error();
-      blob = await response.blob();
-    }
+    const blob = await fetchPaperBlob(paper);
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

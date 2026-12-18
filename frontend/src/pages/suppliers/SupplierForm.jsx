@@ -15,10 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileText, Handshake, Save, Wallet } from "lucide-react";
+import { FileText, Handshake, History, Save, Wallet } from "lucide-react";
+import ChangeHistory from "@/components/shared/ChangeHistory";
 import { notify } from "@/lib/api/notice";
 import { suppliersApi } from "@/lib/api/modules/suppliers";
 import { viewDocument } from "@/lib/api/modules/documents";
+import { currentPapers } from "@/lib/documentVersions";
 import { useSuppliers } from "@/lib/suppliers/context";
 import SupplierPaymentsSection from "./SupplierPaymentsSection";
 import SuppliersPage from "./SuppliersPage";
@@ -43,6 +45,7 @@ import {
 const SECTIONS = [
   { key: "information", label: "Partner Information", icon: FileText },
   { key: "payments", label: "Payments", icon: Wallet },
+  { key: "history", label: "Change History", icon: History },
 ];
 
 export default function SupplierForm() {
@@ -88,7 +91,8 @@ function PartnerRecord({ id }) {
     );
   }
 
-  const filed = (existing.documents || []).map((doc) => ({ ...doc, status: "filed" }));
+  // The current copies; a replaced one is kept as an earlier version (Part II 9).
+  const filed = currentPapers(existing.documents).map((doc) => ({ ...doc, status: "filed" }));
   const papers = [...filed, ...uploading];
 
   const take = async (type, files) => {
@@ -163,6 +167,9 @@ function PartnerRecord({ id }) {
         <div className="w-full min-w-0 flex-1">
           {activeSection === "payments" ? (
             <SupplierPaymentsSection supplier={existing} />
+          ) : activeSection === "history" ? (
+            // Every change to the partner's details (Part II 8).
+            <ChangeHistory load={() => suppliersApi.history(existing.id)} note="Every change made to this partner's details, newest first" />
           ) : (
             <div className="space-y-4 sm:space-y-6">
               <Card>

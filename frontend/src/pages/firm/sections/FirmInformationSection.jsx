@@ -1,6 +1,10 @@
 import { Building2, Network, Pencil, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFirm } from "@/lib/firm/context";
+import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { canEditFirmSettings } from "@/lib/permissions";
+import NumberingSection from "./NumberingSection";
+import DocumentSettingsSection from "./DocumentSettingsSection";
 import { formatDate } from "../firmData";
 import { Contact, StatusMark } from "../FirmSetupWizard";
 
@@ -10,6 +14,9 @@ const FACTS = [
   ["nameEn", "Law Firm Name (English)"],
   ["tradeName", "Trade Name"],
   ["nameAr", "Law Firm Name (Arabic)"],
+  // Firm Branding (Part II 11): the name the header shows, when set.
+  ["displayNameEn", "Firm Display Name – English"],
+  ["displayNameAr", "Firm Display Name – Arabic"],
   ["mojLicenseNo", "Ministry of Justice License No."],
   ["mojLicenseExpiry", "License Expiry Date", true],
   ["mainPhone", "Main Phone Number"],
@@ -45,7 +52,7 @@ export default function FirmInformationSection() {
             return (
               <div key={key} className="min-w-0">
                 <dt className="text-xs font-semibold text-primary/70">{label}</dt>
-                <dd className="mt-0.5 break-words text-sm font-medium text-primary" dir={key === "nameAr" ? "rtl" : undefined}>
+                <dd className="mt-0.5 break-words text-sm font-medium text-primary" dir={key === "nameAr" || key === "displayNameAr" ? "rtl" : undefined}>
                   {value || "–"}
                 </dd>
               </div>
@@ -136,6 +143,9 @@ export default function FirmInformationSection() {
           </table>
         </div>
       </section>
+
+      <NumberingSection canEdit={canEditFirmSettings(CURRENT_USER.role)} />
+      <DocumentSettingsSection canEdit={canEditFirmSettings(CURRENT_USER.role)} />
     </div>
   );
 }

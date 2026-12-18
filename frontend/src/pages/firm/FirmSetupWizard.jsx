@@ -10,6 +10,7 @@ import {
   Info,
   Mail,
   Network,
+  Palette,
   Phone,
   Plus,
   Scale,
@@ -27,6 +28,8 @@ import DateField from "@/components/shared/DateField";
 import SearchableSelect from "@/components/shared/SearchableSelect";
 import { Loader } from "@/components/shared/Loader";
 import { viewDocument } from "@/lib/api/modules/documents";
+import { isCurrent } from "@/lib/documentVersions";
+import { DocumentVersions } from "@/components/shared/DocumentVersions";
 import { firmProfileApi } from "@/lib/api/modules/firmProfile";
 import { notify } from "@/lib/api/notice";
 import { NATIONALITIES } from "@/lib/constants";
@@ -70,6 +73,14 @@ const CARDS = [
   { key: "tax", label: "Tax Registration Certificate", icon: FileText, info: "Read into the tax registration number and expiry.", reads: true },
   { key: "vat", label: "VAT Registration Certificate", icon: FileText, info: "Read into the VAT registration number and expiry.", reads: true },
   { key: "other", label: "Other Documents", icon: FileText, info: "Any other paper of the firm's. Several can be added." },
+];
+
+const LOGO_CARD = CARDS.find((card) => card.key === "logo");
+
+/** Firm Branding's names; the legal name each falls back to is its placeholder. */
+const BRAND_FIELDS = [
+  { key: "displayNameEn", label: "Firm Display Name – English", legal: "nameEn" },
+  { key: "displayNameAr", label: "Firm Display Name – Arabic", legal: "nameAr", dir: "rtl" },
 ];
 
 /** Step 2's fields, in the sheet's order. `paper` is the card the eye opens. */
@@ -129,11 +140,12 @@ export default function FirmSetupWizard({ onClose }) {
   // The papers on a card: the ones chosen now, else the one already filed.
   const papersOn = (type) => {
     const fresh = papers.filter((p) => p.type === type);
-    const filed = firm.firmDocuments.filter((d) => d.type === type);
+    // The current copies; the ones they replaced are under Versions (Part II 9).
+    const filed = firm.firmDocuments.filter((d) => d.type === type && isCurrent(d));
     if (type === "other") return [...filed, ...fresh];
     return fresh.length ? fresh.slice(-1) : filed;
   };
-  const openPaper = (paper) => viewDocument(paper.url ? { fileUrl: paper.url } : paper);
+  const openPaper = (paper) => viewDocument(paper.url ? { fileUrl: paper.url, fileName: paper.fileName } : paper);
 
   // A value read off a paper goes into an empty field, or over one read
   // before - never over what somebody typed.
@@ -342,15 +354,18 @@ export default function FirmSetupWizard({ onClose }) {
                       {reading ? "Reading…" : "Upload File"}
                     </FileDrop>
                     {on.map((paper) => (
-                      <button
-                        key={paper.id}
-                        type="button"
-                        onClick={() => openPaper(paper)}
-                        className="flex w-full items-center gap-1.5 text-start text-xs text-emerald-700 hover:underline"
-                      >
-                        <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{paper.fileName}</span>
-                      </button>
+                      <div key={paper.id} className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => openPaper(paper)}
+                          className="flex w-full items-center gap-1.5 text-start text-xs text-emerald-700 hover:underline"
+                        >
+                          <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{paper.fileName}</span>
+                        </button>
+                        {/* A filed paper's earlier copies, kept when it was replaced. */}
+                        {!paper.file && <DocumentVersions paper={paper} papers={firm.firmDocuments} label={card.label} />}
+                      </div>
                     ))}
                   </div>
                 );
@@ -412,6 +427,58 @@ export default function FirmSetupWizard({ onClose }) {
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Firm Branding (Part II 11): what the firm's workspace shows in
+              its header - SADEED Logo | Firm Logo | Firm Display Name. The
+              display name may differ from the legal name above, which is
+              shown when it is left empty. The logo is the same paper as the
+              Documents step's Company Logo card: one logo, wherever it is
+              uploaded from. */}
+          <div className="space-y-4 border-t border-container-border pt-5">
+            <h3 className="flex items-center gap-3 text-xl font-bold text-primary">
+              <Palette className="size-6" strokeWidth={1.6} aria-hidden="true" />
+              Firm Branding
+            </h3>
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="min-w-0 space-y-1.5">
+                <span className="block text-sm font-semibold text-primary">Firm Logo</span>
+                <FileDrop
+                  accept=".jpg,.jpeg,.png"
+                  onFiles={(files) => take(files, LOGO_CARD)}
+                  label="Upload Firm Logo"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm font-medium text-primary transition-colors hover:border-primary/50 hover:bg-[#EDF5FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Upload className="size-4" aria-hidden="true" />
+                  {papersOn("logo").length ? "Replace Logo" : "Upload Logo"}
+                </FileDrop>
+                {papersOn("logo").map((paper) => (
+                  <button
+                    key={paper.id}
+                    type="button"
+                    onClick={() => openPaper(paper)}
+                    className="flex w-full items-center gap-1.5 text-start text-xs text-emerald-700 hover:underline"
+                  >
+                    <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{paper.fileName}</span>
+                  </button>
+                ))}
+              </div>
+              {BRAND_FIELDS.map((field) => (
+                <div key={field.key} className="min-w-0 space-y-1.5">
+                  <label htmlFor={"firm-" + field.key} className="block text-sm font-semibold text-primary">
+                    {field.label}
+                  </label>
+                  <Input
+                    id={"firm-" + field.key}
+                    dir={field.dir}
+                    value={values[field.key] || ""}
+                    placeholder={values[field.legal] || ""}
+                    onChange={(e) => set(field.key, e.target.value)}
+                  />
+                </div>
+              ))}
             </div>
           </div>
 

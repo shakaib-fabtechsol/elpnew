@@ -8,6 +8,7 @@ import {
   FileSignature,
   Folder,
   FolderOpen,
+  History,
   IdCard,
   Receipt,
   Scale,
@@ -19,6 +20,9 @@ import { keptClients, pictureOf, readClients } from "@/lib/clients/clientList";
 import { InlineWindows } from "@/lib/clients/context";
 import ClientForm from "./ClientForm";
 import ClientStatusDialog from "./ClientStatusDialog";
+import ConflictReview from "./ConflictReview";
+import ChangeHistory from "@/components/shared/ChangeHistory";
+import { clientsApi } from "@/lib/api/modules/clients";
 import {
   CasesWindow,
   ContractsWindow,
@@ -50,7 +54,13 @@ const SECTIONS = [
   },
   { key: "cases", label: "Cases", icon: Folder, window: CasesWindow },
   { key: "invoices", label: "Invoices", icon: Receipt, window: InvoicesWindow },
+  { key: "history", label: "Change History", icon: History, window: ClientHistory },
 ];
+
+/** Every change to the client's details, kept with who made it and when (Part II 8). */
+function ClientHistory({ client }) {
+  return <ChangeHistory load={() => clientsApi.history(client.id)} note="Every change made to this client's details, newest first" />;
+}
 
 /**
  * A client's own page: the SADEED Contextual Sidebar, as on Employee Profile,
@@ -139,16 +149,20 @@ export default function ClientPage() {
           </InlineWindows.Provider>
         )
       ) : (
-        <ClientForm
-          key={id}
-          headless
-          clientId={Number(id)}
-          initialStep={query.get("step")}
-          onClose={() => navigate("/clients")}
-          onSaved={(saved) =>
-            saved && setClient((was) => ({ ...was, ...saved }))
-          }
-        />
+        <>
+          {/* A possible conflict found when the client was added, for an authorised lawyer to decide (Part II 7). */}
+          <ConflictReview key={"conflicts-" + id} clientId={Number(id)} />
+          <ClientForm
+            key={id}
+            headless
+            clientId={Number(id)}
+            initialStep={query.get("step")}
+            onClose={() => navigate("/clients")}
+            onSaved={(saved) =>
+              saved && setClient((was) => ({ ...was, ...saved }))
+            }
+          />
+        </>
       )}
       <ClientStatusDialog
         client={client}

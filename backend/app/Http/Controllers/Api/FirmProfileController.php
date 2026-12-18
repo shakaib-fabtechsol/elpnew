@@ -41,6 +41,10 @@ class FirmProfileController extends Controller
             'nameEn' => ['nullable', 'string', 'max:160'],
             'tradeName' => ['nullable', 'string', 'max:160'],
             'nameAr' => ['nullable', 'string', 'max:160'],
+            // Firm Branding (Part II 11): the name the header shows, which may
+            // differ from the legal name above. Empty falls back to it.
+            'displayNameEn' => ['nullable', 'string', 'max:160'],
+            'displayNameAr' => ['nullable', 'string', 'max:160'],
             'mojLicenseNo' => ['nullable', 'string', 'max:60'],
             'mojLicenseExpiry' => ['nullable', 'date_format:Y-m-d'],
             'mainPhone' => ['required', 'string', 'max:40'],
@@ -134,13 +138,13 @@ class FirmProfileController extends Controller
             $request->validate(['file' => ['mimes:jpg,jpeg,png']], ['file.mimes' => 'The logo must be a JPG or PNG image.']);
         }
 
-        // Every card but Other Documents holds one paper: a new one replaces it.
-        if ($data['type'] !== 'other') {
-            FirmDocument::where('type', $data['type'])->get()->each(function (FirmDocument $old) {
-                Storage::disk('local')->delete($old->file_path);
-                $old->delete();
-            });
-        }
+        // Every card but Other Documents holds one paper: a new one replaces it,
+        // and the old one is kept as an earlier version (Part II 9). An Other
+        // Document is replaced only when asked to.
+        $request->validate(['replaces' => ['nullable', 'integer']]);
+        $replaced = $data['type'] === 'other'
+            ? FirmDocument::toReplace(FirmDocument::query(), $request->input('replaces'), 'other')
+            : null;
 
         $file = $request->file('file');
         $document = FirmDocument::create([
@@ -152,6 +156,11 @@ class FirmProfileController extends Controller
             'uploaded_at' => now(),
             'uploaded_by' => $request->user()->id,
         ]);
+        if ($data['type'] !== 'other') {
+            FirmDocument::query()->current()->where('type', $data['type'])->whereKeyNot($document->id)->update(['replaced_by_id' => $document->id]);
+        } else {
+            $replaced?->replaceWith($document);
+        }
 
         return response()->json(['data' => FirmProfileResource::document($document)], 201);
     }
@@ -159,6 +168,24 @@ class FirmProfileController extends Controller
     public function downloadDocument(FirmDocument $document): StreamedResponse
     {
         return Storage::disk('local')->download($document->file_path, $document->file_name);
+    }
+
+    /**
+     * Firm Profile > Settings (Part II 9): how many days before a paper's
+     * expiry it counts as Expiring Soon and is brought up in the bell.
+     */
+    public function updateSettings(Request $request): JsonResponse
+    {
+        Gate::authorize('manage');
+        $data = $request->validate([
+            'expiryReminderDays' => ['required', 'integer', 'min:1', 'max:365'],
+        ], [
+            'expiryReminderDays.*' => 'Enter a number of days from 1 to 365.',
+        ]);
+        $profile = FirmProfile::current();
+        $profile->update(['expiry_reminder_days' => $data['expiryReminderDays']]);
+
+        return response()->json(['data' => new FirmProfileResource($profile->refresh())]);
     }
 
     /** One paper read into the Company Information fields. Nothing is saved. */

@@ -1,3 +1,4 @@
+import { previewDocument } from "@/lib/documentPreview";
 import { UploadIconButton } from "@/components/shared/FileDrop";
 import { closeSquareClass } from "@/components/ui/dialog";
 import { useState } from "react";
@@ -207,8 +208,8 @@ export default function DocumentsSection({ formData, onChange }) {
     draft.documentDate &&
     (!linked || linked.fields.every((field) => formData[field.name]));
 
-  const openFile = (document) =>
-    window.open(document.fileUrl, "_blank", "noopener,noreferrer");
+  // Shown in the document preview, over the page (Part II 9).
+  const openFile = (document) => previewDocument(document);
 
   const columns = [
     {

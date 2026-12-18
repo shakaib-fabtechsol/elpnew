@@ -15,6 +15,8 @@ class SupplierDocumentResource extends ApiResource
         return [
             'uploaded_at' => $this->uploaded_at?->format('Y-m-d H:i'),
             'downloadPath' => 'suppliers/'.$this->supplier_id.'/documents/'.$this->id.'/download',
+            // Versions (Part II 9): who filed it, for the version history.
+            'uploadedByName' => $this->uploaderName(),
         ];
     }
 }

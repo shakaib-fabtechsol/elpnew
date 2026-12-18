@@ -34,9 +34,11 @@ import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Clients - the client's Clients sheets 1 and 2 and his December 2026
- * designs: four cards over the list (Active Clients, Documents, Missing
- * Contracts & POAs, Inactive Clients), each card filtering by its whole
- * category and each tile by its part (SADEED's rule), and the list. Its
+ * designs: cards over the list (Active Clients, Documents, Contracts,
+ * Powers of Attorney, Inactive Clients), each card filtering by its whole
+ * category and each tile by its part (SADEED's rule), and the list. A client
+ * may be registered without a contract or POA; the Contracts and Powers of
+ * Attorney cards and filters find the missing and expired ones (Part II 6). Its
  * links open their windows over the list (ClientWindows.jsx): Client
  * Contracts, Legal Documents, Other Documents, Cases and Client Invoices.
  *
@@ -58,7 +60,9 @@ const thisMonth = (iso) => {
 };
 
 const DOCUMENT_PROBLEMS = ["missing", "expiring", "expired"];
-const LEGAL = ["noContract", "noPoa"];
+/** The contract and POA states that need someone's attention (Part II 6). */
+const PAPER_PROBLEMS = ["missing", "expired", "expiring"];
+const PAPER_STATE = { Missing: "missing", Expired: "expired", "Expiring Soon": "expiring", Valid: "valid" };
 
 /** Whether a client has the document problem named. */
 const hasProblem = (client, problem) =>
@@ -68,7 +72,15 @@ const hasProblem = (client, problem) =>
       ? client.documentState.expiring > 0
       : client.documentState.expired > 0;
 
-const lacks = (client, need) => (need === "noContract" ? !client.hasContract : !client.hasPoa);
+/** missing | expired | expiring | valid, for the client's contract ("contract") or POA ("poa"). */
+const paperState = (client, paper) => PAPER_STATE[client[paper + "State"]?.state] || "missing";
+
+const paperOptions = [
+  { value: "missing", label: "Missing" },
+  { value: "expired", label: "Expired" },
+  { value: "expiring", label: "Expiring Soon" },
+  { value: "valid", label: "Valid" },
+];
 
 const FIELDS = [
   {
@@ -104,16 +116,8 @@ const FIELDS = [
       { value: "expired", label: "Expired" },
     ],
   },
-  {
-    key: "legal",
-    label: "Missing Contracts & POAs",
-    icon: Gavel,
-    type: "checkbox",
-    options: [
-      { value: "noContract", label: "No Contract" },
-      { value: "noPoa", label: "No POA" },
-    ],
-  },
+  { key: "contract", label: "Contract", icon: Gavel, type: "checkbox", options: paperOptions },
+  { key: "poa", label: "Power of Attorney", icon: Scale, type: "checkbox", options: paperOptions },
   {
     key: "period",
     label: "Registered",
@@ -130,7 +134,8 @@ const matches = (client, filters) =>
   (!filters.status || filters.status === "all" || client.status === filters.status) &&
   (!filters.type?.length || filters.type.includes(client.type)) &&
   (!filters.documents?.length || filters.documents.some((problem) => hasProblem(client, problem))) &&
-  (!filters.legal?.length || filters.legal.some((need) => lacks(client, need))) &&
+  (!filters.contract?.length || filters.contract.includes(paperState(client, "contract"))) &&
+  (!filters.poa?.length || filters.poa.includes(paperState(client, "poa"))) &&
   (!filters.period || filters.period === "all" || thisMonth(client.registrationDate));
 
 
@@ -234,7 +239,28 @@ export default function ClientsList() {
       active: filters.status === statusValue && isOnly("type", type),
     }));
   const papers = clients.reduce((sum, client) => sum + client.documentState.filed, 0);
-  const attention = active.filter((client) => LEGAL.some((need) => lacks(client, need)));
+  // A contract or POA card counts the active clients whose paper needs
+  // attention; it narrows to all of them, each tile to its own state.
+  const paperCard = (paper, icon, tone, label) => ({
+    key: paper,
+    icon,
+    tone,
+    label,
+    value: active.filter((client) => PAPER_PROBLEMS.includes(paperState(client, paper))).length,
+    onClick: () => only(allOf(paper, PAPER_PROBLEMS) ? { status: "Active" } : { status: "Active", [paper]: PAPER_PROBLEMS }),
+    active: allOf(paper, PAPER_PROBLEMS),
+    tiles: [
+      ["missing", "Missing", "amber"],
+      ["expired", "Expired", "red"],
+      ["expiring", "Expiring Soon", "orange"],
+    ].map(([state, tileLabel, tileTone]) => ({
+      label: tileLabel,
+      tone: tileTone,
+      value: active.filter((client) => paperState(client, paper) === state).length,
+      onClick: () => toggleTile({ status: "Active" }, paper, state),
+      active: isOnly(paper, state),
+    })),
+  });
   const allOf = (key, values) => (filters[key] || []).length === values.length && values.every((value) => filters[key].includes(value));
 
   const cards = [
@@ -268,25 +294,8 @@ export default function ClientsList() {
         active: isOnly("documents", problem),
       })),
     },
-    {
-      key: "legal",
-      icon: Scale,
-      tone: "purple",
-      label: "Missing Contracts & POAs",
-      value: attention.length,
-      onClick: () => only(allOf("legal", LEGAL) ? { status: "Active" } : { status: "Active", legal: LEGAL }),
-      active: allOf("legal", LEGAL),
-      tiles: [
-        ["noContract", "No Contract", "orange"],
-        ["noPoa", "No POA", "red"],
-      ].map(([need, label, tone]) => ({
-        label,
-        tone,
-        value: active.filter((client) => lacks(client, need)).length,
-        onClick: () => toggleTile({ status: "Active" }, "legal", need),
-        active: isOnly("legal", need),
-      })),
-    },
+    paperCard("contract", Gavel, "purple", "Contracts"),
+    paperCard("poa", Scale, "purple", "Powers of Attorney"),
     {
       key: "inactive",
       icon: UserX,

@@ -10,6 +10,7 @@ use App\Models\Supplier;
 use App\Models\SupplierDocument;
 use App\Services\Documents\Standard\OcrUnavailable;
 use App\Services\Documents\Standard\PartnerPaperReader;
+use App\Services\Duplicates\DuplicateFinder;
 use App\Support\Keys;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   GET   /suppliers                                   list (filters: search, status, type)
  *   POST  /suppliers                                   add                (management)
  *   PATCH /suppliers/{supplier}                        change what is sent (management)
+ *   POST  /suppliers/duplicate-check                   possible duplicates of one being added (Part II 7)
  *   POST  /suppliers/papers/read                       read a paper into the form's fields
  *   POST  /suppliers/{supplier}/documents              file a paper       (management)
  *   GET   /suppliers/{supplier}/documents/{id}/download
@@ -76,6 +78,26 @@ class SupplierController extends Controller
         return new SupplierResource($this->loaded($supplier));
     }
 
+    /**
+     * Partners on record (inactive ones too) with the same CR, VAT or tax
+     * number, email or phone, or the same or a near name (Part II 7). A match
+     * marked blocking is one saving will refuse: the CR or VAT number is taken.
+     */
+    public function duplicateCheck(Request $request, DuplicateFinder $finder): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'commercialRegistration' => ['nullable', 'string', 'max:30'],
+            'vatNumber' => ['nullable', 'string', 'max:30'],
+            'taxIdentificationNumber' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'except' => ['nullable', 'integer'],
+        ]);
+
+        return response()->json(['data' => ['matches' => $finder->suppliers($data, $data['except'] ?? null)]]);
+    }
+
     /* ------------------------------------------------------------ papers */
 
     public function readPaper(Request $request, PartnerPaperReader $reader): JsonResponse
@@ -101,7 +123,10 @@ class SupplierController extends Controller
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'documentNumber' => ['nullable', 'string', 'max:60'],
             'expiry' => ['nullable', 'date_format:Y-m-d'],
+            // Replace (Part II 9): the copy this one takes the place of, kept as an earlier version.
+            'replaces' => ['nullable', 'integer'],
         ]);
+        $replaced = SupplierDocument::toReplace($supplier->documents(), $data['replaces'] ?? null, $data['type']);
         $file = $request->file('file');
         $document = $supplier->documents()->create([
             'type' => $data['type'],
@@ -114,6 +139,7 @@ class SupplierController extends Controller
             'uploaded_at' => now(),
             'uploaded_by' => $request->user()->id,
         ]);
+        $replaced?->replaceWith($document);
 
         return (new SupplierDocumentResource($document))->response()->setStatusCode(201);
     }

@@ -127,9 +127,15 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [showAudit, setShowAudit] = useState(false);
-  // Which card is chosen: every circular, those still waiting on
-  // acknowledgements, or the statistics in place of the table.
+  // Which of the three cards is open (Part II 10): All Circulars (the list
+  // and its audit trail), Unread Circulars (only those still waiting on
+  // somebody), or Statistics (every acknowledgement, department and employee
+  // figure - and nowhere else on the page).
   const [view, setView] = useState("all");
+  const show = (next) => {
+    setView(next);
+    setCurrentPage(1);
+  };
   // The end of Firm Profile's title row, where New Circular is drawn.
   const [actionsHost, setActionsHost] = useState(null);
   useEffect(() => setActionsHost(document.getElementById(PROFILE_ACTIONS)), []);
@@ -241,14 +247,15 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
     setFilters(next);
     setCurrentPage(1);
   };
-  // In force and not yet acknowledged by everyone it was issued to.
-  const waiting = (c) => c.status === ACTIVE && c.acknowledgements.length < audienceFor(c).length;
-  const pendingCount = circulars.filter(waiting).length;
+  // Unread: in force and not yet read and acknowledged by everyone it was
+  // issued to.
+  const unread = (c) => c.status === ACTIVE && c.acknowledgements.length < audienceFor(c).length;
+  const unreadCount = circulars.filter(unread).length;
 
   const listed = circulars
     .filter(
       (c) =>
-        (view !== "pending" || waiting(c)) &&
+        (view !== "unread" || unread(c)) &&
         (!filters.targetGroup?.length || filters.targetGroup.includes(c.targetGroup)) &&
         (!filters.status?.length || filters.status.includes(c.status))
     )
@@ -529,19 +536,19 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
             description="View and manage all issued circulars."
             value={circulars.length}
             status={dataset.status}
-            onClick={() => setView("all")}
+            onClick={() => show("all")}
             active={view === "all"}
           />
           <StatCard
             compact
             icon={MailWarning}
             tone="orange"
-            label="Pending Acknowledgements"
-            description="Circulars not yet acknowledged by employees."
-            value={pendingCount}
+            label="Unread Circulars"
+            description="Circulars not yet read and acknowledged by everyone."
+            value={unreadCount}
             status={dataset.status}
-            onClick={() => setView("pending")}
-            active={view === "pending"}
+            onClick={() => show("unread")}
+            active={view === "unread"}
           />
           {canEdit && (
             <StatCard
@@ -549,9 +556,9 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
               icon={BarChart3}
               tone="purple"
               label="Statistics"
-              description="Compliance insights and analytics."
+              description="Acknowledgement, department and employee analytics."
               value=""
-              onClick={() => setView("stats")}
+              onClick={() => show("stats")}
               active={view === "stats"}
             />
           )}
@@ -579,7 +586,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
           keepOrder
           enableColumnSearch={false}
           searchPlaceholder="Ask about circulars..."
-          exportFileName="issued-circulars.csv"
+          exportFileName={view === "unread" ? "unread-circulars.csv" : "issued-circulars.csv"}
           appliedFilters={filterChips(fields, filters)}
           onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
           onClearFilters={() => narrow({})}
@@ -592,7 +599,9 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
       </div>
       )}
 
-      {/* Everything that has happened, kept whether or not anyone looks */}
+      {/* Everything that has happened, kept whether or not anyone looks.
+          Part of All Circulars only: each card shows its own information. */}
+      {view === "all" && (
       <div>
         <button
           type="button"
@@ -641,11 +650,13 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
           </Card>
         )}
       </div>
+      )}
 
       {detailsFor && (
         <CircularDetails
           circular={detailsFor}
           onOpenChange={(next) => !next && setDetailsFor(null)}
+          onOpenVersion={setDetailsFor}
         />
       )}
     </div>

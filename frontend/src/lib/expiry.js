@@ -13,6 +13,20 @@
  */
 export const EXPIRING_SOON_DAYS = 30;
 
+/**
+ * The firm's own warning window (Firm Profile > Settings, Part II 9): how
+ * many days before its expiry a paper counts as Expiring Soon and is brought
+ * up in the bell. Set when the Firm Profile is read; the month until then.
+ */
+let soonDays = EXPIRING_SOON_DAYS;
+
+export const expiringSoonDays = () => soonDays;
+
+export function setExpiringSoonDays(days) {
+  const n = Number(days);
+  soonDays = Number.isInteger(n) && n > 0 ? n : EXPIRING_SOON_DAYS;
+}
+
 /** The firm's calendar: a day turns over in Muscat, wherever it is read. */
 const FIRM_TIME_ZONE = "Asia/Muscat";
 
@@ -53,11 +67,11 @@ export const addDays = (date, days) =>
  * hour that depends on where the page is opened. A paper with no expiry date
  * is not a failing - it simply says nothing, because there is nothing to say.
  */
-export function expiryState(date, soonDays = EXPIRING_SOON_DAYS) {
+export function expiryState(date, within = soonDays) {
   if (!date) return "none";
   const days = daysUntil(date);
   if (days < 0) return "expired";
-  if (days <= soonDays) return "soon";
+  if (days <= within) return "soon";
   return "valid";
 }
 

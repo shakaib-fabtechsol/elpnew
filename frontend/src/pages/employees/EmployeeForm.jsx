@@ -97,6 +97,7 @@ import {
   Settings,
   House,
   Newspaper,
+  History,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -108,6 +109,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import StepTracker from "@/components/shared/StepTracker";
+import DuplicateNotice from "@/components/shared/DuplicateNotice";
+import useDuplicateCheck from "@/lib/useDuplicateCheck";
 import { takeHandOver } from "@/lib/smartAdd";
 import { amountValue } from "@/lib/money";
 import { readDocumentControl } from "@/lib/settings/documentControl";
@@ -162,6 +165,7 @@ import MyRequests from "./sections/MyRequests";
 import { can } from "@/lib/access";
 import PaperDownload from "@/components/shared/PaperDownload";
 import SystemPermissionsSection from "./sections/SystemPermissionsSection";
+import ChangeHistory from "@/components/shared/ChangeHistory";
 import { createdRequest } from "@/lib/api/modules/unified";
 import GeneralRequestSection from "./sections/GeneralRequestSection";
 import DocumentIntake, { IntakeChanges, IntakeReview } from "./sections/DocumentIntake";
@@ -353,6 +357,15 @@ const SECTIONS = [
     notOnOwnProfile: true,
   },
   {
+    // Part II 8: every change to the record - from what, to what, by whom,
+    // when. The payslips and payroll already issued keep what they said.
+    noSave: true,
+    key: "history",
+    label: "Change History",
+    icon: History,
+    recordOnly: true,
+  },
+  {
     // Employees 4 #3: End of Service - the offboarding cases on this file,
     // and the way to start one (or, on My Profile, to resign).
     noSave: true,
@@ -403,7 +416,7 @@ const OWN_MENU = [
  * Requests, and End of Service is asked for in Smart Request.
  */
 // Offboarding last: the final stage of the employment lifecycle.
-const SIDEBAR = ["management", "profile", "requests", "circulars", "permissions", "offboarding"];
+const SIDEBAR = ["management", "profile", "requests", "circulars", "permissions", "history", "offboarding"];
 
 /** What Employee Management opens, each its mark, its name and what it holds. */
 const MANAGEMENT_ITEMS = [
@@ -1751,6 +1764,24 @@ export default function EmployeeForm({ self, onDirtyChange }) {
 
   // Set while a save is with the server, so a second press sends nothing.
   const [saving, setSaving] = useState(false);
+  // Possible duplicates of the employee being added (Part II 7): checked as
+  // the names, Civil ID, passport, emails and phone are typed, and the
+  // record made only once they have been seen ("Save anyway"). A Civil ID or
+  // work email already taken is refused by the server itself.
+  const [askDuplicates, setAskDuplicates] = useState(false);
+  const duplicates = useDuplicateCheck(
+    employeesApi.duplicateCheck,
+    {
+      name: formData.employeeName,
+      nameAr: formData.arabicName,
+      civilId: formData.civilId,
+      passportNumber: formData.passportNumber,
+      workEmail: formData.workEmail,
+      personalEmail: formData.personalEmail,
+      phone: formData.phone ? (formData.dialCode || "") + formData.phone : "",
+    },
+    { enabled: isAdding }
+  );
 
   /**
    * Files the paper on the API with its copy. The server stamps when it was
@@ -2107,11 +2138,16 @@ export default function EmployeeForm({ self, onDirtyChange }) {
   /**
    * The finished employee, created on the API and opened as a record.
    *
-   * The server numbers it (EMP-xxxx) and checks every field; a refusal is
+   * The server numbers it (EMPxxxx) and checks every field; a refusal is
    * shown and the last step stays open as it was. Once the record exists,
    * the papers read on Document Intake are filed on it.
    */
-  const finishEmployee = async () => {
+  const finishEmployee = async ({ anyway = false } = {}) => {
+    if (duplicates.length && !duplicates.some((one) => one.blocking) && !anyway) {
+      setAskDuplicates(true);
+      scrollToTop();
+      return;
+    }
     let created;
     try {
       // What the sheets do not ask is filled in quietly: the pay takes effect
@@ -2907,6 +2943,28 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                 noValidate={isAdding}
                 className={cn(isInfo && "space-y-4 sm:space-y-6")}
               >
+                {isAdding && (
+                  <DuplicateNotice matches={duplicates} className="mb-4">
+                    {askDuplicates && !duplicates.some((one) => one.blocking) && (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <span>Is this a different person?</span>
+                        <Button
+                          type="button"
+                          variant="navy"
+                          size="sm"
+                          disabled={saving}
+                          onClick={async () => {
+                            setSaving(true);
+                            await finishEmployee({ anyway: true });
+                            setSaving(false);
+                          }}
+                        >
+                          Save anyway
+                        </Button>
+                      </div>
+                    )}
+                  </DuplicateNotice>
+                )}
                 {isInfo && (
                   <fieldset
                     disabled={readOnly}
@@ -4743,6 +4801,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                 {/* What this employee may see and do, set by an administrator. */}
                 {activeSection === "permissions" && <SystemPermissionsSection key={record.id} employee={record} />}
                 {activeSection === "offboarding" && <OffboardingList key={record.id} employee={record} self={self} />}
+                {activeSection === "history" && <ChangeHistory key={record.id} load={() => employeesApi.history(record.id)} note="Every change made to this employee's record, newest first" />}
 
                 {/* Save at the end of what it saves, where the last field
                     leaves off. A section that saves its own records has

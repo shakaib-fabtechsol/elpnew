@@ -9,8 +9,11 @@ use App\Http\Resources\ClientResource;
 use App\Models\Client;
 use App\Models\ClientContract;
 use App\Models\ClientDocument;
+use App\Models\ConflictCheck;
 use App\Services\Documents\Standard\ClientPaperReader;
 use App\Services\Documents\Standard\OcrUnavailable;
+use App\Services\Duplicates\DuplicateFinder;
+use App\Support\Numbering;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -25,7 +28,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Clients (the client's Clients sheets, December 2026).
  *
  *   GET    /clients                  the list, with what its cards count
- *   POST   /clients/conflict-check   step 1 of Add New Client
+ *   POST   /clients/conflict-check   step 1 of Add New Client (Part II 7)
+ *   GET    /clients/{id}/conflict-checks              possible conflicts sent for review
+ *   POST   /clients/{id}/conflict-checks/{check}/review  cleared or flagged by an authorised lawyer
  *   POST   /clients                  Finish: the client, its contract and POA
  *   GET    /clients/{id}             one client, with papers and contracts
  *   PATCH  /clients/{id}             any of its details
@@ -54,20 +59,45 @@ class ClientController extends Controller
         return response()->json(['data' => ['clientNo' => Client::nextNumber()]]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, DuplicateFinder $finder): JsonResponse
     {
         Gate::authorize('manage');
         $data = $request->validate($this->rules($request, null));
 
-        $client = DB::transaction(function () use ($data, $request) {
+        // Checked again on saving, on everything entered (Part II 7): a
+        // possible conflict is saved only once the person adding has seen it,
+        // and is then sent to an authorised lawyer for review.
+        $query = [
+            'nameAr' => $data['nameAr'] ?? null, 'nameEn' => $data['nameEn'] ?? null, 'reference' => $data['referenceNo'] ?? null,
+            'vatNo' => $data['vatNo'] ?? null, 'tin' => $data['tin'] ?? null, 'emails' => $data['emails'] ?? [], 'phones' => $data['phones'] ?? [],
+        ];
+        $matches = $this->conflicts($finder, $query, null);
+        if ($matches && ! ($data['conflictCheck']['acknowledged'] ?? false)) {
+            return response()->json([
+                'message' => 'Possible duplicate or conflict of interest found. Review the matches before saving.',
+                'errors' => ['conflictCheck' => ['Possible duplicate or conflict of interest found.']],
+                'matches' => $matches,
+            ], 422);
+        }
+
+        $client = DB::transaction(function () use ($data, $request, $matches, $query) {
             $client = Client::create([
                 ...$this->columns($data),
-                'client_no' => Client::nextNumber(),
+                'client_no' => Numbering::record('CL'),
                 'registration_date' => $data['registrationDate'] ?? now()->format('Y-m-d'),
                 'status' => 'Active',
                 'steps_done' => Client::STEPS,
                 'created_by' => $request->user()->id,
             ]);
+            if ($matches) {
+                $check = $client->conflictChecks()->create([
+                    'query' => array_filter($query),
+                    'matches' => $matches,
+                    'status' => ConflictCheck::PENDING,
+                    'requested_by' => $request->user()->id,
+                ]);
+                $client->update(['conflict_check' => ['result' => 'review', 'checkId' => $check->id, 'checkedAt' => now()->toIso8601String()]]);
+            }
             if (($data['contractType'] ?? null) !== 'No Contract Currently' && filled($data['contract']['name'] ?? null)) {
                 $client->contracts()->create($this->contractColumns([
                     // A matter-specific agreement is a contract for one case.
@@ -139,51 +169,79 @@ class ClientController extends Controller
     }
 
     /**
-     * Step 1: is the firm free to act? A client already on record (or one
-     * that was, and was cancelled) by the same reference number or name.
-     * Adverse parties are matched once cases are kept in SADEED; until then
-     * the answer says so.
+     * Step 1: is the firm free to act? Clients already on record (or that
+     * were, and were cancelled) with the same identifier or the same or a
+     * near name in Arabic or English, and parties named on other clients'
+     * contracts (Part II 7). Opponents of cases are matched once the Cases
+     * module keeps them.
+     *
+     *   { result: none | previous, matches: [...], client: first client match, checkedAt }
      */
-    public function conflictCheck(Request $request): JsonResponse
+    public function conflictCheck(Request $request, DuplicateFinder $finder): JsonResponse
     {
         $data = $request->validate([
             'nameAr' => ['nullable', 'string', 'max:200', 'required_without_all:nameEn,reference'],
             'nameEn' => ['nullable', 'string', 'max:200'],
             'reference' => ['nullable', 'string', 'max:40'],
+            'vatNo' => ['nullable', 'string', 'max:40'],
+            'tin' => ['nullable', 'string', 'max:40'],
+            'emails' => ['nullable', 'array'],
+            'emails.*' => ['nullable', 'string', 'max:120'],
+            'phones' => ['nullable', 'array'],
+            'phones.*' => ['nullable', 'string', 'max:30'],
             'exceptId' => ['nullable', 'integer'],
         ]);
+        $matches = $this->conflicts($finder, $data, $data['exceptId'] ?? null);
+        $client = collect($matches)->firstWhere('kind', 'client');
 
-        $reference = preg_replace('/\s+/', '', (string) ($data['reference'] ?? ''));
-        $names = array_filter([self::plainName($data['nameEn'] ?? ''), self::plainName($data['nameAr'] ?? '')]);
+        return response()->json(['data' => [
+            'result' => $matches ? 'previous' : 'none',
+            'matches' => $matches,
+            'client' => $client,
+            'checkedAt' => now()->toIso8601String(),
+        ]]);
+    }
 
-        $match = Client::withTrashed()
-            ->when($data['exceptId'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))
-            ->get()
-            ->first(function (Client $client) use ($reference, $names) {
-                if ($reference !== '' && preg_replace('/\s+/', '', (string) $client->reference_no) === $reference) {
-                    return true;
-                }
-                $theirs = array_filter([self::plainName($client->name_en), self::plainName($client->name_ar)]);
+    /** Possible conflicts: clients on record first, then related parties. */
+    private function conflicts(DuplicateFinder $finder, array $input, ?int $exceptId): array
+    {
+        return [...$finder->clients($input, $exceptId), ...$finder->relatedParties($input, $exceptId)];
+    }
 
-                return (bool) array_intersect($names, $theirs);
-            });
+    /**
+     * A client's conflict of interest checks sent for review, newest first,
+     * and whether the person asking may decide them (Part II 7).
+     */
+    public function conflictChecks(Request $request, Client $client): JsonResponse
+    {
+        return response()->json([
+            'data' => $client->conflictChecks()->with(['requester:id,name', 'reviewer:id,name'])->get()->map->toRow(),
+            'meta' => ['canReview' => Gate::allows('permission', 'clients.approve')],
+        ]);
+    }
 
-        if ($match) {
-            return response()->json(['data' => [
-                'result' => 'previous',
-                'client' => [
-                    'id' => $match->id,
-                    'clientNo' => $match->client_no,
-                    'name' => $match->displayName(),
-                    'nameAr' => $match->name_ar,
-                    'registrationDate' => $match->registration_date?->format('Y-m-d'),
-                    'status' => $match->trashed() ? 'Cancelled' : $match->status,
-                    'cancelledAt' => $match->deleted_at?->format('Y-m-d'),
-                ],
-            ]]);
-        }
+    /**
+     * An authorised lawyer's decision on a possible conflict (Part II 7):
+     * cleared - the firm may act - or flagged, with a note. Who may decide
+     * is the Clients "approve" permission (management by default, given to
+     * a lawyer in System Permissions).
+     */
+    public function reviewConflict(Request $request, Client $client, ConflictCheck $check): JsonResponse
+    {
+        Gate::authorize('permission', 'clients.approve');
+        abort_unless($check->client_id === $client->id, 404);
+        $data = $request->validate([
+            'decision' => ['required', Rule::in([ConflictCheck::CLEARED, ConflictCheck::FLAGGED])],
+            'note' => [Rule::requiredIf($request->input('decision') === ConflictCheck::FLAGGED), 'nullable', 'string', 'max:1000'],
+        ]);
+        $check->update([
+            'status' => $data['decision'],
+            'note' => $data['note'] ?? null,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+        ]);
 
-        return response()->json(['data' => ['result' => 'none', 'checkedAt' => now()->toIso8601String()]]);
+        return response()->json(['data' => $check->load(['requester:id,name', 'reviewer:id,name'])->toRow()]);
     }
 
     /**
@@ -216,7 +274,10 @@ class ClientController extends Controller
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'documentNumber' => ['nullable', 'string', 'max:60'],
             'expiry' => ['nullable', 'date_format:Y-m-d'],
+            // Replace (Part II 9): the copy this one takes the place of, kept as an earlier version.
+            'replaces' => ['nullable', 'integer'],
         ]);
+        $replaced = ClientDocument::toReplace($client->documents(), $data['replaces'] ?? null, $data['type']);
         $file = $request->file('file');
         $document = $client->documents()->create([
             'type' => $data['type'],
@@ -229,6 +290,7 @@ class ClientController extends Controller
             'uploaded_at' => now(),
             'uploaded_by' => $request->user()->id,
         ]);
+        $replaced?->replaceWith($document);
         // A contract's copy, filed after the contract was entered: it is the
         // copy of the latest contract that has none yet.
         if ($data['type'] === 'Contract') {
@@ -456,15 +518,5 @@ class ClientController extends Controller
             'renewal_type' => $data['renewalType'] ?? null,
             'payment_terms' => $data['paymentTerms'] ?? null,
         ];
-    }
-
-    /** A name as it is compared: lower case, without "LLC", "SAOG", punctuation or extra spaces. */
-    private static function plainName(?string $name): string
-    {
-        $name = mb_strtolower(trim((string) $name));
-        $name = preg_replace('/\b(llc|l\.l\.c|saog|saoc|spc|co|company|est|trading)\b\.?|ش\.?م\.?م|ش\.?م\.?ع\.?[عم]/u', ' ', $name);
-        $name = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name);
-
-        return trim(preg_replace('/\s+/u', ' ', $name));
     }
 }

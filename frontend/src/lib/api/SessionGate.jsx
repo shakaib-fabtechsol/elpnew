@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import SignIn from "@/pages/settings/SignIn";
 import ForcedPasswordChange from "@/pages/settings/ForcedPasswordChange";
 import ApiNotice from "@/components/shared/ApiNotice";
+import DocumentPreview from "@/components/shared/DocumentPreview";
 import { usePageTitle } from "@/lib/pageTitle";
 import { hasToken, loadAll, loadProfile } from "./session";
 import "./modules";
@@ -153,6 +154,8 @@ export default function SessionGate({ children }) {
     <div key={generation} className="contents">
       {children}
       <ApiNotice />
+      {/* Every "View" of a paper opens here, over the page (Part II 9). */}
+      <DocumentPreview />
     </div>
   );
 }

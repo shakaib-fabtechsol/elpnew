@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RequestStatus;
 use App\Support\Numbering;
+use App\Models\Concerns\HasPermanentId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -12,11 +13,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * A business partner, classed explicitly as a Supplier, a Service Provider,
  * a CSR Partner or a Government entity (Part II 10) - never guessed from its
  * business activity. The class decides where it appears as a payee
- * (Financial Requests' Payee Type). Numbered BP-0002.
+ * (Financial Requests' Payee Type). Numbered BP0002.
  */
 class Supplier extends Model
 {
-    use SoftDeletes;
+    use HasPermanentId, SoftDeletes;
+
+    // Every change to the profile is kept (Part II 8).
+    use Concerns\LogsProfileChanges;
 
     public const STATUSES = ['Active', 'Inactive'];
 
@@ -73,7 +77,7 @@ class Supplier extends Model
     protected static function booted(): void
     {
         static::creating(function (Supplier $supplier): void {
-            $supplier->supplier_no ??= Numbering::code('BP', 4);
+            $supplier->supplier_no ??= Numbering::record('BP');
             $supplier->partner_type ??= self::SUPPLIER;
         });
     }

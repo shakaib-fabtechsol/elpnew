@@ -19,6 +19,7 @@ import {
   Sprout,
 } from "lucide-react";
 import { expiryState } from "@/lib/expiry";
+import { currentPapers } from "@/lib/documentVersions";
 import { DEFAULT_DIAL_CODE } from "@/lib/constants";
 
 export const SUPPLIER = "Supplier";
@@ -121,7 +122,7 @@ const PAPERS_FOR = {
 
 /** The partner's latest logo or photo on file, or null: drawn in place of its category icon. */
 export const logoOf = (partner) =>
-  [...(partner?.documents || [])]
+  currentPapers(partner?.documents)
     .filter((paper) => paper.type === "Logo" && (paper.fileUrl || paper.downloadPath))
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id)[0] || null;
 
@@ -263,7 +264,8 @@ export const missingFields = (draft) =>
  * every time, never stored.
  */
 export function documentState(partner) {
-  const documents = partner.documents || [];
+  // Only the current copies: a replaced one is an earlier version (Part II 9).
+  const documents = currentPapers(partner.documents);
   const states = documents.map((doc) => expiryState(doc.expiry));
   const missing = (REQUIRED[partner.partnerType] || []).filter(
     (type) => !documents.some((doc) => doc.type === type)

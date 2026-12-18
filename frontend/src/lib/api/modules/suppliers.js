@@ -49,6 +49,9 @@ export function documentFromApi(d) {
     fileSize: d.fileSize || 0,
     uploadedAt: d.uploadedAt || "",
     downloadPath: d.downloadPath || "",
+    // Versions (Part II 9): the copy that replaced this one, and who filed it.
+    replacedById: d.replacedById || null,
+    uploadedByName: d.uploadedByName || "",
   };
 }
 
@@ -105,16 +108,31 @@ export const suppliersApi = {
     return keep(await api(`suppliers/${id}`, { method: "PATCH", body: supplierToApi(changes) }));
   },
 
+  /**
+   * Partners already on record like the one being added (Part II 7): same
+   * CR, VAT or tax number, email, phone, or a near name. Each match says
+   * whether saving will refuse it (`blocking`).
+   */
+  async duplicateCheck({ name, commercialRegistration, vatNumber, taxIdentificationNumber, email, phone, except }) {
+    const body = { name, commercialRegistration, vatNumber, taxIdentificationNumber, email, phone, except };
+    return (await api("suppliers/duplicate-check", { method: "POST", body })).data.matches;
+  },
+
   /** Reads a paper into Add Business Partner's fields: { type, fields, expiry }. */
   async readPaper(file, type) {
     return (await api("suppliers/papers/read", { method: "POST", body: { file, type: type || null } })).data;
   },
 
-  /** Files a paper on the partner: { type, file, expiry }. */
-  async uploadDocument(id, { type, file, expiry, documentNumber }) {
+  /** Files a paper on the partner: { type, file, expiry }; `replaces` keeps the copy it replaces as a version. */
+  async uploadDocument(id, { type, file, expiry, documentNumber, replaces }) {
     return documentFromApi(
-      (await api(`suppliers/${id}/documents`, { method: "POST", body: { type, file, expiry, documentNumber } })).data
+      (await api(`suppliers/${id}/documents`, { method: "POST", body: { type, file, expiry, documentNumber, replaces: replaces || null } })).data
     );
+  },
+
+  /** Every change to the partner's details: field, from, to, by, at (Part II 8). */
+  async history(id) {
+    return (await api(`suppliers/${id}/history`)).data;
   },
 
   /** The invoice claims that name the partner: paid, and still to be paid. */

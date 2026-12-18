@@ -35,7 +35,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { useFirm } from "@/lib/firm/context";
+import { useFirm, firmDisplayName } from "@/lib/firm/context";
+import { useFirmLogoUrl } from "@/components/shared/SidebarLogos";
 import { useLanguage, LANGUAGES } from "@/lib/language/context";
 import { navModules, placeOf } from "@/lib/navigation";
 import NotificationBell from "./NotificationBell";
@@ -45,12 +46,12 @@ import logo from "@/assets/logonew.jpeg";
 import logoWhite from "@/assets/logo-white.png";
 import { shortName } from "@/lib/shortName";
 
-/** The firm's mark. Height is set; the width follows the artwork. */
-function Logo({ name, className, light = false }) {
+/** SADEED's mark. Height is set; the width follows the artwork. */
+function Logo({ className, light = false }) {
   return (
     <img
       src={light ? logoWhite : logo}
-      alt={name}
+      alt="SADEED"
       className={cn("h-[60px] w-[190px] shrink-0 object-contain", className)}
     />
   );
@@ -96,6 +97,10 @@ export default function Header() {
   const { pathname } = useLocation();
   const { firmInfo } = useFirm();
   const { language, setLanguage } = useLanguage();
+  // Firm Branding (Part II 11): the firm's own logo and the name its
+  // workspace goes by, in the language being read.
+  const firmLogo = useFirmLogoUrl();
+  const firmName = firmDisplayName(firmInfo, language);
   // The Global Launcher: opened by the search icon, and by Ctrl + K where
   // the page has no list search of its own.
   const [launcher, setLauncher] = useState(false);
@@ -167,7 +172,7 @@ export default function Header() {
           <SheetContent side="left" className="w-72 overflow-y-auto p-0">
             <SheetHeader className="p-4 border-b">
               <SheetTitle>
-                <Logo name={firmInfo.nameEn} />
+                <Logo />
               </SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col p-2">
@@ -238,10 +243,40 @@ export default function Header() {
           </SheetContent>
         </Sheet>
 
-        {/* Logo: the way back to the Dashboard. */}
-        <Link to="/" className="flex items-center" title="Dashboard">
-          <Logo name={firmInfo.nameEn} light />
+        {/* SADEED Logo | Firm Logo | Firm Display Name (Part II 11). The
+            SADEED logo is kept small so the firm's own identity leads; it is
+            still the way back to the Dashboard. */}
+        <Link to="/" className="flex shrink-0 items-center" title="Dashboard">
+          <Logo light className="h-[60px] w-[112px]" />
         </Link>
+
+        {/* The firm's logo, shown whole on a white tile so a dark logo still
+            reads on the navy bar, then its display name. The name is the first
+            thing to go when the row runs short: it shows below 1280px (where
+            the modules sit in the menu button) and again from 1536px, and is
+            hidden beside the full module menu at 1280-1535px. With no logo
+            the group, and its divider, go with the name. */}
+        <div
+          className={cn(
+            "ms-3 flex min-w-0 items-center gap-3 border-s border-white/25 ps-3",
+            !firmLogo && "hidden lg:flex xl:hidden 2xl:flex"
+          )}
+        >
+          {firmLogo && (
+            <span className="flex h-11 max-w-[96px] shrink-0 items-center justify-center rounded-md bg-white px-1.5 py-1">
+              <img src={firmLogo} alt={firmName ? firmName + " logo" : "Firm logo"} className="max-h-full max-w-full object-contain" />
+            </span>
+          )}
+          {firmName && (
+            <span
+              dir="auto"
+              title={firmName}
+              className="hidden max-w-[220px] truncate text-[16px]/[20px] font-semibold text-white lg:block xl:hidden 2xl:block"
+            >
+              {firmName}
+            </span>
+          )}
+        </div>
 
         {/* The modules. Each is a plain link to its first tab - no menus:
             the selected module's pages are the row of tabs under the header.

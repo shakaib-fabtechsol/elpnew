@@ -194,7 +194,8 @@ export default function SalaryHistory({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => printPayslip(row, { ...employee, name: employee?.name || row.employee }, firmInfo)}
+            // As the employee stood when it was paid (Part II 8), where kept.
+            onClick={() => printPayslip(row, { ...employee, name: employee?.name || row.employee, ...(row.paidTo || {}) }, firmInfo)}
             title="Open the payslip to print or save as PDF"
           >
             <FileText className="size-4" aria-hidden="true" />

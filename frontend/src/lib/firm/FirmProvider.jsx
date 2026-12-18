@@ -81,9 +81,16 @@ export default function FirmProvider({ children }) {
         return saved;
       },
 
-      addFirmDocument: (document) =>
+      // A card's new paper replaces the one before, which is kept as an
+      // earlier version (Part II 9); an Other Document replaces only the one
+      // it was filed to replace.
+      addFirmDocument: (document, replaces = null) =>
         setFirmDocuments((prev) => [
-          ...(document.type === "other" ? prev : prev.filter((d) => d.type !== document.type)),
+          ...prev.map((d) =>
+            !d.replacedById && (document.type === "other" ? d.id === replaces : d.type === document.type)
+              ? { ...d, replacedById: document.id }
+              : d
+          ),
           document,
         ]),
 

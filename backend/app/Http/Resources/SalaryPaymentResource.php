@@ -24,9 +24,12 @@ class SalaryPaymentResource extends ApiResource
                 'id' => $advance->id, 'requestNo' => $advance->request_no, 'amount' => $advance->grantedAmount(),
                 'paymentDate' => $advance->payment_date?->format('Y-m-d'),
             ])->values()),
+            // Once transferred, the account it went into - not whatever the
+            // profile says now (Part II 8; the whole record is paidTo).
             'employee' => $this->whenLoaded('employee', fn () => [
                 'id' => $this->employee->id, 'empNo' => $this->employee->emp_no, 'name' => $this->employee->name,
-                'bankName' => $this->employee->bank_name, 'accountNumber' => $this->employee->account_number,
+                'bankName' => $this->paid_to ? $this->paid_to['bankName'] : $this->employee->bank_name,
+                'accountNumber' => $this->paid_to ? $this->paid_to['accountNumber'] : $this->employee->account_number,
             ]),
         ];
     }

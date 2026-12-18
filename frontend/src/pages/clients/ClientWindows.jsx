@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { InlineWindows } from "@/lib/clients/context";
 import {
   BookUser,
@@ -39,6 +39,11 @@ import { money } from "@/lib/money";
 import { printTable } from "@/lib/printTable";
 import { cn } from "@/lib/utils";
 import { useSavedFilters } from "@/lib/preferences";
+import { DocumentVersions, ReplaceDocument } from "@/components/shared/DocumentVersions";
+import { earlierVersions, isCurrent, withReplacement } from "@/lib/documentVersions";
+import { readClients } from "@/lib/clients/clientList";
+import { canEditFirmSettings } from "@/lib/permissions";
+import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 
 /**
  * The windows a client's row opens over the Clients list (the client's
@@ -148,11 +153,32 @@ function Pill({ value, tones = PILL, dots = DOT }) {
   );
 }
 
-/** View (eye) and Download (arrow down), for a paper with a copy on file. */
+/**
+ * What the Documents windows lend their rows (Part II 9): the client's
+ * papers, every version, and Replace for those who may file papers.
+ */
+const PaperTools = createContext(null);
+
+/**
+ * A paper's earlier versions, newest first: for a paper held one at a time
+ * (every type but Other), the older copies of its type; for an Other
+ * document, the copies it replaced.
+ */
+const earlierOf = (paper, papers) =>
+  paper.type === "Other"
+    ? earlierVersions(paper, papers)
+    : papers
+        .filter((one) => one.id !== paper.id && one.type === paper.type)
+        .filter((one) => String(one.uploadedAt).localeCompare(String(paper.uploadedAt)) < 0 || (one.uploadedAt === paper.uploadedAt && one.id < paper.id))
+        .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id);
+
+/** View (eye) and Download (arrow down), for a paper with a copy on file; Replace and Versions in the Documents windows. */
 function PaperActions({ paper, label }) {
+  const tools = useContext(PaperTools);
   if (!paper?.downloadPath) return <span className="text-muted-foreground">–</span>;
+  const current = tools && isCurrent(paper) && !tools.replaced(paper);
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Button type="button" variant="outline" size="icon" className="size-8" title={"View " + label} onClick={() => viewDocument(paper)}>
         <Eye className="size-4" aria-hidden="true" />
         <span className="sr-only">View {label}</span>
@@ -161,8 +187,37 @@ function PaperActions({ paper, label }) {
         <Download className="size-4" aria-hidden="true" />
         <span className="sr-only">Download {label}</span>
       </Button>
+      {current && tools.replace && <ReplaceDocument paper={paper} label={label} onReplace={tools.replace} />}
+      {current && (
+<DocumentVersions paper={paper} earlier={earlierOf(paper, tools.papers)} label={label} />
+      )}
     </div>
   );
+}
+
+/**
+ * The client's papers as a Documents window holds them: a replace files the
+ * new copy, keeps the old one as a version, and shows at once (Part II 9).
+ */
+function usePaperTools(client) {
+  const [papers, setPapers] = useState(client.documents || []);
+  const [forClient, setForClient] = useState(client);
+  if (client !== forClient) {
+    setForClient(client);
+    setPapers(client.documents || []);
+  }
+  const replace = canEditFirmSettings(CURRENT_USER.role)
+    ? async (paper, file) => {
+        const saved = await clientsApi.uploadDocument(client.id, { type: paper.type, file, replaces: paper.id });
+        setPapers((prev) => withReplacement(prev, paper, saved));
+        readClients().catch(() => {});
+      }
+    : null;
+  // Held one at a time: an older copy of the type is an earlier version.
+  const replaced = (paper) =>
+    paper.type !== "Other" &&
+    papers.some((other) => other.type === paper.type && other.id !== paper.id && isCurrent(other) && (String(other.uploadedAt).localeCompare(String(paper.uploadedAt)) > 0 || (other.uploadedAt === paper.uploadedAt && other.id > paper.id)));
+  return { tools: { papers, replace, replaced }, shown: { ...client, documents: papers } };
 }
 
 const actionsColumn = (paperOf, labelOf) => ({
@@ -365,7 +420,8 @@ function paperFacts(client, type, paper) {
  * POA the client's record holds though no copy is filed yet.
  */
 function paperRows(client, keep) {
-  const papers = (client.documents || []).filter((paper) => !PICTURES.includes(paper.type) && keep(paper.type));
+  // Only the current copies: a replaced one is an earlier version (Part II 9).
+  const papers = (client.documents || []).filter((paper) => isCurrent(paper) && !PICTURES.includes(paper.type) && keep(paper.type));
   const newest = [...papers].sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || b.id - a.id);
   const seen = new Set();
   const latest = newest.filter((paper) => {
@@ -437,7 +493,7 @@ function historyRows(client) {
   });
   return rows
     .map(({ paper, renewal }) => {
-      const replaced = paper.type !== "Other" && rows.some((other) => other.paper.type === paper.type && other.paper !== paper && (String(other.paper.uploadedAt).localeCompare(String(paper.uploadedAt)) > 0 || (other.paper.uploadedAt === paper.uploadedAt && other.paper.id > paper.id)));
+      const replaced = !isCurrent(paper) || (paper.type !== "Other" && rows.some((other) => other.paper.type === paper.type && other.paper !== paper && (String(other.paper.uploadedAt).localeCompare(String(paper.uploadedAt)) > 0 || (other.paper.uploadedAt === paper.uploadedAt && other.paper.id > paper.id))));
       return {
         id: paper.id,
         uploadedAt: paper.uploadedAt || "",
@@ -527,11 +583,13 @@ function KeyDetails({ client }) {
 const DOC_STATUS_FIELD = statusField(["Active", "Expired"]);
 const VERSION_FIELD = { ...statusField(["Current", "Replaced"]), key: "version", label: "Version" };
 
-export function LegalDocumentsWindow({ client, onClose }) {
+export function LegalDocumentsWindow({ client: given, onClose }) {
+  const { tools, shown: client } = usePaperTools(given);
   const [tab, setTab] = useState("documents");
   const rows = paperRows(client, (type) => type !== "Contract");
   const history = historyRows(client).filter((row) => row.type !== "Contract");
   return (
+    <PaperTools.Provider value={tools}>
     <ClientWindow open onClose={onClose} icon={Scale} title="Legal Documents" subtitle={<>{client.name} <span className="px-1.5">|</span> {typeLabel(client)}</>}>
       <LegalCards client={client} />
       <KeyDetails client={client} />
@@ -565,13 +623,16 @@ export function LegalDocumentsWindow({ client, onClose }) {
         />
       )}
     </ClientWindow>
+    </PaperTools.Provider>
   );
 }
 
 /** Other Documents: the papers that are not the CR, Civil ID or POA. */
-export function OtherDocumentsWindow({ client, onClose }) {
+export function OtherDocumentsWindow({ client: given, onClose }) {
+  const { tools, shown: client } = usePaperTools(given);
   const rows = paperRows(client, (type) => !LEGAL_TYPES.includes(type));
   return (
+    <PaperTools.Provider value={tools}>
     <ClientWindow open onClose={onClose} icon={FolderOpen} title="Other Documents" subtitle={<>{client.name} <span className="px-1.5">|</span> {typeLabel(client)}</>}>
       <WindowTable
         columns={paperColumns}
@@ -582,6 +643,7 @@ export function OtherDocumentsWindow({ client, onClose }) {
         searchPlaceholder="Search documents by type, number, or details..."
       />
     </ClientWindow>
+    </PaperTools.Provider>
   );
 }
 

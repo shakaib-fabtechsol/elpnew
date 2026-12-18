@@ -256,7 +256,7 @@ class PayrollController extends Controller
         }
 
         // The salaries still to pay, and not held; only those chosen, if any were.
-        $due = $payroll->lines()->whereNull('separate_salary_id')->whereNull('salary_payment_id')->whereNull('held_at')
+        $due = $payroll->lines()->with('employee')->whereNull('separate_salary_id')->whereNull('salary_payment_id')->whereNull('held_at')
             ->when($request->has('lineIds'), fn ($q) => $q->whereIn('id', $data['lineIds'] ?? []))->get();
         if ($due->isEmpty()) {
             throw ValidationException::withMessages(['lineIds' => 'There is no salary to pay: every one chosen is paid already or held.']);
@@ -318,6 +318,9 @@ class PayrollController extends Controller
             // As payment forms name it, so Bank Transactions finds the account.
             'bank_account' => $account->bank_name.' — •••• '.substr(preg_replace('/\D/', '', (string) $account->account_number), -4),
             'paid_by' => $user->id,
+            // Named as on the approved payroll line, paid into the account
+            // the profile gives today (Part II 8).
+            'paid_to' => [...(SalaryPayment::payee($line->employee) ?? []), 'name' => $line->name, 'empNo' => $line->emp_no, 'department' => $line->department],
         ]);
         $salary->transfer();
         $salary->save();

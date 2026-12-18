@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\PayrollController;
 use App\Models\Payroll;
+use App\Services\Clients\ClientPaperNotices;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -36,3 +37,13 @@ Artisan::command('payroll:remind {--force}', function (PayrollController $payrol
 })->purpose('On the 24th, put the month\'s payroll up for approval and tell the managers');
 
 Schedule::command('payroll:remind')->dailyAt('09:00');
+
+/*
+ * Clients' contracts and powers of attorney (Part II 6): the people
+ * responsible are told once when an active client's is missing or expired.
+ */
+Artisan::command('clients:check-papers', function (ClientPaperNotices $notices) {
+    $this->info($notices->run().' notice(s) sent.');
+})->purpose('Tell the responsible users about clients with a missing or expired contract or power of attorney');
+
+Schedule::command('clients:check-papers')->dailyAt('08:00');

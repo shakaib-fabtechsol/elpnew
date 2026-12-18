@@ -77,7 +77,7 @@ const blank = (value) =>
 /**
  * "1,950.000 OMR", "OMR 300", "-12.5", "A006" -> the number they are.
  * A dash is a minus sign only where it stands on its own before the figure,
- * so the dash in "EMP-0010" is read as the separator it is. (References made
+ * so the dash in "INV-0010" is read as the separator it is. (References made
  * of several numbers, like "INV-2024-011", are IDs: they sort as "text",
  * which already puts the digits inside them in numeric order.)
  */
@@ -113,7 +113,7 @@ const looksLikeDate = (value) =>
     (ISO_DATE.test(value.trim()) || DMY_DATE.test(value.trim()) || WORDY_DATE.test(value.trim())));
 
 // A figure, with a currency or unit at most: "1,950.000 OMR", "OMR -5", "12%".
-// "EMP-0001" and "A006" are references, not figures, and sort as text.
+// "EMP0001" and "A006" are references, not figures, and sort as text.
 const looksLikeNumber = (value) =>
   typeof value === "number" ||
   (typeof value === "string" &&

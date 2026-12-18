@@ -15,14 +15,15 @@ use App\Models\GeneralRequest;
 use App\Models\Leave;
 use App\Models\Loan;
 use App\Models\SalaryAdvance;
+use App\Services\Duplicates\DuplicateFinder;
 use App\Services\Eligibility;
 use App\Services\Permissions\Access;
+use App\Support\Numbering;
 use App\Support\ShortName;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class EmployeeController extends Controller
@@ -82,9 +83,8 @@ class EmployeeController extends Controller
     public function nextNumber(): JsonResponse
     {
         Gate::authorize('permission', 'employees.create');
-        $value = (int) DB::table('sequences')->where('series', 'EMP')->value('value');
 
-        return response()->json(['data' => ['empNo' => 'EMP-'.str_pad((string) ($value + 1), 4, '0', STR_PAD_LEFT)]]);
+        return response()->json(['data' => ['empNo' => Numbering::peek('EMP')]]);
     }
 
     /**
@@ -113,6 +113,30 @@ class EmployeeController extends Controller
             // Who holds the plainer form, when a middle name had to be added.
             'sharedWith' => $sharedWith ? ['id' => $sharedWith->id, 'empNo' => $sharedWith->emp_no, 'name' => $sharedWith->name, 'shortName' => $sharedWith->short_name] : null,
         ]]);
+    }
+
+    /**
+     * POST /employees/duplicate-check - employees on record (archived ones
+     * too) with the same Civil ID, passport, email or phone, or the same or
+     * a near name in English or Arabic (Part II 7). A match marked blocking
+     * is one saving will refuse: the Civil ID or work email is taken.
+     */
+    public function duplicateCheck(Request $request, DuplicateFinder $finder): JsonResponse
+    {
+        abort_unless(Access::allows($request->user(), 'employees.create', 'employees.edit'), 403);
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'nameAr' => ['nullable', 'string', 'max:255'],
+            'civilId' => ['nullable', 'string', 'max:40'],
+            'passportNumber' => ['nullable', 'string', 'max:40'],
+            'workEmail' => ['nullable', 'string', 'max:255'],
+            'personalEmail' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'workPhone' => ['nullable', 'string', 'max:30'],
+            'except' => ['nullable', 'integer'],
+        ]);
+
+        return response()->json(['data' => ['matches' => $finder->employees($data, $data['except'] ?? null)]]);
     }
 
     /**

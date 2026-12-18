@@ -35,6 +35,9 @@ export function salaryFromApi(s) {
     // The transfer receipt filed with the payment (GET .../{id}/receipt).
     receiptName: s.paymentReceiptName || "",
     paymentDate: s.paymentDate || "",
+    // Who was paid and into which account, as the profile stood when it was
+    // transferred (Part II 8): the payslip says this, not the profile now.
+    paidTo: s.paidTo || null,
   };
 }
 
