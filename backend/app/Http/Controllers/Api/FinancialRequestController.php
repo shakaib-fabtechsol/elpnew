@@ -84,7 +84,7 @@ class FinancialRequestController extends Controller
                 ->visibleTo($user)
                 ->where('status', '!=', RequestStatus::Cancelled->value)
                 // A loan words its status from what has been repaid.
-                ->with($model === Loan::class ? ['employee', 'decider', 'payments'] : ['employee', 'decider'])
+                ->with($model === Loan::class ? ['employee', 'decider', 'payer', 'payments'] : ['employee', 'decider', 'payer'])
                 ->orderByDesc($dateColumn)
                 ->get()
                 ->each(fn (Model $record) => $rows->push($this->row($record)));
@@ -187,6 +187,9 @@ class FinancialRequestController extends Controller
                 $total = $one->total();
                 $employee = $one->creator?->employee;
                 $payment = $one->payments->last();
+                // The step management decided on, and the step the payment was recorded at, with what was written there.
+                $decisionEvent = $one->events->last(fn ($event) => in_array($event->to_status, ['approved', 'rejected'], true));
+                $paidEvent = $one->events->last(fn ($event) => in_array($event->to_status, ['partiallyPaid', 'paid'], true));
 
                 return [
                     'key' => 'invoice-'.$one->id,
@@ -213,6 +216,8 @@ class FinancialRequestController extends Controller
                     'stage' => $stage,
                     'approvedBy' => $decided ? $last?->by_name : null,
                     'approvedAt' => $decided ? $this->day($last?->happened_on) : null,
+                    'decision' => $decisionEvent ? ($decisionEvent->to_status === 'rejected' ? 'Rejection' : 'Full Approval') : null,
+                    'managementComment' => $decisionEvent?->reason,
                     'caseFileNo' => null,
                     'disbursement' => $payment ? [
                         'method' => $payment->method,
@@ -222,6 +227,8 @@ class FinancialRequestController extends Controller
                         'date' => $this->day($payment->paid_on),
                         'reference' => $payment->reference,
                         'hasReceipt' => (bool) $payment->document_path,
+                        'by' => $paidEvent?->by_name,
+                        'comment' => $paidEvent?->reason,
                     ] : null,
                     // Once approved it is an expense, read on Expenses; until then on its request page, opened at it.
                     'link' => in_array($one->status, ['approved', 'partiallyPaid', 'paid'], true)
@@ -284,6 +291,13 @@ class FinancialRequestController extends Controller
                     'approvedAt' => $stage === 'approved'
                         ? $this->day($fee->finance_approved_at?->timezone(config('app.timezone')))
                         : ($stage === 'rejected' ? $this->day($fee->rejected_at?->timezone(config('app.timezone'))) : null),
+                    'decision' => match ($stage) { 'approved' => 'Full Approval', 'rejected' => 'Rejection', default => null },
+                    'managementComment' => $stage === 'rejected' ? $fee->rejection_reason : null,
+                    // The accountant checks the fee before finance approves it.
+                    'accountant' => $fee->accountant_approved_at ? [
+                        'by' => $fee->accountant_approved_by_name,
+                        'at' => $this->day($fee->accountant_approved_at->timezone(config('app.timezone'))),
+                    ] : null,
                     'caseFileNo' => $fee->case_no,
                     'court' => [
                         'kind' => $kind,
@@ -300,6 +314,8 @@ class FinancialRequestController extends Controller
                         'date' => $this->day($fee->finance_approved_at?->timezone(config('app.timezone'))),
                         'reference' => null,
                         'hasReceipt' => (bool) $fee->receipt_path,
+                        'by' => $fee->accountant_approved_by_name ?: $fee->finance_approved_by_name,
+                        'comment' => null,
                     ] : null,
                     'link' => '/court-fee-payments/'.$fee->id,
                 ];
@@ -343,6 +359,8 @@ class FinancialRequestController extends Controller
             'stage' => $this->stage($record->status),
             'approvedBy' => $record->decider?->name,
             'approvedAt' => $this->day($record->decided_at),
+            'decision' => $record->decision?->label(),
+            'managementComment' => $record->management_comment,
             'caseFileNo' => $record instanceof EntitlementRequest ? $record->case_file_no : null,
             'disbursement' => $paid ? [
                 'method' => $record->payment_method,
@@ -350,6 +368,8 @@ class FinancialRequestController extends Controller
                 'date' => $this->day($record->payment_date),
                 'reference' => $record->payment_reference,
                 'hasReceipt' => (bool) $record->payment_receipt,
+                'by' => $record->payer?->name,
+                'comment' => $record->finance_comment,
             ] : null,
         ];
     }
