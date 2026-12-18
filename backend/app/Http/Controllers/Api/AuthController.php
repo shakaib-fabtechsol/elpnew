@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EmployeeResource;
 use App\Models\User;
+use App\Models\UserPreference;
 use App\Services\Permissions\Access;
 use App\Services\Permissions\PermissionCatalog;
 use Illuminate\Http\JsonResponse;
@@ -92,6 +93,8 @@ class AuthController extends Controller
                 'granted' => $user->employee ? Access::effective($user->employee) : PermissionCatalog::template($user->role->value)['grants'],
             ],
             'employee' => $user->employee ? new EmployeeResource($user->employee) : null,
+            // Tables, sidebars: kept on the server, so they follow the person to any device.
+            'preferences' => (object) UserPreference::allFor($user),
         ];
     }
 }

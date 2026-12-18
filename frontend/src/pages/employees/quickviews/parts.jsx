@@ -14,6 +14,7 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { cn } from "@/lib/utils";
 import { tintOf } from "./helpers";
 import { STAT_CARD, StatCards } from "@/components/shared/StatCard";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * What the windows opened from a table share, as the client's designs draw
@@ -150,7 +151,7 @@ export function Pill({ children, mark }) {
  * applied until Apply, as everywhere else.
  */
 export function WindowTable({ columns, rows, fields = [], matches, searchPlaceholder, exportFileName, itemLabel, isLoading, loadError, onRetry, dataset }) {
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("quickview", {});
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const narrow = (next) => {

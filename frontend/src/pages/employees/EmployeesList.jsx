@@ -60,6 +60,7 @@ import {
 import EmployeeAvatar from "./EmployeePhoto";
 import { can } from "@/lib/access";
 import useDataset from "@/lib/api/useDataset";
+import { useSavedFilters } from "@/lib/preferences";
 
 /** A fact with its heading beside it, where the pair fits on one line. */
 /**
@@ -363,7 +364,7 @@ export default function EmployeesList({ adding = false }) {
   const dataset = useDataset(["employees", "employee documents", "leaves"]);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("employees", {});
   // Add Employee: whether it holds unsaved entries, and the question asked
   // before closing it then.
   const [addDirty, setAddDirty] = useState(false);
@@ -837,7 +838,8 @@ export default function EmployeesList({ adding = false }) {
     <div className="space-y-4">
       <PageHeader
         icon={Users}
-        title="Human Resources"
+        // Employees heads the page; Human Resources stays the name of its tab (Part I, 2.3).
+        title="Employees"
         note="Manage employee information"
         // Offered only to somebody who may add an employee.
         onAdd={can("employees.create") ? () => navigate("/employees/create") : undefined}

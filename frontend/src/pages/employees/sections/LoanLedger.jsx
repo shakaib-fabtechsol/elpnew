@@ -51,6 +51,7 @@ import { useAiOverview } from "@/lib/api/modules/ai";
 import { CardLoader } from "@/components/shared/Loader";
 import { SkeletonRows, ErrorRow } from "@/components/shared/TableStates";
 import useDataset from "@/lib/api/useDataset";
+import { useSavedFilters } from "@/lib/preferences";
 
 /** How each standing of a loan is marked. */
 const LOAN_CHIP = {
@@ -164,7 +165,7 @@ export default function LoanLedger({
   onApply,
 }) {
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("loan-ledger", {});
   const [pageSize, setPageSize] = useState(10);
   // Which loans are unfolded (the first, to begin with), and which show their
   // whole schedule rather than its first rows.

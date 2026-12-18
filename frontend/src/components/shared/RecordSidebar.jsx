@@ -11,6 +11,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { usePreference } from "@/lib/preferences";
 
 /**
  * The navigation for one record.
@@ -152,14 +153,12 @@ export default function RecordSidebar({
   // next page opens narrowed too. It only takes effect where the rail stands
   // beside the page (1024px and up); below that the rail is a full list or a
   // panel, and there is nothing to narrow.
-  const [collapsed, setCollapsed] = useState(() => remembered("collapsed", false, true));
+  // Kept on the server for the person (Part I 5.2), shared with the
+  // Contextual Sidebar.
+  const [collapsed, setCollapsed] = usePreference("sidebar:collapsed", false, "sadeed.sidebar.collapsed");
   const wide = useWide();
   const narrowed = collapsed && wide;
-  const toggleCollapsed = () =>
-    setCollapsed((was) => {
-      remember("collapsed", !was, true);
-      return !was;
-    });
+  const toggleCollapsed = () => setCollapsed(!collapsed);
   // Opens on whatever was already showing, so the first thing anybody sees is
   // where they are - and falls back to the first group for a fresh record.
   const [open, setOpen] = useState(() =>

@@ -44,6 +44,7 @@ import {
   standingOf,
   timelineOf,
 } from "../requestsHub";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Requests, as one list: every kind an employee can ask for, read off the
@@ -156,7 +157,7 @@ export default function RequestsHub({
 }) {
   const { rows: listed, dataset } = useRequestRows(employee);
   const rows = listed.map((row) => ({ ...row, standing: standingOf(row) }));
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("requests", {});
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewing, setViewing] = useState(null);

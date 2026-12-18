@@ -38,6 +38,7 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { money } from "@/lib/money";
 import { printTable } from "@/lib/printTable";
 import { cn } from "@/lib/utils";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * The windows a client's row opens over the Clients list (the client's
@@ -627,7 +628,7 @@ const caseColumns = [
 
 export function CasesWindow({ client, onClose }) {
   const cases = useClientRecords(clientsApi.cases, client.id);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("client-a", {});
   const rows = cases.rows;
   const active = rows.filter((row) => row.status === "Active");
   const closed = rows.filter((row) => row.status === "Closed");
@@ -782,7 +783,7 @@ const invoiceColumns = (unpaid) => [
 export function InvoicesWindow({ client, onClose, initialTab = "unpaid" }) {
   const invoices = useClientRecords(clientsApi.invoices, client.id);
   const [tab, setTab] = useState(initialTab === "paid" ? "paid" : "unpaid");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("client-b", {});
   const totals = invoiceTotals(invoices.rows);
   const rows = (tab === "unpaid" ? totals.unpaid : totals.paid).map((row) => ({ ...row, age: ageOf(row) }));
   // Only the ageing bands that hold an invoice, on either tab.

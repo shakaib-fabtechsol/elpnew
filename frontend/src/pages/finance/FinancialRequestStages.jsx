@@ -60,7 +60,7 @@ function Section({ icon: Icon, title, waiting, children }) {
   return (
     <section className="rounded-xl border border-container-border">
       <h3 className="flex items-center gap-2 border-b border-container-border bg-slate-50/60 px-4 py-2.5 text-sm font-bold text-primary">
-        <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        {Icon && <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />}
         {title}
       </h3>
       {waiting ? (

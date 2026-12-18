@@ -32,6 +32,7 @@ import { money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { longDate, useLoad } from "@/pages/banking/shared";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Finance > Invoices: the firm's invoices to its clients.
@@ -324,7 +325,7 @@ export default function InvoicesList() {
   const rows = list.data?.data || [];
   const reasons = list.data?.meta?.reasons || [];
   const [view, setView] = useState("all");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("invoices", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [viewing, setViewing] = useState(null);

@@ -13,6 +13,7 @@ import { viewDocument } from "@/lib/api/modules/documents";
 import useDataset from "@/lib/api/useDataset";
 import { judicialTotals } from "./judicialData";
 import { formatDate, money } from "./expenseData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /** A fact with its heading above it, for a column read down rather than across. */
 function Line({ label, children }) {
@@ -85,7 +86,7 @@ export default function CourtFeePayments() {
 
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("court-fees", {});
   const narrow = (next) => {
     setFilters(next);
     setCurrentPage(1);

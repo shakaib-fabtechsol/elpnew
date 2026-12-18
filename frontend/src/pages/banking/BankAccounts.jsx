@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import BankAccountFields from "./BankAccountFields";
 import { arabicName, BankMark, mayCreate } from "./shared";
 import { FORM_DIALOG } from "@/components/shared/formFields";
+import { useSavedFilters } from "@/lib/preferences";
 
 const FIELDS = [
   {
@@ -61,7 +62,7 @@ export function StatusPill({ active }) {
 export default function BankAccounts({ accounts, accountsStatus, reloadAccounts }) {
   const navigate = useNavigate();
   const { addBankAccount } = useFirm();
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("bank-accounts", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [adding, setAdding] = useState(false);

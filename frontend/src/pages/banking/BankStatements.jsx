@@ -39,6 +39,7 @@ import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { AccountCell, dateTime, longDate, mayCreate, monthLabel, SignedAmount, useLoad } from "./shared";
 import { STATUS_LOOK } from "./BankTransactions";
+import { useSavedFilters } from "@/lib/preferences";
 
 const STEPS = [
   { icon: CloudUpload, title: "Import Bank Statement", note: "Upload the official statement (PDF/Excel).", tone: "bg-blue-50 text-blue-600" },
@@ -326,7 +327,7 @@ export default function BankStatements({ accounts }) {
   const [card, setCard] = useState("all");
   // Period, Bank Account and Status are in Filters with Review Status - the
   // standard toolbar holds no filter of its own (the client, 10 Dec 2026).
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("bank-statements", {});
   const period = filters.period || "all";
   const account = filters.account || "all";
   const status = filters.status || "all";

@@ -11,6 +11,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { usePreference } from "@/lib/preferences";
 
 /**
  * SADEED Contextual Sidebar - the SADEED Design System's navigation for one
@@ -46,16 +47,11 @@ import { cn } from "@/lib/utils";
  *   active / onSelect    the section on screen, and moving to another
  */
 
-const STORE = "sadeed.contextual-sidebar.collapsed";
+// Folded or open: kept on the server for the person, so it follows them to
+// any device (Part I 5.2). One setting for every sidebar in SADEED.
+const STORE = "sidebar:collapsed";
+const LEGACY = "sadeed.contextual-sidebar.collapsed";
 const WIDE = "(min-width: 1024px)";
-
-function readCollapsed() {
-  try {
-    return localStorage.getItem(STORE) === "true";
-  } catch {
-    return false;
-  }
-}
 
 function useWide() {
   const [wide, setWide] = useState(
@@ -195,19 +191,11 @@ export default function ContextualSidebar({
 }) {
   const rtl = isRtl();
   const wide = useWide();
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [collapsed, setCollapsed] = usePreference(STORE, false, LEGACY);
   const narrowed = collapsed && wide;
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const toggleCollapsed = () =>
-    setCollapsed((was) => {
-      try {
-        localStorage.setItem(STORE, String(!was));
-      } catch {
-        /* Not remembered, but the rail still folds. */
-      }
-      return !was;
-    });
+  const toggleCollapsed = () => setCollapsed(!collapsed);
 
   // Groups (where a module has them) open on the one holding the section on
   // screen, and stay as they were left for the rest of the visit.

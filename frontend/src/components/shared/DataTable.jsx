@@ -237,8 +237,16 @@ export default function DataTable({
    * marked `hideable: false` (the record's own name or number, usually the
    * first) is always shown, and the actions column stays last.
    */
-  const { hiddenKeys, ordered, toggleColumn, moveColumn, resetColumns, customised } =
+  const { hiddenKeys, ordered, toggleColumn, moveColumn, resetColumns, customised, keptRows, keepRows } =
     useTableColumns(columns, tableId || exportFileName);
+  // Rows per page as the person last chose it for this table (Part I 3.2),
+  // taken up once when the table opens.
+  const rowsTaken = useRef(false);
+  useEffect(() => {
+    if (rowsTaken.current) return;
+    rowsTaken.current = true;
+    if (keptRows && keptRows !== pageSize && onPageSizeChange) onPageSizeChange(keptRows);
+  }, [keptRows, pageSize, onPageSizeChange]);
   const hideable = (column) =>
     column.hideable !== false &&
     column !== columns[0] &&
@@ -544,6 +552,7 @@ export default function DataTable({
             value={pageSize.toString()}
             onValueChange={(value) => {
               onPageSizeChange && onPageSizeChange(parseInt(value));
+              keepRows(parseInt(value));
               // Changing how many rows a page holds changes which page each
               // record is on, so the numbering starts again from the first.
               // Page three of ten pages is not page three of two.

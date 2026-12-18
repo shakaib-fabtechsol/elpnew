@@ -14,6 +14,7 @@ import { offboardingApi, OFFBOARDING_STATUSES, OFFBOARDING_TYPES } from "@/lib/a
 import { formatDate } from "@/lib/circulars/context";
 import StartOffboardingDialog from "./StartOffboardingDialog";
 import { OffboardingStatus } from "./offboardingParts";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Employee Offboarding - every End of Service case, open ones first.
@@ -53,7 +54,7 @@ export default function OffboardingList({ employee = null, self = false }) {
   const navigate = useNavigate();
   const [cases, setCases] = useState([]);
   const [state, setState] = useState("loading");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("offboarding", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [starting, setStarting] = useState(false);

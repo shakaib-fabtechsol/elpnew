@@ -20,6 +20,7 @@ import {
   salaryRef,
   isSalaryRequest,
 } from "../payrollData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /** One figure of the summary: what it is, then how much it was. */
 function Part({ label, value }) {
@@ -49,7 +50,7 @@ export default function SalaryHistory({
   employee = null,
 }) {
   const { firmInfo } = useFirm();
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("salary-history", {});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   // The salaries are loaded at sign-in; read here, where the rows are drawn,

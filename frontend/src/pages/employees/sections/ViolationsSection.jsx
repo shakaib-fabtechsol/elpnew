@@ -49,6 +49,7 @@ import { checkRequired } from "@/components/shared/formFields";
 
 import DateField from "@/components/shared/DateField";
 import { shortName } from "@/lib/shortName";
+import { useSavedFilters } from "@/lib/preferences";
 const DESCRIPTION_LIMIT = 1000;
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -223,7 +224,7 @@ export default function ViolationsSection({ employee, canEdit = true }) {
   const [draft, setDraft] = useState(() => draftFrom(null));
   // The files picked at each stage, sent with it; the draft keeps their names.
   const [files, setFiles] = useState({});
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("violations", {});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   // While a call to the server is out, its button waits rather than sending twice.

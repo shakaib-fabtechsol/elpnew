@@ -1,5 +1,6 @@
 import { api, setToken, getToken } from "./client";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { loadPreferences } from "@/lib/preferences";
 
 /**
  * Who is signed in, and loading their data from the API.
@@ -30,6 +31,8 @@ function applyUser(profile) {
     employeeId: profile.employee?.id ?? null,
     permissions: profile.permissions,
   });
+  // Tables, sidebars: what this person keeps, from the server.
+  loadPreferences(profile.preferences);
 }
 
 export const hasToken = () => Boolean(getToken());
@@ -55,6 +58,7 @@ export async function signOut() {
   }
   setToken("");
   session.user = null;
+  loadPreferences({});
   window.dispatchEvent(new CustomEvent("sadeed:signed-out"));
 }
 

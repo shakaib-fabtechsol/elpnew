@@ -48,6 +48,7 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Finance > Payroll: the month's salary for everybody, in one table - what
@@ -196,7 +197,7 @@ export default function PayrollPage() {
   const status = data?.status || "Not Calculated";
   const lines = useMemo(() => data?.lines || [], [data]);
 
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("payroll", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [viewing, setViewing] = useState(null);

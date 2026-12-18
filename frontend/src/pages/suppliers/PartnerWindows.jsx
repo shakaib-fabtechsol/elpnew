@@ -11,6 +11,7 @@ import { expiryState } from "@/lib/expiry";
 import { money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { documentState, paperLook } from "./partnerData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * The windows a partner's row opens over the Business Partners list, as the
@@ -90,7 +91,7 @@ const fieldsFor = (rows, keys) =>
 function WindowTable({ columns, rows, filterKeys = [], itemLabel, fileName, searchPlaceholder, isLoading, loadError, onRetry }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("partner", {});
   const narrow = (next) => {
     setFilters(next);
     setCurrentPage(1);

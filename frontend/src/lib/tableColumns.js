@@ -1,25 +1,18 @@
 import { useState } from "react";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { usePreference } from "@/lib/preferences";
 
 /**
- * A table's columns as one person keeps them: which show, and in what order.
+ * A table's layout as one person keeps it: which columns show, in what
+ * order, and how many rows a page holds.
  *
- * Saved as soon as something changes, under the person signed in and the
- * table, in this browser. Only what they changed from the table's own default
- * is kept, so a column added to the system later appears where its table puts
- * it rather than being lost behind an old choice.
+ * Kept on the server under the person's account, so it follows them to any
+ * device (SADEED Design System, Part I 3.2). Only what they changed from the
+ * table's own default is kept, so a column added to the system later appears
+ * where its table puts it rather than being lost behind an old choice.
  */
-const keyFor = (tableId) =>
+const legacyKeyFor = (tableId) =>
   "sadeed.columns." + (CURRENT_USER.email || CURRENT_USER.employeeId || "user") + "." + tableId;
-
-function read(tableId) {
-  try {
-    const kept = JSON.parse(localStorage.getItem(keyFor(tableId)) || "null");
-    return kept && typeof kept === "object" ? kept : {};
-  } catch {
-    return {};
-  }
-}
 
 /** The page's own path without record numbers: one layout for every record. */
 const place = () => window.location.pathname.replace(/\/\d+(?=\/|$)/g, "/:id");
@@ -27,17 +20,8 @@ const place = () => window.location.pathname.replace(/\/\d+(?=\/|$)/g, "/:id");
 /** What the person chose for a table, and the ways to change it. */
 export function useTableColumns(columns, name) {
   const [tableId] = useState(() => place() + "#" + name);
-  const [kept, setKept] = useState(() => read(tableId));
-
-  const save = (next) => {
-    setKept(next);
-    try {
-      if (Object.keys(next).length) localStorage.setItem(keyFor(tableId), JSON.stringify(next));
-      else localStorage.removeItem(keyFor(tableId));
-    } catch {
-      // Full or blocked storage: the choice holds until the page is left.
-    }
-  };
+  const [stored, save] = usePreference("table:" + tableId, {}, legacyKeyFor(tableId));
+  const kept = stored && typeof stored === "object" ? stored : {};
 
   // { [column]: true | false } - hidden or not, where the person has said.
   const said = kept.hidden || {};
@@ -81,7 +65,11 @@ export function useTableColumns(columns, name) {
     ordered,
     toggleColumn,
     moveColumn,
-    resetColumns: () => save({}),
-    customised: Object.keys(kept).length > 0,
+    // Reset puts the columns back; the rows per page the person chose stay.
+    resetColumns: () => save(kept.rows ? { rows: kept.rows } : {}),
+    customised: Boolean(kept.hidden || kept.order),
+    // Rows per page, as the person last chose it for this table.
+    keptRows: kept.rows,
+    keepRows: (rows) => save({ ...kept, rows }),
   };
 }

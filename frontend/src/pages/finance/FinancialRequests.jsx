@@ -40,6 +40,7 @@ import AddRequestDialog from "@/pages/employees/sections/AddRequestDialog";
 import RequestWorkflowDialog from "@/pages/employees/sections/RequestWorkflowDialog";
 import { longDate, useLoad } from "@/pages/banking/shared";
 import { COURT_KINDS, STAGES, ageTone, cardTotals, daysSince, withIcons } from "./financialRequestsData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Finance > Financial Requests (the client's sheet): every request for money
@@ -521,7 +522,7 @@ export default function FinancialRequests() {
   const navigate = useNavigate();
   const list = useLoad(() => financialRequestsApi.list(), []);
   // The page opens on this month's Court Expenses, as the client's sheet 1 draws it.
-  const [filters, setFilters] = useState(OPENING);
+  const [filters, setFilters] = useSavedFilters("financial-requests", OPENING);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [open, setOpen] = useState(null); // an employee's request, in its workflow window

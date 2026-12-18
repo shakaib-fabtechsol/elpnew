@@ -30,6 +30,7 @@ import { usePaperPhoto } from "@/pages/employees/EmployeePhoto";
 import { cn } from "@/lib/utils";
 import ClientForm from "./ClientForm";
 import { CasesWindow, ContractsWindow, InvoicesWindow, LegalDocumentsWindow, OtherDocumentsWindow } from "./ClientWindows";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Clients - the client's Clients sheets 1 and 2 and his December 2026
@@ -190,7 +191,7 @@ export default function ClientsList() {
   const [status, setStatus] = useState(() => (keptClients() ? "ready" : "loading"));
   // A window over the list: { client, kind: "contracts" | "legal" | "other" | "cases" | "invoices" }.
   const [listing, setListing] = useState(null);
-  const [filters, setFilters] = useState({ status: "Active" });
+  const [filters, setFilters] = useSavedFilters("clients", { status: "Active" });
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 

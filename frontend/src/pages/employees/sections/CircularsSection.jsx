@@ -73,6 +73,7 @@ import {
 } from "@/lib/circulars/context";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { shortName } from "@/lib/shortName";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Employees 4 #2 - the circulars one employee is addressed by.
@@ -225,7 +226,7 @@ export default function EmployeeCircularsSection({ employee }) {
   const dataset = useDataset(["circulars"]);
 
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("employee-circulars", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [hidden, setHidden] = useState(

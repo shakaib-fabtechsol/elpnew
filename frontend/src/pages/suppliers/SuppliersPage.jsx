@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import AddPartnerDialog from "./AddPartnerDialog";
 import { DocumentsWindow, TransactionsWindow } from "./PartnerWindows";
 import { CSR, GOVERNMENT, PARTNER_TYPES, VENDOR, documentState, partnerType } from "./partnerData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * Business Partners - the client's Business Partners sheet: five cards over
@@ -117,7 +118,7 @@ export default function SuppliersPage() {
   // The directory is loaded at sign-in: skeleton rows until it lands, and
   // "Unable to load" with Retry if it could not be read.
   const dataset = useDataset(["suppliers"]);
-  const [filters, setFilters] = useState({ status: "Active" });
+  const [filters, setFilters] = useSavedFilters("partners", { status: "Active" });
   const [listing, setListing] = useState(null); // { partner, kind: "transactions" | "documents" }
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);

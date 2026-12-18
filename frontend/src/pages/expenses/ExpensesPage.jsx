@@ -13,6 +13,7 @@ import { useSuppliers } from "@/lib/suppliers/context";
 import useDataset from "@/lib/api/useDataset";
 import { expenseColumns } from "./expenseColumns";
 import { expenseRecords, money } from "./expenseData";
+import { useSavedFilters } from "@/lib/preferences";
 
 /**
  * The boxes above the table, and the filters for it.
@@ -101,7 +102,7 @@ export default function ExpensesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [group, setGroup] = useState("all");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("expenses", {});
   const narrow = (next) => {
     setFilters(next);
     setCurrentPage(1);

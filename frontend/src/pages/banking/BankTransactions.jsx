@@ -43,6 +43,7 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue, CURRENCY } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { bankShort, dateTime, longDate, mayEdit, SignedAmount, useLoad } from "./shared";
+import { useSavedFilters } from "@/lib/preferences";
 
 /** How each matching outcome is shown. */
 export const STATUS_LOOK = {
@@ -503,7 +504,7 @@ export default function BankTransactions({ accounts }) {
 
   const [view, setView] = useState(null);
   const [tab, setTab] = useState("all");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("bank-transactions", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [details, setDetails] = useState(null);

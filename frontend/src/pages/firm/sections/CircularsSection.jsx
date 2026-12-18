@@ -59,6 +59,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 
 import DateField from "@/components/shared/DateField";
 import { shortName } from "@/lib/shortName";
+import { useSavedFilters } from "@/lib/preferences";
 const CONTENT_LIMIT = 1000;
 
 /** How much of a circular the list shows before it has to be opened. */
@@ -122,7 +123,7 @@ export default function CircularsSection({ canEdit, openNew, onOpened }) {
   // The written circular itself, when one is attached.
   const [file, setFile] = useState(null);
   const [detailsFor, setDetailsFor] = useState(null);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("firm-circulars", {});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [showAudit, setShowAudit] = useState(false);

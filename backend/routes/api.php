@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\CommissionController;
 use App\Http\Controllers\Api\CorrectionRequestController;
 use App\Http\Controllers\Api\CourtFeeController;
 use App\Http\Controllers\Api\DirectExpenseController;
+use App\Http\Controllers\Api\DraftController;
 use App\Http\Controllers\Api\EmployeeAssetController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EmployeeDocumentController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
 use App\Http\Controllers\Api\OffboardingController;
 use App\Http\Controllers\Api\PaymentRequestController;
+use App\Http\Controllers\Api\PreferenceController;
 use App\Http\Controllers\Api\NoticeController;
 use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
@@ -61,6 +63,14 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::post('auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
         Route::get('lookups', LookupController::class);
+
+        /* ------------------------------- what each person keeps for themselves */
+        Route::get('preferences', [PreferenceController::class, 'index']);
+        Route::put('preferences', [PreferenceController::class, 'update']);
+        Route::get('drafts', [DraftController::class, 'index']);
+        Route::get('drafts/one', [DraftController::class, 'show']);
+        Route::put('drafts', [DraftController::class, 'update']);
+        Route::delete('drafts', [DraftController::class, 'destroy']);
 
         /* ----------------------------------------------- the firm's bank accounts */
         Route::get('bank-accounts', [FirmBankAccountController::class, 'index']);

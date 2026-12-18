@@ -17,6 +17,7 @@ import { filterChips, withoutChip } from "@/lib/filterChips";
 import { amountValue, CURRENCY, money } from "@/lib/money";
 import { AccountCell, longDate, mayCreate, todayIso, useLoad } from "./shared";
 import { FileActions } from "./AccountTransfers";
+import { useSavedFilters } from "@/lib/preferences";
 
 const EMPTY = () => ({ receiptDate: todayIso(), description: "", accountId: "", amount: "", reference: "" });
 
@@ -27,7 +28,7 @@ export default function OtherReceipts({ accounts, reloadAccounts }) {
   const [draft, setDraft] = useState(EMPTY);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useSavedFilters("other-receipts", {});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const set = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }));
