@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { placeOf } from "@/lib/navigation";
 import Header from "./Header";
+import UnsavedChangesGuard from "@/components/shared/UnsavedChangesGuard";
 
 /**
  * How tall the fixed header is: its 72px row and 1px rule, and under it -
@@ -20,6 +21,8 @@ export default function MainLayout() {
       <main className="mx-auto px-4 pb-6 pt-[calc(var(--app-header)+16px)]">
         <Outlet />
       </main>
+      {/* Refresh, Back or a link with unsaved entries: asked first (Part I 6.3). */}
+      <UnsavedChangesGuard />
     </div>
   );
 }

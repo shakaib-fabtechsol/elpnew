@@ -41,6 +41,9 @@ class DraftController extends Controller
             'label' => ['nullable', 'string', 'max:255'],
             'payload' => ['required', 'array'],
         ]);
+        // Kept exactly as the form sent it: the request's own tidying (blank
+        // text made null, spaces trimmed) would hand a different form back.
+        $data['payload'] = json_decode($request->getContent(), true)['payload'] ?? $data['payload'];
         abort_if(strlen(json_encode($data['payload'])) > 500000, 422, 'This draft is too large to save.');
 
         $draft = Draft::query()->updateOrCreate(

@@ -40,6 +40,9 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { money } from "@/lib/money";
 import { RequestDetailsDialog, StatusPill } from "./RequestsHub";
 import { REQUEST_GROUPS, REQUEST_TYPES, groupOf, longDate, omr, typesIn } from "../requestsHub";
+import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
+import { useUnsavedChanges } from "@/lib/unsavedChanges";
+import { deleteDraft, loadDraft, saveDraft as saveServerDraft } from "@/lib/drafts";
 
 /**
  * Add Request: one window for every kind of request.
@@ -91,31 +94,25 @@ const deductionMonths = () => {
   });
 };
 
-/** Where a draft is kept in this browser: one per employee. */
-const draftKey = (employeeId) => "sadeed.requestDraft." + (employeeId ?? "me");
+/**
+ * Save as Draft, kept on the server under the person saving it (Part I 6.2):
+ * one per employee, there after signing out or on another device.
+ */
+/** What a request holds, to tell whether it changed since opening or saving. */
+const snapshot = ({ text = "", group = "", draft = null, values = {} } = {}) =>
+  JSON.stringify({ text: text.trim(), group, type: draft?.type || null, values });
 
-const readDraft = (employeeId) => {
+const draftKey = (employeeId) => "request:" + (employeeId ?? "me");
+const readDraft = async (employeeId) => (await loadDraft(draftKey(employeeId)))?.payload || null;
+const writeDraft = async (employeeId, draft) => {
   try {
-    return JSON.parse(localStorage.getItem(draftKey(employeeId)) || "null");
-  } catch {
-    return null;
-  }
-};
-const writeDraft = (employeeId, draft) => {
-  try {
-    localStorage.setItem(draftKey(employeeId), JSON.stringify(draft));
+    await saveServerDraft(draftKey(employeeId), draft, "Request");
     return true;
   } catch {
     return false;
   }
 };
-const dropDraft = (employeeId) => {
-  try {
-    localStorage.removeItem(draftKey(employeeId));
-  } catch {
-    // Storage switched off: nothing was kept.
-  }
-};
+const dropDraft = (employeeId) => deleteDraft(draftKey(employeeId));
 
 /**
  * The fields of a type as the form draws them. A salary advance is asked
@@ -216,6 +213,8 @@ const EMPTY = {
   values: {},
 };
 
+const EMPTY_SNAPSHOT = snapshot(EMPTY);
+
 /** The choice that opens End of Service rather than a request form. */
 const LEAVING = "leaving";
 
@@ -276,22 +275,43 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
   // Opening the window picks up the draft kept for this employee, if any.
   // Closed any way at all - Cancel, the X, Escape, or the page closing it -
   // nothing typed is kept: only Save as Draft keeps a request (SADEED's rule).
+  // What the request held when opened or last saved as a draft.
+  const [keptAs, setKeptAs] = useState(EMPTY_SNAPSHOT);
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (!open) reset();
-    if (open) {
-      const kept = readDraft(employeeId);
-      if (kept) {
-        // A kept draft is picked up at Step 1, as every request starts
-        // (the client's rule): what was written is back in the box, and
-        // Continue goes on to the details the draft was saved with.
-        restore({ ...kept, mode: "smart", stage: "describe" });
-        restoredText.current = kept.draft?.type ? kept.text || "" : null;
-        setNotice("restored");
-      }
+    if (!open) {
+      reset();
+      setKeptAs(EMPTY_SNAPSHOT);
     }
   }
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    readDraft(employeeId).then((kept) => {
+      if (!live || !kept) return;
+      // A kept draft is picked up at Step 1, as every request starts
+      // (the client's rule): what was written is back in the box, and
+      // Continue goes on to the details the draft was saved with.
+      restore({ ...kept, mode: "smart", stage: "describe" });
+      restoredText.current = kept.draft?.type ? kept.text || "" : null;
+      setKeptAs(snapshot(kept));
+      setNotice("restored");
+    });
+    return () => {
+      live = false;
+    };
+    // Read once each time the window opens.
+  }, [open, employeeId]);
+
+  // What closing would lose: anything written or chosen since opening, or
+  // since the last Save as Draft. A file attached counts - a draft cannot keep it.
+  const unsaved = Boolean((open || embedded) && !created && (file || snapshot({ text, group, draft, values }) !== keptAs));
+  // Drawn on a page rather than in the window: refresh, Back and links still ask.
+  useUnsavedChanges(embedded && unsaved, () => {
+    reset();
+    setKeptAs(EMPTY_SNAPSHOT);
+  });
 
   const close = () => {
     onOpenChange(false);
@@ -395,15 +415,18 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
     setErrors((prev) => ({ ...prev, [key]: "" }));
   };
 
-  const saveDraft = () => {
-    const saved = writeDraft(employeeId, { mode, stage, text, group, draft, values, savedAt: new Date().toISOString() });
+  const saveDraft = async () => {
+    const kept = { mode, stage, text, group, draft, values, savedAt: new Date().toISOString() };
+    const saved = await writeDraft(employeeId, kept);
     setNotice(saved ? "saved" : "");
-    if (!saved) setFormError("This browser does not allow saving a draft.");
+    if (saved) setKeptAs(snapshot(kept));
+    else setFormError("The draft could not be saved. Check the connection and try again.");
   };
 
   const discardDraft = () => {
     dropDraft(employeeId);
     reset();
+    setKeptAs(EMPTY_SNAPSHOT);
   };
 
   const submit = async () => {
@@ -637,9 +660,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                     <Save aria-hidden="true" />
                     Save as Draft
                   </Button>
-                  <Button type="button" variant="cancel" onClick={close}>
-                    Cancel
-                  </Button>
+                  <WorkflowCancel onClick={close} />
                   <Button type="button" variant="navy" onClick={readRequest} disabled={(!text.trim() && !file) || Boolean(busy)}>
                     {busy === "reading" ? <Loader size={16} label="Reading" /> : null}
                     {busy === "reading" ? "Reading…" : "Continue"}
@@ -667,9 +688,7 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
                   Save as Draft
                 </Button>
                 <div className="ms-auto flex items-center gap-3">
-                  <Button type="button" variant="cancel" onClick={close} disabled={busy === "sending"}>
-                    Cancel
-                  </Button>
+                  <WorkflowCancel onClick={close} disabled={busy === "sending"} />
                   <Button type="button" variant="navy" onClick={submit} disabled={!typeShown || Boolean(busy)}>
                     {busy === "sending" ? <Loader size={16} label="Sending" /> : <Send aria-hidden="true" />}
                     Submit Request
@@ -692,36 +711,33 @@ export default function AddRequestDialog({ open, onOpenChange, employee, history
 
   return (
     <>
-      <Dialog open={open && !created} onOpenChange={(next) => !next && close()}>
-        <DialogContent
-          hideClose
-          className="max-h-[94vh] w-[min(1500px,96vw)] max-w-none gap-0 overflow-y-auto p-0"
-          // A click outside must not throw away a request half written.
-          onInteractOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => {
+      {/* SADEED's Large Workflow Modal: a click outside does not throw away a
+          request half written, and closing it - or refreshing, Back, a link -
+          with something unsaved asks first. */}
+      <WorkflowModal
+        open={open && !created}
+        onClose={close}
+        title="Add Request"
+        icon={Plus}
+        size="wide"
+        dirty={unsaved}
+        canSaveDraft
+        bodyClassName="p-0"
+        contentProps={{
+          onOpenAutoFocus: (event) => {
             opener.current = opener.current || document.activeElement;
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
-          }}
-          onCloseAutoFocus={(event) => {
+          },
+          onCloseAutoFocus: (event) => {
             event.preventDefault();
             opener.current?.focus?.({ preventScroll: true });
             opener.current = null;
-          }}
-        >
-          {/* The navy bar: what this is, and the way out. */}
-          <div className="sticky top-0 z-10 flex items-center gap-3 bg-[#354F6B] px-6 py-4 text-white sm:rounded-t-lg">
-            <Plus className="size-5" aria-hidden="true" />
-            <DialogTitle className="text-xl font-bold">Add Request</DialogTitle>
-            <DialogDescription className="sr-only">
-              Describe your request or choose its type, review the details, and submit it.
-            </DialogDescription>
-            <DialogCloseSquare className="ms-auto" />
-          </div>
-
-          {contents}
-        </DialogContent>
-      </Dialog>
+          },
+        }}
+      >
+        {contents}
+      </WorkflowModal>
 
       <SubmittedDialog created={created} onClose={close} />
     </>

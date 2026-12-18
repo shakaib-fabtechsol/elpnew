@@ -41,7 +41,7 @@ export function AddEmployeeBar({ note }) {
  * it creates the employee. `continueProps` are the Continue button's own
  * (a submit of the step's form, or the intake's own move on).
  */
-export function AddEmployeeFooter({ onBack, onSaveDraft, savedAt, continueLabel = "Continue", continueProps = {}, busy }) {
+export function AddEmployeeFooter({ onBack, onSaveDraft, savedAt, draftProblem, continueLabel = "Continue", continueProps = {}, busy }) {
   const { key: continueKey, ...continueRest } = continueProps;
   return (
     <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-container-border bg-card px-4 py-3 sm:px-6">
@@ -50,10 +50,16 @@ export function AddEmployeeFooter({ onBack, onSaveDraft, savedAt, continueLabel 
         Back
       </Button>
       <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
-        {savedAt && (
-          <span className="text-xs text-muted-foreground" role="status">
-            Draft saved at {clock(savedAt)}
+        {draftProblem ? (
+          <span className="text-xs text-destructive" role="alert">
+            {draftProblem}
           </span>
+        ) : (
+          savedAt && (
+            <span className="text-xs text-muted-foreground" role="status">
+              Draft saved at {clock(savedAt)}
+            </span>
+          )
         )}
         <Button type="button" variant="outline" className="bg-white font-semibold text-primary" onClick={onSaveDraft}>
           <Save className="me-2 h-4 w-4" aria-hidden="true" />

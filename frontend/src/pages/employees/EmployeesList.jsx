@@ -61,6 +61,7 @@ import EmployeeAvatar from "./EmployeePhoto";
 import { can } from "@/lib/access";
 import useDataset from "@/lib/api/useDataset";
 import { useSavedFilters } from "@/lib/preferences";
+import WorkflowModal from "@/components/shared/WorkflowModal";
 
 /** A fact with its heading beside it, where the pair fits on one line. */
 /**
@@ -368,7 +369,6 @@ export default function EmployeesList({ adding = false }) {
   // Add Employee: whether it holds unsaved entries, and the question asked
   // before closing it then.
   const [addDirty, setAddDirty] = useState(false);
-  const [confirmClose, setConfirmClose] = useState(false);
   // The window open on one employee - { kind: "salary" | "leave" |
   // "documents", id } - or null. A window over the table, never a page of
   // its own, so closing it leaves the table exactly where it was.
@@ -892,57 +892,22 @@ export default function EmployeesList({ adding = false }) {
           draft asks first. The window keeps its size: the head and the steps
           fixed at the top, the footer at the foot, the step between them the
           one part that scrolls (EmployeeForm draws all three). */}
-      <Dialog
+      {/* Add Employee, in SADEED's Large Workflow Modal: the list stays
+          behind it, where it was; a stray click outside does not close it;
+          closing it - or refreshing, Back, a link - with something entered
+          and not saved as a draft asks first. EmployeeForm draws the steps
+          and the footer, and the step between them is what scrolls. */}
+      <WorkflowModal
         open={adding}
-        onOpenChange={(open) => {
-          if (open) return;
-          if (addDirty) setConfirmClose(true);
-          else navigate("/employees");
-        }}
+        title="Add Employee"
+        dirty={addDirty}
+        canSaveDraft
+        onDiscard={() => setAddDirty(false)}
+        onClose={() => navigate("/employees")}
+        bodyClassName="flex flex-col overflow-hidden p-0"
       >
-        <DialogContent
-          id="add-employee-dialog"
-          aria-describedby={undefined}
-          onInteractOutside={(event) => event.preventDefault()}
-          className="flex h-[94vh] max-h-[94vh] w-[min(1500px,96vw)] max-w-none flex-col gap-0 overflow-hidden bg-background p-0"
-        >
-          <DialogHeader className="shrink-0">
-            <DialogTitle>Add Employee</DialogTitle>
-          </DialogHeader>
-          {adding && <EmployeeForm onDirtyChange={setAddDirty} />}
-        </DialogContent>
-      </Dialog>
-
-      {/* Closing Add Employee with unsaved entries: said, and asked. */}
-      <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
-        <DialogContent className="max-w-md p-0" aria-describedby={undefined}>
-          <DialogHeader>
-            <DialogTitle>Discard unsaved changes?</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-5 px-6 pb-6">
-            <p className="text-sm text-primary/80">
-              You have entered information that has not been saved. If you close
-              now, it will be lost. Use Save Draft to keep it.
-            </p>
-            <div className="flex justify-end gap-3">
-              <Button type="button" variant="outline" onClick={() => setConfirmClose(false)}>
-                Keep Editing
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => {
-                  setConfirmClose(false);
-                  setAddDirty(false);
-                  navigate("/employees");
-                }}
-              >
-                Discard &amp; Close
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+        <EmployeeForm onDirtyChange={setAddDirty} />
+      </WorkflowModal>
 
       <SalaryView employee={viewing} open={openView?.kind === "salary"} onOpenChange={closeView} />
       <LeaveView employee={viewing} open={openView?.kind === "leave"} onOpenChange={closeView} />

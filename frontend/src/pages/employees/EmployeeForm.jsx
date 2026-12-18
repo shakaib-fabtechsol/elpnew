@@ -220,6 +220,7 @@ import { employeesApi } from "@/lib/api/modules/employees";
 import { documentsApi, paperImageUrl, viewDocument } from "@/lib/api/modules/documents";
 import { attempt, fieldLabel, notify, notifyError } from "@/lib/api/notice";
 import { upsert } from "@/lib/api/store";
+import { deleteDraft, loadDraft, saveDraft } from "@/lib/drafts";
 
 /**
  * The employee record, section by section.
@@ -1522,13 +1523,13 @@ export default function EmployeeForm({ self, onDirtyChange }) {
   }, [intake.docs, record?.id, isAdding]);
 
   /*
-   * The draft of a new employee, kept in this browser only when Save Draft
-   * is pressed (SADEED's rule: nothing typed is kept otherwise - leaving the
-   * page or closing the browser lets it go). Read back when Add Employee is
-   * opened again; Cancel and Create Employee clear it. Uploaded files are
-   * not kept in it: a browser cannot hold them.
+   * The draft of a new employee, kept on the server under the person adding
+   * them when Save Draft is pressed (Part I 6.2: never automatically), so it
+   * is there after signing out or on another device. Read back when Add
+   * Employee is opened again; Cancel and Create Employee clear it. Uploaded
+   * files are not kept in it.
    */
-  const DRAFT_KEY = "sadeed:add-employee-draft";
+  const DRAFT_KEY = "add-employee";
   // What the window opened with, and what the last draft held: the two
   // states closing it would lose nothing from.
   const openedWith = useRef(null);
@@ -1536,25 +1537,25 @@ export default function EmployeeForm({ self, onDirtyChange }) {
   const [draftKept, setDraftKept] = useState(null);
   const [draftSavedAt, setDraftSavedAt] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
-  const writeDraft = () => {
+  const [draftProblem, setDraftProblem] = useState("");
+  const writeDraft = async () => {
+    setDraftProblem("");
     try {
-      localStorage.setItem(
-        DRAFT_KEY,
-        JSON.stringify({ formData, saved, savedSteps, step, at: Date.now() })
-      );
+      await saveDraft(DRAFT_KEY, { formData, saved, savedSteps, step, at: Date.now() }, "New employee");
       setDraftKept(JSON.stringify(formData));
       setDraftSavedAt(new Date());
-    } catch {
-      // Storage full or blocked: the page still works, only unkept.
+    } catch (error) {
+      setDraftProblem(error?.message || "The draft could not be saved. Check the connection and try again.");
     }
   };
-  const clearDraft = () => localStorage.removeItem(DRAFT_KEY);
+  const clearDraft = () => deleteDraft(DRAFT_KEY);
   // Read back once, on opening Add Employee.
   useEffect(() => {
-    if (!isAdding) return;
-    try {
-      const kept = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-      if (!kept?.formData) return;
+    if (!isAdding) return undefined;
+    let live = true;
+    loadDraft(DRAFT_KEY).then((draft) => {
+      const kept = draft?.payload;
+      if (!live || !kept?.formData) return;
       // Opened with: so it counts as nothing changed until it is changed.
       const restored = { ...JSON.parse(openedWith.current), ...kept.formData };
       setFormData(restored);
@@ -1562,11 +1563,12 @@ export default function EmployeeForm({ self, onDirtyChange }) {
       setSaved(kept.saved || {});
       setSavedSteps(kept.savedSteps || []);
       if (ADD_STEPS.some((one) => one.key === kept.step)) setStep(kept.step);
-      setDraftSavedAt(new Date(kept.at));
+      setDraftSavedAt(new Date(draft.savedAt || kept.at));
       setDraftRestored(true);
-    } catch {
-      clearDraft();
-    }
+    });
+    return () => {
+      live = false;
+    };
   }, [isAdding]);
   /*
    * Changed since opening, or since the last Save Draft: what closing the
@@ -2525,6 +2527,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
       onBack={previousStep ? () => setStep(previousStep.key) : undefined}
       onSaveDraft={writeDraft}
       savedAt={draftSavedAt}
+      draftProblem={draftProblem}
       busy={saving}
       // The last step's Continue creates the employee.
       continueLabel={lastStep ? "Create Employee" : "Continue"}

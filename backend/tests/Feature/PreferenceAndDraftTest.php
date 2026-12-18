@@ -28,8 +28,13 @@ class PreferenceAndDraftTest extends ApiTestCase
     public function test_a_draft_is_saved_read_and_discarded_by_its_author_only(): void
     {
         $this->as('aisha')->putJson($this->api('drafts'), [
-            'key' => 'request:advance', 'label' => 'Salary Advance', 'payload' => ['amount' => 300, 'reason' => 'School fees'],
+            'key' => 'request:advance', 'label' => 'Salary Advance', 'payload' => ['amount' => 300, 'reason' => 'School fees', 'note' => '', 'name' => ' Aisha '],
         ])->assertOk()->assertJsonPath('data.payload.amount', 300);
+
+        // Blank and spaced text come back exactly as typed, not as null or trimmed.
+        $this->as('aisha')->getJson($this->api('drafts/one?key=request:advance'))
+            ->assertJsonPath('data.payload.note', '')
+            ->assertJsonPath('data.payload.name', ' Aisha ');
 
         $this->as('aisha')->getJson($this->api('drafts/one?key=request:advance'))->assertJsonPath('data.label', 'Salary Advance');
         $this->as('admin')->getJson($this->api('drafts/one?key=request:advance'))->assertJsonPath('data', null);

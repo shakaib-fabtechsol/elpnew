@@ -27,6 +27,8 @@ class PreferenceController extends Controller
             'key' => ['required', 'string', 'max:190'],
             'value' => ['present', 'nullable'],
         ]);
+        // Kept exactly as sent (see DraftController::update).
+        $data['value'] = array_key_exists('value', $raw = json_decode($request->getContent(), true) ?? []) ? $raw['value'] : $data['value'];
         $where = ['user_id' => $request->user()->id, 'key' => $data['key']];
 
         if ($data['value'] === null || $data['value'] === []) {
