@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\PreferenceController;
 use App\Http\Controllers\Api\ProfileHistoryController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
+use App\Http\Controllers\Api\SalaryMethodController;
 use App\Http\Controllers\Api\SalaryPaymentController;
 use App\Http\Controllers\Api\SmartAddController;
 use App\Http\Controllers\Api\SupplierController;
@@ -128,6 +129,10 @@ Route::prefix('v1')->group(function () {
         Route::post('employees/papers/read', EmployeePaperController::class)->middleware('throttle:40,1');
         Route::apiResource('employees', EmployeeController::class);
         Route::get('employees/{employee}/history', [ProfileHistoryController::class, 'employee']);
+        Route::get('employees/{employee}/salary-method', [SalaryMethodController::class, 'show']);
+        Route::post('employees/{employee}/salary-method', [SalaryMethodController::class, 'update']);
+        Route::post('employees/{employee}/salary-method/approve', [SalaryMethodController::class, 'approve']);
+        Route::get('employees/{employee}/salary-method/document', [SalaryMethodController::class, 'document']);
         Route::get('employees/{employee}/requests-overview', [EmployeeController::class, 'requestsOverview']);
         Route::get('employees/{employee}/leave-balance', [LeaveController::class, 'balance']);
 

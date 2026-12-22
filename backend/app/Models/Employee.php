@@ -40,7 +40,7 @@ class Employee extends Model
             'contract_start_date', 'training_start', 'training_end', 'salary_effective_date', 'sp_registration_date',
         ], 'date:Y-m-d');
 
-        return [...$money, ...$dates, 'social_protection' => 'boolean', 'paid' => 'boolean', 'languages' => 'array', 'annual_leave_days' => 'integer'];
+        return [...$money, ...$dates, 'social_protection' => 'boolean', 'paid' => 'boolean', 'languages' => 'array', 'annual_leave_days' => 'integer', 'salary_method_approved_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -57,12 +57,32 @@ class Employee extends Model
         // that is already there - worked out earlier or typed by hand - is
         // never replaced here, whatever happens to the full name.
         static::saving(function (Employee $employee): void {
+            // A new payment method needs approving afresh (Part V 19.2).
+            if ($employee->exists && $employee->isDirty('salary_payment_method')) {
+                $employee->salary_method_approved_by = null;
+                $employee->salary_method_approved_at = null;
+            }
             foreach (['short_name' => 'name', 'short_name_ar' => 'name_ar'] as $short => $full) {
                 if (blank($employee->getAttributes()[$short] ?? null) && filled($employee->getAttributes()[$full] ?? null)) {
                     $employee->{$short} = ShortName::unique($employee->{$full}, $short, $employee->id);
                 }
             }
         });
+    }
+
+    /**
+     * Paid outside the bank (cash or cheque) - never WPS-compliant - and
+     * whether that has the reason, the document and the approval it needs
+     * (Part V 19.2).
+     */
+    public function paidOutsideBank(): bool
+    {
+        return ($this->salary_payment_method ?? 'Bank Transfer') !== 'Bank Transfer';
+    }
+
+    public function outsideBankApproved(): bool
+    {
+        return filled($this->salary_method_reason) && filled($this->salary_method_document) && $this->salary_method_approved_at !== null;
     }
 
     /** The name lists, requests and approvals show; the full one where none was set. */

@@ -166,6 +166,7 @@ import MyRequests from "./sections/MyRequests";
 import { can } from "@/lib/access";
 import PaperDownload from "@/components/shared/PaperDownload";
 import SystemPermissionsSection from "./sections/SystemPermissionsSection";
+import SalaryMethodPanel from "./sections/SalaryMethodPanel";
 import ChangeHistory from "@/components/shared/ChangeHistory";
 import { createdRequest } from "@/lib/api/modules/unified";
 import GeneralRequestSection from "./sections/GeneralRequestSection";
@@ -4239,6 +4240,14 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                           onChange={(value) => set("salaryPaymentMethod", value)}
                           options={SALARY_PAYMENT_METHODS}
                         />
+                        {/* Cash or cheque: the reason, the document and the approval (Part V 19.2). */}
+                        {isEditMode && record?.id && (
+                          <SalaryMethodPanel
+                            employeeId={record.id}
+                            savedMethod={record.salaryPaymentMethod || "Bank Transfer"}
+                            chosenMethod={formData.salaryPaymentMethod || "Bank Transfer"}
+                          />
+                        )}
                       </div>
                     </SectionCard>
                     )}

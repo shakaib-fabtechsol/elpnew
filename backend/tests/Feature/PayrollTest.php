@@ -368,4 +368,41 @@ class PayrollTest extends ApiTestCase
         $after = $this->month('accounts');
         $this->assertSame(['Reconciled'], collect($after['lines'])->pluck('bankStatus')->unique()->values()->all());
     }
+
+    public function test_a_salary_paid_in_cash_needs_a_reason_a_document_and_approval_and_is_outside_wps(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $employee = Employee::find(3);
+        $employee->update(['salary_payment_method' => 'Cash']);
+
+        // Without the approval the payroll cannot be approved.
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $checks = collect($this->month('accounts')['checks'])->where('kind', 'method');
+        $this->assertSame('error', $checks->firstWhere('employeeId', 3)['level']);
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertUnprocessable();
+        $this->as('admin')->postJson($this->api('payroll/return'), ['month' => '2026-10', 'reason' => 'Cash salary not approved'])->assertOk();
+
+        // The reason and the document, then the approval.
+        $this->as('admin')->postJson($this->api('employees/3/salary-method/approve'))->assertUnprocessable();
+        $this->as('admin')->post($this->api('employees/3/salary-method'), ['reason' => 'No bank account yet'], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('document');
+        $this->as('admin')->post($this->api('employees/3/salary-method'), [
+            'reason' => 'No bank account yet',
+            'document' => \Illuminate\Http\UploadedFile::fake()->create('letter.pdf', 20, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.approved', false)->assertJsonPath('data.wps', false);
+        $this->as('aisha')->postJson($this->api('employees/3/salary-method/approve'))->assertForbidden();
+        $this->as('admin')->postJson($this->api('employees/3/salary-method/approve'))->assertOk()
+            ->assertJsonPath('data.approved', true)->assertJsonPath('data.approvedBy', fn ($name) => filled($name));
+
+        // Approved: a warning that it is outside WPS, and the payroll goes through.
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->assertSame('warning', collect($this->month('accounts')['checks'])->where('kind', 'method')->firstWhere('employeeId', 3)['level']);
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk();
+
+        // A change of method takes the approval away.
+        $employee->refresh()->update(['salary_payment_method' => 'Check']);
+        $this->assertFalse($employee->refresh()->outsideBankApproved());
+    }
 }

@@ -529,6 +529,14 @@ class PayrollController extends Controller
             if ($employee && ($employee->salary_payment_method ?? 'Bank Transfer') === 'Bank Transfer' && ! $employee->iban && ! $employee->account_number) {
                 $add('error', 'bank', $line, 'No bank account or IBAN on the employee record - the transfer cannot be made.');
             }
+            // Part V 19.2: cash or cheque needs its reason, document and
+            // approval, and is never treated as WPS-compliant.
+            if ($employee && $employee->paidOutsideBank()) {
+                $method = strtolower((string) $employee->salary_payment_method);
+                $employee->outsideBankApproved()
+                    ? $add('warning', 'method', $line, 'Paid by '.$method.' (approved) - outside the Wage Protection System.')
+                    : $add('error', 'method', $line, 'Paid by '.$method.' without an approved justification and supporting document - approve it on the employee record first.');
+            }
             // Part V 14.3: someone who has left is still owed what they earned,
             // so this is for review, not a reason to stop the payroll.
             if ($employee && $employee->status !== 'Active') {
