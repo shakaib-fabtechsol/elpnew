@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 export default function UnsavedChangesDialog({ open, onKeep, onDiscard, leaving = false, canSaveDraft = false }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onKeep()}>
-      <DialogContent className="max-w-md p-0" hideClose>
+      <DialogContent className="max-w-md p-0" hideClose guard={false}>
         <DialogHeader>
           <DialogTitle>Discard unsaved changes?</DialogTitle>
           <DialogDescription className="sr-only">Unsaved information will be lost.</DialogDescription>

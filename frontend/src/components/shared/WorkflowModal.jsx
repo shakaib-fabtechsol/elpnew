@@ -118,6 +118,7 @@ export default function WorkflowModal({
     <WorkflowModalContext.Provider value={context}>
       <Dialog open={open} onOpenChange={(next) => !next && requestClose()}>
         <DialogContent
+          guard={false}
           {...contentProps}
           onInteractOutside={(event) => event.preventDefault()}
           onInput={touch}
