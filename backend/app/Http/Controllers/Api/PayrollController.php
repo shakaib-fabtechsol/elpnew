@@ -94,11 +94,18 @@ class PayrollController extends Controller
     {
         Gate::authorize('permission', 'salaries.approve');
         $payroll = $this->find($request);
-        if (! in_array($payroll->status, [Payroll::DRAFT, Payroll::PENDING], true)) {
-            throw ValidationException::withMessages(['month' => 'Only a payroll waiting for approval can be approved; this one is '.strtolower($payroll->status).'.']);
+        // Prepared, submitted, then approved: a draft goes through Submit first.
+        if ($payroll->status !== Payroll::PENDING) {
+            throw ValidationException::withMessages(['month' => 'Only a payroll submitted for approval can be approved; this one is '.strtolower($payroll->status).'.']);
         }
         if (! $payroll->lines()->exists()) {
             throw ValidationException::withMessages(['month' => 'There is nobody in this payroll to approve.']);
+        }
+        // Part V 14.1: critical errors stop approval; warnings are for review only.
+        $errors = $this->criticalErrors($payroll);
+        if ($errors) {
+            $first = array_slice(array_map(fn ($e) => $e['name'].': '.$e['text'], $errors), 0, 3);
+            throw ValidationException::withMessages(['month' => count($errors).' critical error(s) in Payroll Checks must be fixed before approval - return the payroll so they can be corrected. '.implode(' ', $first)]);
         }
 
         $payroll->fill(['status' => Payroll::APPROVED, 'approved_at' => now(), 'approved_by' => $request->user()->id, 'returned_at' => null, 'returned_by' => null, 'return_reason' => null]);
@@ -471,6 +478,22 @@ class PayrollController extends Controller
     /* ---------------------------------------------------- checks & comparison */
 
     /**
+     * The critical errors on every salary this payroll would pay, whoever is
+     * looking: what stops approval.
+     *
+     * @return list<array{level:string, kind:string, employeeId:int, name:string, text:string}>
+     */
+    private function criticalErrors(Payroll $payroll): array
+    {
+        $lines = PayrollLine::where('payroll_id', $payroll->id)
+            ->with(['separateSalary', 'salaryPayment', 'bankAccount', 'holder'])->get()
+            ->map(fn (PayrollLine $line) => [...self::shapeLine($line), 'previousNet' => null, 'netChange' => null, 'changeReasons' => []])
+            ->filter(fn (array $line) => ! $line['separateSalary']);
+
+        return array_values(array_filter($this->checks($lines), fn ($check) => $check['level'] === 'error'));
+    }
+
+    /**
      * What should be looked at before the payroll is approved and paid:
      * missing bank details, people who have left, deductions that are
      * unusually large, nothing (or less than nothing) to pay, a salary
@@ -490,13 +513,17 @@ class PayrollController extends Controller
             if ($employee && ($employee->salary_payment_method ?? 'Bank Transfer') === 'Bank Transfer' && ! $employee->iban && ! $employee->account_number) {
                 $add('error', 'bank', $line, 'No bank account or IBAN on the employee record - the transfer cannot be made.');
             }
+            // Part V 14.3: someone who has left is still owed what they earned,
+            // so this is for review, not a reason to stop the payroll.
             if ($employee && $employee->status !== 'Active') {
-                $add('error', 'terminated', $line, 'The employee is '.strtolower((string) $employee->status).' - check they should be paid this month.');
+                $add('warning', 'terminated', $line, 'The employee is '.strtolower((string) $employee->status).' - check they should be paid this month.');
             } elseif (! empty($line['details']['leftInMonth'])) {
                 $add('warning', 'terminated', $line, 'Leaves during the month - paid for '.$line['daysWorked'].' of '.$line['daysInMonth'].' days.');
             }
-            if ($line['net'] <= 0) {
-                $add('error', 'net', $line, 'Net pay is '.number_format($line['net'], 3).' OMR - nothing to transfer.');
+            if ($line['net'] < 0) {
+                $add('error', 'net', $line, 'Net pay is '.number_format($line['net'], 3).' OMR - deductions are more than the pay.');
+            } elseif ($line['net'] == 0) {
+                $add('warning', 'net', $line, 'Net pay is 0.000 OMR - nothing to transfer this month.');
             } elseif ($line['gross'] > 0 && $line['deductions'] > $line['gross'] * 0.5) {
                 $add('warning', 'deductions', $line, 'Deductions are '.round($line['deductions'] / $line['gross'] * 100).'% of gross pay.');
             }

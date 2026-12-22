@@ -131,6 +131,10 @@ class PayrollTest extends ApiTestCase
         $this->assertEqualsWithDelta(802, $this->line($this->month(), 4)['gross'], 0.001);
 
         $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertUnprocessable();
+        // A draft is submitted before it is approved.
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertUnprocessable()
+            ->assertJsonPath('errors.month.0', 'Only a payroll submitted for approval can be approved; this one is draft.');
+        $this->as('admin')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
         $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()
             ->assertJsonPath('data.status', 'Approved')->assertJsonPath('data.approvedAt', fn ($at) => filled($at));
 
@@ -165,9 +169,29 @@ class PayrollTest extends ApiTestCase
         $this->assertSame('SAL-006', $line['separateSalary']['reference']);
 
         $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-09'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/submit'), ['month' => '2026-09'])->assertOk();
         $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-09'])->assertOk();
         $this->as('admin')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-09', 'paidOn' => '2026-09-30']))->assertOk();
         $this->assertSame(1, SalaryPayment::where('employee_id', 1)->where('year', 2026)->where('month', 9)->count());
+    }
+
+    public function test_critical_errors_stop_approval_and_warnings_do_not(): void
+    {
+        // Part V 14.1. Nowhere to send one salary: a critical error.
+        $employee = Employee::find(4);
+        $bank = ['iban' => $employee->iban, 'account_number' => $employee->account_number];
+        $employee->update(['salary_payment_method' => 'Bank Transfer', 'iban' => null, 'account_number' => null]);
+
+        $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $message = $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertUnprocessable()->json('errors.month.0');
+        $this->assertStringStartsWith('1 critical error(s) in Payroll Checks must be fixed before approval', $message);
+        $this->assertStringContainsString($employee->fresh()->name ?? '', $message);
+
+        // Fixed on the record, it goes through; someone who has left (14.3) is only a warning.
+        $employee->update($bank);
+        Employee::find(5)?->update(['status' => 'Terminated']);
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()->assertJsonPath('data.status', 'Approved');
     }
 
     public function test_payroll_permissions(): void
@@ -179,6 +203,7 @@ class PayrollTest extends ApiTestCase
         // Accounting views, calculates and pays, but does not approve.
         $this->as('accounts')->getJson($this->api('payroll?month=2026-10'))->assertOk();
         $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
         $this->as('accounts')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertForbidden();
 
         // Management approves.

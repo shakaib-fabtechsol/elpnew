@@ -454,6 +454,7 @@ export default function PayrollPage() {
   const loading = payroll.status === "loading";
   const label = MONTHS[Number(month.slice(5, 7)) - 1] + " " + month.slice(0, 4);
   const checks = data?.checks || [];
+  const criticalErrors = checks.filter((c) => c.level === "error");
 
   return (
     <div className="space-y-4">
@@ -616,18 +617,31 @@ export default function PayrollPage() {
                   The payroll goes to management for approval, and they are notified to review it.
                   {checks.some((c) => c.level === "error") && (
                     <span className="mt-3 block rounded-lg bg-red-50 px-3 py-2 text-red-800">
-                      {checks.filter((c) => c.level === "error").length} issue(s) in Payroll Checks should be looked at first.
+                      {checks.filter((c) => c.level === "error").length} critical error(s) in Payroll Checks - it cannot be approved until they are fixed.
                     </span>
                   )}
                   <SummaryLine data={data} />
                 </>
               )}
-              {confirm === "approve" && (
-                <>
-                  Approving locks the figures and records your name, the date and the time. Any amendment before payment needs approval again.
-                  <SummaryLine data={data} />
-                </>
-              )}
+              {confirm === "approve" &&
+                (criticalErrors.length ? (
+                  // Part V 14.1: critical errors stop approval; warnings do not.
+                  <span className="block rounded-lg bg-red-50 px-3 py-2 text-red-800">
+                    {criticalErrors.length} critical error(s) must be fixed before this payroll can be approved. Return it so they can be corrected.
+                    <span className="mt-2 block space-y-1">
+                      {criticalErrors.slice(0, 5).map((c, i) => (
+                        <span key={i} className="block">
+                          <strong>{c.name}:</strong> {c.text}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                ) : (
+                  <>
+                    Approving locks the figures and records your name, the date and the time. Any amendment before payment needs approval again.
+                    <SummaryLine data={data} />
+                  </>
+                ))}
               {confirm === "return" && "The payroll goes back to draft for revision. Say what needs to change - the accountant is notified."}
               {confirm === "reopen" && "The payroll goes back to draft so it can be amended and recalculated. It has to be approved again before it is paid."}
               {confirm === "hold" &&
@@ -650,7 +664,11 @@ export default function PayrollPage() {
               <Button variant="cancel" onClick={() => setConfirm(null)} disabled={busy}>
                 Cancel
               </Button>
-              <Button variant={confirm === "return" || confirm === "hold" ? "destructive" : "navy"} onClick={() => run()} disabled={busy}>
+              <Button
+                variant={confirm === "return" || confirm === "hold" ? "destructive" : "navy"}
+                onClick={() => run()}
+                disabled={busy || (confirm === "approve" && criticalErrors.length > 0)}
+              >
                 {
                   {
                     calculate: status === "Draft" ? "Recalculate" : "Calculate",

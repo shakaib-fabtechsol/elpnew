@@ -41,6 +41,7 @@ class ProfileHistoryTest extends ApiTestCase
     public function test_an_approved_payroll_and_a_paid_salary_keep_what_they_said(): void
     {
         $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
         $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk();
         $before = $this->payrollLine(4);
         $employee = Employee::findOrFail(4);
