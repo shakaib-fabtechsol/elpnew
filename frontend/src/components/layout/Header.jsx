@@ -247,23 +247,17 @@ export default function Header() {
             SADEED logo is kept small so the firm's own identity leads; it is
             still the way back to the Dashboard. */}
         <Link to="/" className="flex shrink-0 items-center" title="Dashboard">
-          <Logo light className="h-[60px] w-[112px]" />
+          <Logo light className="h-[60px] w-[84px]" />
         </Link>
 
         {/* The firm's logo, shown whole on a white tile so a dark logo still
-            reads on the navy bar, then its display name. The name is the first
-            thing to go when the row runs short: it shows below 1280px (where
-            the modules sit in the menu button) and again from 1536px, and is
-            hidden beside the full module menu at 1280-1535px. With no logo
-            the group, and its divider, go with the name. */}
-        <div
-          className={cn(
-            "ms-3 flex min-w-0 items-center gap-3 border-s border-white/25 ps-3",
-            !firmLogo && "hidden lg:flex xl:hidden 2xl:flex"
-          )}
-        >
+            reads on the navy bar, then its display name - both larger than
+            SADEED's mark, so the firm leads (Part II 16-b). Beside the full
+            module menu (1280-1535px) the name is a little smaller and cut
+            short with its full text on hover; below 1024px it gives way. */}
+        <div className="ms-3 flex min-w-0 items-center gap-3 border-s border-white/25 ps-3">
           {firmLogo && (
-            <span className="flex h-11 max-w-[96px] shrink-0 items-center justify-center rounded-md bg-white px-1.5 py-1">
+            <span className="flex h-12 max-w-[120px] shrink-0 items-center justify-center rounded-md bg-white px-1.5 py-1">
               <img src={firmLogo} alt={firmName ? firmName + " logo" : "Firm logo"} className="max-h-full max-w-full object-contain" />
             </span>
           )}
@@ -271,7 +265,7 @@ export default function Header() {
             <span
               dir="auto"
               title={firmName}
-              className="hidden max-w-[220px] truncate text-[16px]/[20px] font-semibold text-white lg:block xl:hidden 2xl:block"
+              className="hidden max-w-[220px] truncate text-[16px]/[20px] font-semibold text-white lg:block xl:max-w-[150px] xl:text-[15px] 2xl:max-w-[220px] 2xl:text-[16px]"
             >
               {firmName}
             </span>
@@ -284,7 +278,7 @@ export default function Header() {
         {/* From 1280px: below it the modules, Create, search, alerts and the
             user do not all fit on one row (a 1024px tablet or small laptop),
             so the menu button holds the modules instead (Part I 1.1). */}
-        <nav aria-label="Modules" className="ms-6 hidden items-center gap-2 xl:flex">
+        <nav aria-label="Modules" className="ms-4 hidden items-center gap-1 xl:flex 2xl:ms-6 2xl:gap-2">
           {navModules.map((module) => {
             const active = place?.module === module;
             return (
@@ -296,7 +290,7 @@ export default function Header() {
                 to={module.tabs[0].path}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center gap-2.5 whitespace-nowrap rounded-lg px-4 text-[16px]/[20px] font-semibold transition-colors",
+                  "inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[16px]/[20px] font-semibold transition-colors 2xl:gap-2.5 2xl:px-4",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   active ? "bg-[#506780] text-white" : "text-white hover:bg-white/10"
                 )}
