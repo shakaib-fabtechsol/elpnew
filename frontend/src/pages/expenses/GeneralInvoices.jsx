@@ -42,7 +42,11 @@ import {
   Percent,
   Calculator,
   ClipboardList,
+  UserCheck,
+  ShieldCheck,
+  Gavel,
 } from "lucide-react";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/shared/panels";
 import { useExpenses } from "@/lib/expenses/context";
@@ -280,35 +284,6 @@ function InfoRow({ children }) {
   );
 }
 
-/**
- * What is waiting at one stage of the route.
- *
- * The count is the headline because it is the queue length; the amount says
- * what the firm is committed to at that stage.
- */
-function StageTile({ label, count, amount, note, active, onClick }) {
-  const Wrapper = onClick ? "button" : "div";
-  return (
-    <Wrapper
-      type={onClick ? "button" : undefined}
-      onClick={onClick}
-      className={cn(
-        "rounded-lg border bg-card p-4 text-start",
-        onClick && "hover:border-primary/50 hover:bg-muted/40",
-        active && "border-primary ring-1 ring-primary"
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-          {label}
-        </p>
-        <p className="text-lg font-bold text-primary">{count}</p>
-      </div>
-      <p className="mt-1 text-lg font-semibold">{money(amount)}</p>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
-    </Wrapper>
-  );
-}
 /**
  * The accountant's decision on a request, taken on the request itself.
  *
@@ -873,35 +848,40 @@ export default function GeneralInvoices({ partnersOnly = false }) {
       </div>
 
       {/* What is waiting at each stage of the route */}
-      <div className="form-grid form-grid-3">
+      {/* The shared summary cards (Part I 1.2-1.3): the queue at each step -
+          its length, and what the firm is committed to there. */}
+      <StatCards>
         {/* Nothing on the partners' page waits on the accountant. */}
         {!partnersOnly && (
-          <StageTile
+          <StatCard
+            icon={UserCheck}
+            tone="amber"
             label="Awaiting Accountant Approval"
-            count={awaitingAccountant.length}
-            amount={sumOf(awaitingAccountant)}
+            value={awaitingAccountant.length.toLocaleString("en-US")}
+            note={{ text: money(sumOf(awaitingAccountant)) }}
             active={stage === "accountant"}
-            onClick={() =>
-              setStage(stage === "accountant" ? null : "accountant")
-            }
+            onClick={() => setStage(stage === "accountant" ? null : "accountant")}
           />
         )}
-        <StageTile
+        <StatCard
+          icon={ShieldCheck}
+          tone="blue"
           label="Awaiting Finance Manager Approval"
-          count={awaitingFinance.length}
-          amount={sumOf(awaitingFinance)}
+          value={awaitingFinance.length.toLocaleString("en-US")}
+          note={{ text: money(sumOf(awaitingFinance)) }}
           active={stage === "finance"}
           onClick={() => setStage(stage === "finance" ? null : "finance")}
         />
         {/* Court fees are raised against a case file, so they are counted here
-            and listed with the case once that table is designed. */}
-        <StageTile
+            and listed with the case. */}
+        <StatCard
+          icon={Gavel}
+          tone="slate"
           label="Court Fee Payment Requests"
-          count={courtFeeRequests.length}
-          amount={courtFees}
-          note="Listed with the case file"
+          value={courtFeeRequests.length.toLocaleString("en-US")}
+          note={{ text: <>{money(courtFees)} · listed with the case file</> }}
         />
-      </div>
+      </StatCards>
 
       {/* ------------------------------------------------------- invoices */}
       <div className="space-y-4">
