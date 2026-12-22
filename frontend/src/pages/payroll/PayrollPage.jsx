@@ -808,6 +808,7 @@ function Comparison({ data, rows }) {
   const items = [
     ["Employees", now.employees, prev.employees, false],
     ["Gross", now.gross, prev.gross, true],
+    ["Allowances", now.allowances, prev.allowances, true],
     ["Deductions", now.deductions, prev.deductions, true],
     ["Net Pay", now.net, prev.net, true],
   ];
@@ -820,7 +821,7 @@ function Comparison({ data, rows }) {
         {prev.exists && <span className="text-xs text-muted-foreground">{changed} employee(s) with a different net pay</span>}
       </div>
       {prev.exists ? (
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {items.map(([name, a, b, isMoney]) => {
             const diff = Number(a) - Number(b);
             return (
@@ -836,6 +837,12 @@ function Comparison({ data, rows }) {
         </dl>
       ) : (
         <p className="text-sm text-muted-foreground">There is no saved payroll for {prev.label} to compare with.</p>
+      )}
+      {prev.exists && (prev.joined?.length > 0 || prev.left?.length > 0) && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {prev.joined?.length > 0 && <>New this month: <span className="text-primary">{prev.joined.join(", ")}</span>. </>}
+          {prev.left?.length > 0 && <>Not in this month: <span className="text-primary">{prev.left.join(", ")}</span>.</>}
+        </p>
       )}
     </section>
   );

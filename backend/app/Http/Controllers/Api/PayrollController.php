@@ -371,6 +371,9 @@ class PayrollController extends Controller
         $lines = $lines->map(function (array $line) use ($previous) {
             $before = $previous['lines'][$line['employeeId']] ?? null;
             $line['previousNet'] = $before['net'] ?? null;
+            $line['previousGross'] = $before['gross'] ?? null;
+            $line['previousAllowances'] = $before['allowances'] ?? null;
+            $line['previousDeductions'] = $before['deductions'] ?? null;
             $line['netChange'] = $before ? round($line['net'] - $before['net'], 3) : null;
             $line['changeReasons'] = $before ? self::changeReasons($line, $before) : ($previous['exists'] ? ['New in this payroll'] : []);
 
@@ -404,7 +407,11 @@ class PayrollController extends Controller
                 'exists' => $previous['exists'],
                 'employees' => $previous['employees'],
                 'gross' => $previous['gross'],
+                'allowances' => $previous['allowances'],
                 'deductions' => $previous['deductions'],
+                // Who came and went between the two months (Part V 15.1).
+                'joined' => $lines->filter(fn ($line) => $previous['exists'] && ! isset($previous['lines'][$line['employeeId']]))->pluck('name')->values()->all(),
+                'left' => collect($previous['lines'])->reject(fn ($before, $id) => $lines->contains('employeeId', $id))->pluck('name')->values()->all(),
                 'net' => $previous['net'],
             ],
             'month' => $month,
@@ -586,9 +593,11 @@ class PayrollController extends Controller
             'exists' => (bool) $payroll,
             'employees' => $lines->count(),
             'gross' => round((float) $lines->sum('gross'), 3),
+            'allowances' => round((float) $lines->sum('allowances'), 3),
             'deductions' => round((float) $lines->sum('deductions'), 3),
             'net' => round((float) $lines->sum('net'), 3),
             'lines' => $lines->mapWithKeys(fn (PayrollLine $line) => [$line->employee_id => [
+                'name' => $line->name,
                 'net' => (float) $line->net, 'gross' => (float) $line->gross, 'basic' => (float) $line->basic,
                 'allowances' => (float) $line->allowances, 'deductions' => (float) $line->deductions, 'daysWorked' => $line->days_worked,
                 'loan' => (float) $line->loan, 'advance' => (float) $line->advance, 'penalties' => (float) $line->penalties,
@@ -602,23 +611,27 @@ class PayrollController extends Controller
     {
         $why = [];
         $moved = fn (float $now, float $then) => abs($now - $then) >= 0.001;
+        // Each reason carries its figures, last month's then this month's (Part V 15.1).
+        $from = fn (string $what, float $then, float $now) => $what.' '.number_format($then, 3).' → '.number_format($now, 3);
         if ($moved($line['basic'], $before['basic'])) {
-            $why[] = $line['daysWorked'] !== $before['daysWorked'] ? 'days paid '.$before['daysWorked'].' → '.$line['daysWorked'] : 'basic salary changed';
+            $why[] = $line['daysWorked'] !== $before['daysWorked']
+                ? 'days paid '.$before['daysWorked'].' → '.$line['daysWorked']
+                : $from('basic salary', $before['basic'], $line['basic']);
         }
         if ($moved($line['allowances'], $before['allowances'])) {
-            $why[] = 'allowances changed';
+            $why[] = $from('allowances', $before['allowances'], $line['allowances']);
         }
         if ($moved($line['loan'], $before['loan'])) {
-            $why[] = 'loan installment';
+            $why[] = $from('loan installment', $before['loan'], $line['loan']);
         }
         if ($moved($line['advance'], $before['advance'])) {
-            $why[] = 'salary advance';
+            $why[] = $from('salary advance', $before['advance'], $line['advance']);
         }
         if ($moved($line['penalties'], $before['penalties'])) {
-            $why[] = 'penalties';
+            $why[] = $from('penalties', $before['penalties'], $line['penalties']);
         }
         if ($moved($line['sickLeave'] + $line['unpaidLeave'], $before['leave'])) {
-            $why[] = 'leave deductions';
+            $why[] = $from('leave deductions', $before['leave'], $line['sickLeave'] + $line['unpaidLeave']);
         }
 
         return $why;

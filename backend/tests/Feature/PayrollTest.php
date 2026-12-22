@@ -303,4 +303,30 @@ class PayrollTest extends ApiTestCase
         $this->as('accounts')->postJson($this->api('payroll/hold'), ['month' => '2026-10', 'lineId' => $line, 'reason' => 'Clearance pending'])->assertOk()
             ->assertJsonPath('data.payment.held', 1);
     }
+
+    public function test_the_month_is_compared_with_the_last_overall_and_for_each_employee(): void
+    {
+        $october = $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk()->json('data');
+
+        // In November one employee's housing goes up by 50, and another has left.
+        $raised = Employee::find(2);
+        $raised->update(['housing' => (float) $raised->housing + 50]);
+        $leaver = Employee::find(collect($october['lines'])->pluck('employeeId')->reject(fn ($id) => $id === 2)->last());
+        $leaver->update(['status' => 'Inactive', 'last_working_date' => '2026-10-31']);
+
+        $november = $this->month('accounts', '2026-11');
+        $this->assertEqualsWithDelta($october['totals']['allowances'], $november['previous']['allowances'], 0.0005);
+        $this->assertSame([$leaver->name], $november['previous']['left']);
+        $this->assertSame([], $november['previous']['joined']);
+
+        $line = $this->line($november, 2);
+        $before = $this->line($october, 2);
+        $this->assertEqualsWithDelta($before['allowances'], $line['previousAllowances'], 0.0005);
+        $this->assertEqualsWithDelta($before['gross'], $line['previousGross'], 0.0005);
+        $this->assertEqualsWithDelta($before['deductions'], $line['previousDeductions'], 0.0005);
+        $this->assertContains(
+            'allowances '.number_format($before['allowances'], 3).' → '.number_format($before['allowances'] + 50, 3),
+            $line['changeReasons'],
+        );
+    }
 }
