@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\RequestEvent;
 use App\Models\SalaryAdvance;
+use App\Models\User;
+use App\Services\RequestWorkflow;
+use Illuminate\Validation\ValidationException;
 
 /** The SADEED workflow end to end, on the salary advance. */
 class SalaryAdvanceWorkflowTest extends ApiTestCase
@@ -48,6 +52,28 @@ class SalaryAdvanceWorkflowTest extends ApiTestCase
             ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.action', 'Amount disbursed')
             ->assertJsonPath('data.2.action', 'Request submitted');
+    }
+
+    public function test_two_clicks_at_once_pay_an_advance_only_once(): void
+    {
+        $id = $this->submit()->assertCreated()->json('data.id');
+        $this->as('admin')->postJson($this->api("salary-advances/$id/decision"), ['decision' => 'full'])->assertOk();
+
+        // Both clicks loaded the advance while it was still Approved.
+        $first = SalaryAdvance::findOrFail($id);
+        $second = SalaryAdvance::findOrFail($id);
+        $workflow = app(RequestWorkflow::class);
+        $accounts = User::where('email', 'accounts@sadeed.om')->firstOrFail();
+        $payment = ['payment_method' => 'Bank Transfer', 'payment_date' => '2026-10-09', 'bank_account' => 'Bank Muscat — 6789', 'payment_reference' => 'TRX-1'];
+
+        $workflow->pay($first, $payment, $accounts);
+        try {
+            $workflow->pay($second, $payment, $accounts);
+            $this->fail('The second payment went through.');
+        } catch (ValidationException $e) {
+            $this->assertSame('This request has already been paid.', $e->errors()['status'][0]);
+        }
+        $this->assertSame(1, RequestEvent::where('subject_type', $first->getMorphClass())->where('subject_id', $id)->where('action', 'Amount disbursed')->count());
     }
 
     public function test_the_purpose_is_optional_and_read_from_the_remarks(): void

@@ -225,10 +225,12 @@ class PaymentRequestController extends Controller
         $account = FirmBankAccount::findOrFail($data['accountId']);
         $reference = trim((string) ($data['reference'] ?? '')) ?: null;
 
-        DB::transaction(function () use ($paymentRequest, $user, $data, $account, $outstanding, $reference, $request) {
+        DB::transaction(function () use ($paymentRequest, $user, $data, $account, $reference, $request) {
+            // A second click finds the request already paid and stops here.
+            $this->lockAt($paymentRequest, ['finance']);
             $this->addPayment($paymentRequest, $user, [
                 'paid_on' => $data['date'],
-                'amount' => $outstanding,
+                'amount' => $paymentRequest->load('payments')->outstanding(),
                 'method' => 'Bank Transfer',
                 'reference' => $reference,
                 'account_id' => $account->id,
@@ -268,9 +270,12 @@ class PaymentRequestController extends Controller
         $account = isset($data['accountId']) ? FirmBankAccount::find($data['accountId']) : null;
 
         DB::transaction(function () use ($paymentRequest, $user, $data, $account) {
+            // What is still owed is read under the lock: two payments at once
+            // can never pay more than the request.
+            $this->lockAt($paymentRequest, ['approved', 'partiallyPaid']);
             $this->addPayment($paymentRequest, $user, [
                 'paid_on' => $data['date'],
-                'amount' => min((float) $data['amount'], $paymentRequest->outstanding()),
+                'amount' => min((float) $data['amount'], $paymentRequest->load('payments')->outstanding()),
                 'method' => $data['method'],
                 'reference' => trim((string) ($data['reference'] ?? '')) ?: null,
                 'account_id' => $account?->id,
@@ -346,7 +351,10 @@ class PaymentRequestController extends Controller
 
     private function move(PaymentRequest $paymentRequest, User $user, string $status, string $action, ?string $reason = null): void
     {
-        DB::transaction(function () use ($paymentRequest, $user, $status, $action, $reason) {
+        $checked = $paymentRequest->status;
+        DB::transaction(function () use ($paymentRequest, $user, $status, $action, $reason, $checked) {
+            // Still at the step it was checked at, or someone else moved it first.
+            $this->lockAt($paymentRequest, [$checked]);
             $from = $paymentRequest->status;
             $paymentRequest->update(['status' => $status]);
             $this->log($paymentRequest, $user, $action, $from, $status, $reason);
@@ -397,6 +405,20 @@ class PaymentRequestController extends Controller
     private function mayRead(User $user, PaymentRequest $paymentRequest): void
     {
         abort_unless(PaymentRequest::query()->visibleTo($user)->whereKey($paymentRequest->id)->exists(), 404);
+    }
+
+    /**
+     * Holds the request's row until the transaction ends and stops unless it
+     * is still at one of these steps: another click may have moved it since
+     * it was loaded.
+     */
+    private function lockAt(PaymentRequest $paymentRequest, array $statuses): void
+    {
+        $status = PaymentRequest::whereKey($paymentRequest->id)->lockForUpdate()->value('status');
+        $paymentRequest->forceFill(['status' => $status])->syncOriginalAttribute('status');
+        if (! in_array($status, $statuses, true)) {
+            $this->notAt($paymentRequest);
+        }
     }
 
     private function notAt(PaymentRequest $paymentRequest): never

@@ -25,6 +25,9 @@ use Illuminate\Validation\ValidationException;
  * - A Returned request goes back to Pending when the employee resubmits it.
  *
  * Every move is written to the request's history in the same transaction.
+ * Each move takes the request's row lock and checks its status again inside
+ * that transaction, so two clicks at once (two approvals, two payments)
+ * cannot both go through: the second finds the move already made.
  */
 final class RequestWorkflow
 {
@@ -41,11 +44,7 @@ final class RequestWorkflow
 
     public function decide(Model $request, Decision $decision, ?float $approvedAmount, ?string $comment, User $by): Model
     {
-        if (! $request->status->awaitsDecision()) {
-            throw ValidationException::withMessages([
-                'decision' => 'This request is '.strtolower($request->status->value).' and cannot be decided again.',
-            ]);
-        }
+        $this->mustAwaitDecision($request);
 
         $requested = $request->requestedAmount();
 
@@ -66,6 +65,8 @@ final class RequestWorkflow
         }
 
         return DB::transaction(function () use ($request, $decision, $approvedAmount, $comment, $by, $requested) {
+            $this->lock($request);
+            $this->mustAwaitDecision($request);
             $from = $request->status;
 
             $request->forceFill([
@@ -103,15 +104,11 @@ final class RequestWorkflow
      */
     public function pay(Model $request, array $payment, User $by): Model
     {
-        if ($request->status !== RequestStatus::Approved) {
-            throw ValidationException::withMessages([
-                'status' => $request->status === RequestStatus::Paid
-                    ? 'This request has already been paid.'
-                    : 'Only an approved request can be paid.',
-            ]);
-        }
+        $this->mustBePayable($request);
 
         return DB::transaction(function () use ($request, $payment, $by) {
+            $this->lock($request);
+            $this->mustBePayable($request);
             $request->forceFill([
                 ...$request->defaultBooking(),
                 ...array_filter($payment, fn ($value) => $value !== null && $value !== ''),
@@ -134,11 +131,11 @@ final class RequestWorkflow
     /** The employee answers a returned request with corrected details. */
     public function resubmit(Model $request, array $changes, User $by): Model
     {
-        if ($request->status !== RequestStatus::Returned) {
-            throw ValidationException::withMessages(['status' => 'Only a returned request can be resubmitted.']);
-        }
+        $this->mustBeReturned($request);
 
         return DB::transaction(function () use ($request, $changes, $by) {
+            $this->lock($request);
+            $this->mustBeReturned($request);
             $request->fill($changes)->forceFill([
                 'status' => RequestStatus::Pending,
                 'decision' => null,
@@ -156,17 +153,62 @@ final class RequestWorkflow
     /** Withdrawn before anyone decided it. */
     public function cancel(Model $request, User $by): Model
     {
-        if (! in_array($request->status, [RequestStatus::Pending, RequestStatus::Returned], true)) {
-            throw ValidationException::withMessages(['status' => 'A request that has been decided cannot be withdrawn.']);
-        }
+        $this->mustBeUndecided($request);
 
         return DB::transaction(function () use ($request, $by) {
+            $this->lock($request);
+            $this->mustBeUndecided($request);
             $from = $request->status;
             $request->forceFill(['status' => RequestStatus::Cancelled])->save();
             $this->log($request, 'Request withdrawn', $from, RequestStatus::Cancelled, $by);
 
             return $request;
         });
+    }
+
+    /**
+     * Holds the request's row until the transaction ends and reads its status
+     * as it stands now, which another click may have changed since the
+     * request was loaded.
+     */
+    private function lock(Model $request): void
+    {
+        $status = $request->newQuery()->whereKey($request->getKey())->lockForUpdate()->value('status');
+        $request->forceFill(['status' => $status])->syncOriginalAttribute('status');
+    }
+
+    private function mustAwaitDecision(Model $request): void
+    {
+        if (! $request->status->awaitsDecision()) {
+            throw ValidationException::withMessages([
+                'decision' => 'This request is '.strtolower($request->status->value).' and cannot be decided again.',
+            ]);
+        }
+    }
+
+    private function mustBePayable(Model $request): void
+    {
+        if ($request->status !== RequestStatus::Approved) {
+            throw ValidationException::withMessages([
+                'status' => $request->status === RequestStatus::Paid
+                    ? 'This request has already been paid.'
+                    : 'Only an approved request can be paid.',
+            ]);
+        }
+    }
+
+    private function mustBeReturned(Model $request): void
+    {
+        if ($request->status !== RequestStatus::Returned) {
+            throw ValidationException::withMessages(['status' => 'Only a returned request can be resubmitted.']);
+        }
+    }
+
+    private function mustBeUndecided(Model $request): void
+    {
+        if (! in_array($request->status, [RequestStatus::Pending, RequestStatus::Returned], true)) {
+            throw ValidationException::withMessages(['status' => 'A request that has been decided cannot be withdrawn.']);
+        }
     }
 
     public function log(Model $subject, string $action, RequestStatus|string|null $from, RequestStatus|string|null $to, ?User $by, ?float $amount = null, ?string $comment = null, ?string $reference = null): RequestEvent

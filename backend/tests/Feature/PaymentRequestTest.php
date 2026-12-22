@@ -157,6 +157,25 @@ class PaymentRequestTest extends ApiTestCase
         $this->as('admin')->get($this->api($data['payments'][0]['documentPath']))->assertOk();
     }
 
+    public function test_a_second_click_on_pay_finds_the_request_already_paid(): void
+    {
+        $id = $this->raise('admin')['id'];
+
+        // Another click pays the request between this one loading it and
+        // writing: the write must see that and add no second payment.
+        $raced = false;
+        PaymentRequest::retrieved(function (PaymentRequest $one) use ($id, &$raced) {
+            if (! $raced && $one->id === $id) {
+                $raced = true;
+                PaymentRequest::whereKey($id)->toBase()->update(['status' => 'paid']);
+            }
+        });
+
+        $this->as('admin')->postJson($this->api("payment-requests/$id/pay"), ['date' => '2026-10-08', 'accountId' => $this->account()])
+            ->assertUnprocessable();
+        $this->assertSame(0, PaymentRequest::findOrFail($id)->payments()->count());
+    }
+
     public function test_return_and_reject_need_a_reason_and_a_returned_request_is_resubmitted(): void
     {
         $id = $this->raise('aisha')['id'];
