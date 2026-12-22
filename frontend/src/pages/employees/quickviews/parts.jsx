@@ -91,7 +91,9 @@ export function SummaryCard({ icon, tone = "blue", label, note, value, status, f
   );
   return (
     <div className={cn("flex min-w-0 items-center gap-4", STAT_CARD, tint.card)}>
-      <Icon className={cn("size-9 shrink-0", tint.icon)} strokeWidth={1.5} aria-hidden="true" />
+      <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl", tint.iconTile)}>
+        <Icon className={cn("size-6", tint.icon)} strokeWidth={1.75} aria-hidden="true" />
+      </span>
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-bold leading-tight text-primary">{label}</p>
         {note && <p className="text-sm text-primary/60">{note}</p>}

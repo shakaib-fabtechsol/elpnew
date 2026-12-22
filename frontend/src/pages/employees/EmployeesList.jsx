@@ -575,7 +575,8 @@ export default function EmployeesList({ adding = false }) {
       // trainee's register.
       key: "lawyers",
       icon: Scale,
-      tone: "purple",
+      // Soft blue, not purple (client, 19 Dec 2026).
+      tone: "blue",
       value: lawyers.length,
       label: "Lawyers",
       tiles: [
@@ -601,7 +602,7 @@ export default function EmployeesList({ adding = false }) {
     {
       key: "documents",
       icon: FileText,
-      tone: "amber",
+      tone: "sky",
       // Papers that need somebody to act: missing, run out, or about to.
       value: missingDocuments + expiredDocuments.length + expiringDocuments.length,
       label: "Documents",

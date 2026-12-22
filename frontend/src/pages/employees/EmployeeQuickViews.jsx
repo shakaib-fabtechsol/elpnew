@@ -360,7 +360,7 @@ function LeaveCard({ icon, tone, title, children, className }) {
   const Icon = icon;
   const tint = tintOf(tone);
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3 rounded-xl border p-4", tint.card, className)}>
+    <div className={cn("stat-card flex min-w-0 flex-col gap-3 p-4", tint.card, className)}>
       <div className="flex items-center gap-3">
         <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", tint.tile)}>
           <Icon className={cn("size-6", tint.icon)} strokeWidth={1.75} aria-hidden="true" />

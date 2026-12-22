@@ -120,7 +120,7 @@ export function StatCard({ label, value, previous, to, icon: Icon, format }) {
           navigate(to);
         }
       }}
-      className={cn("h-full shadow-none", STAT_CARD, STAT_CARD_PRESSABLE, "p-0 focus:outline-none focus:ring-2 focus:ring-ring")}
+      className={cn("h-full", STAT_CARD, STAT_CARD_PRESSABLE, "p-0 focus:outline-none focus:ring-2 focus:ring-ring")}
     >
       <CardContent className="h-full p-4">
         <div className="flex h-full items-start justify-between gap-2">

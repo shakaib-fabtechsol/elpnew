@@ -1076,3 +1076,62 @@ input:autofill[aria-invalid="true"]:focus-visible {
 .page-title-row > h1 {
   white-space: nowrap;
 }
+
+/*
+ * SADEED summary card surface (client, 19 Dec 2026): a white card with a very
+ * soft gradient of its colour in the top-right corner, a thin pale border in
+ * that colour, 10px corners and a subtle shadow that lifts a little under the
+ * pointer (180ms). The colour comes in through --card-tint ("r g b"); without
+ * one the card takes SADEED navy. Used by StatCard and the STAT_CARD class,
+ * so every summary card in SADEED - existing and future - looks the same.
+ * In the components layer so a page can still set a border colour (chosen).
+ */
+@layer components {
+  .stat-card {
+    --card-tint: 53 79 107;
+    position: relative;
+    border-radius: 10px;
+    border: 1px solid rgb(var(--card-tint) / 0.18);
+    background-color: #fff;
+    background-image: radial-gradient(
+      130% 120% at 100% 0%,
+      rgb(var(--card-tint) / 0.1) 0%,
+      rgb(var(--card-tint) / 0.035) 35%,
+      rgb(255 255 255 / 0) 65%
+    );
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 1px 3px rgb(15 23 42 / 0.03);
+    transition:
+      box-shadow 180ms ease,
+      transform 180ms ease,
+      border-color 180ms ease;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 8px 18px -8px rgb(15 23 42 / 0.14),
+      0 2px 4px rgb(15 23 42 / 0.05);
+  }
+
+  .dark .stat-card {
+    background-color: var(--card);
+    background-image: radial-gradient(
+      130% 120% at 100% 0%,
+      rgb(var(--card-tint) / 0.12) 0%,
+      rgb(255 255 255 / 0) 60%
+    );
+    border-color: var(--container-border);
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stat-card {
+      transition: none;
+    }
+    .stat-card:hover {
+      transform: none;
+    }
+  }
+}

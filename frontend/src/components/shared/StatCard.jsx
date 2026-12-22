@@ -18,18 +18,23 @@ import { Bone } from "./TableStates";
  */
 
 /**
- * The colour families a card can wear (SADEED, 16 Dec 2026: no plain white
- * cards). Each card is lightly tinted in its own colour so it stands off the
- * page; the icon tile and the foot strip sit on it in white.
+ * The colour families a card can wear (client, 19 Dec 2026: modern, minimal,
+ * enterprise). A card is white with a very soft gradient of its colour in the
+ * top-right corner, a thin border in a pale shade of that colour and a subtle
+ * shadow (the .stat-card surface in index.css, fed the colour through
+ * --card-tint). The icon sits on a light rounded tile in the same colour, the
+ * figures stay dark navy. Lawyers is soft blue, no longer purple.
  */
 const TONES = {
-  blue: { card: "bg-blue-50 border-blue-100", hover: "hover:bg-blue-100/60", tile: "bg-white text-blue-600", strip: "bg-white/75", ink: "text-blue-700", dot: "bg-blue-600" },
-  green: { card: "bg-emerald-50 border-emerald-100", hover: "hover:bg-emerald-100/60", tile: "bg-white text-emerald-600", strip: "bg-white/75", ink: "text-emerald-700", dot: "bg-emerald-600" },
-  purple: { card: "bg-violet-50 border-violet-100", hover: "hover:bg-violet-100/60", tile: "bg-white text-violet-600", strip: "bg-white/75", ink: "text-violet-700", dot: "bg-violet-600" },
-  orange: { card: "bg-orange-50 border-orange-100", hover: "hover:bg-orange-100/60", tile: "bg-white text-orange-600", strip: "bg-white/75", ink: "text-orange-700", dot: "bg-orange-500" },
-  amber: { card: "bg-amber-50 border-amber-100", hover: "hover:bg-amber-100/60", tile: "bg-white text-amber-600", strip: "bg-white/75", ink: "text-amber-700", dot: "bg-amber-500" },
-  red: { card: "bg-red-50 border-red-100", hover: "hover:bg-red-100/60", tile: "bg-white text-red-600", strip: "bg-white/75", ink: "text-red-700", dot: "bg-red-600" },
-  slate: { card: "bg-[#EEF3F8] border-[#DCE5EE]", hover: "hover:bg-[#E3EBF3]", tile: "bg-white text-[#354F6B]", strip: "bg-white/75", ink: "text-slate-700", dot: "bg-slate-400" },
+  blue: { tint: "59 130 246", tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600" },
+  sky: { tint: "14 165 233", tile: "bg-sky-50 text-sky-600", strip: "bg-sky-50/70", ink: "text-sky-700", dot: "bg-sky-600" },
+  green: { tint: "16 185 129", tile: "bg-emerald-50 text-emerald-600", strip: "bg-emerald-50/70", ink: "text-emerald-700", dot: "bg-emerald-600" },
+  // Kept for older callers; drawn as soft blue (no purple cards, 19 Dec 2026).
+  purple: { tint: "59 130 246", tile: "bg-blue-50 text-blue-600", strip: "bg-blue-50/70", ink: "text-blue-700", dot: "bg-blue-600" },
+  orange: { tint: "249 115 22", tile: "bg-orange-50 text-orange-600", strip: "bg-orange-50/70", ink: "text-orange-700", dot: "bg-orange-500" },
+  amber: { tint: "245 158 11", tile: "bg-amber-50 text-amber-600", strip: "bg-amber-50/70", ink: "text-amber-700", dot: "bg-amber-500" },
+  red: { tint: "239 68 68", tile: "bg-red-50 text-red-600", strip: "bg-red-50/70", ink: "text-red-700", dot: "bg-red-600" },
+  slate: { tint: "53 79 107", tile: "bg-[#EEF3F8] text-[#354F6B]", strip: "bg-slate-50", ink: "text-slate-700", dot: "bg-slate-400" },
 };
 
 const toneOf =(tone) => TONES[tone] || TONES.slate;
@@ -47,15 +52,14 @@ const TILE_INK = {
 };
 
 /**
- * SADEED's standard for statistical and summary cards, for a page that draws
- * its own card rather than a StatCard: a light SADEED-navy tint (never plain
- * white), 1px border, 10px corners, 16px inside, no shadow, as tall as the
- * row. A pressable one darkens a shade under the pointer, and a chosen one
- * takes a #354F6B border - the same 1px, so nothing moves.
+ * SADEED's summary card surface, for a page that draws its own card rather
+ * than a StatCard: white, a soft gradient in the corner, a thin pale border,
+ * 10px corners, 16px inside, a subtle shadow that lifts slightly under the
+ * pointer (180ms). A chosen one takes a #354F6B border - the same 1px, so
+ * nothing moves. Give a colour with the style `--card-tint` ("r g b").
  */
-export const STAT_CARD =
-  "h-full rounded-[10px] border border-[#DCE5EE] bg-[#EEF3F8] p-4 dark:border-container-border dark:bg-card";
-export const STAT_CARD_PRESSABLE = "transition-colors hover:bg-[#E3EBF3] dark:hover:bg-muted/40";
+export const STAT_CARD = "stat-card h-full p-4";
+export const STAT_CARD_PRESSABLE = "cursor-pointer";
 export const STAT_CARD_CHOSEN = "border-[#354F6B]";
 
 /**
@@ -104,18 +108,14 @@ export function StatCard({
 
   return (
     <div
+      style={{ "--card-tint": colours.tint }}
       className={cn(
-        // SADEED's standard for statistical and summary cards: lightly tinted
-        // in the card's colour (never plain white), 1px border, 10px corners,
-        // 16px inside, no shadow. h-full: every card in a row stands as tall
-        // as the tallest.
-        "flex h-full w-full min-w-0 flex-col gap-7 rounded-[10px] border p-4 transition-colors",
-        colours.card,
-        "dark:border-container-border dark:bg-card",
-        // Pressable: a shade darker under the pointer. Chosen: a #354F6B
-        // border, the same 1px, so nothing moves.
-        onClick && colours.hover,
-        onClick && "dark:hover:bg-muted/40",
+        // The summary card surface (.stat-card, index.css): white, a soft
+        // gradient of the card's colour in the corner, thin pale border,
+        // subtle shadow lifting on hover. h-full: every card in a row stands
+        // as tall as the tallest.
+        "stat-card flex h-full w-full min-w-0 flex-col gap-7 p-4",
+        // Chosen: a #354F6B border, the same 1px, so nothing moves.
         active && "border-[#354F6B]",
         // One height for every card: a card with no foot strip still stands
         // as tall as one with it.
@@ -186,8 +186,8 @@ export function StatCard({
       {tiles && tiles.length > 0 && !loading && !failed && (
         <div
           className={cn(
-            "mt-auto grid divide-x divide-container-border rounded-lg py-1.5 rtl:divide-x-reverse",
-            colours.strip
+            // The breakdown sits on the white card itself, thin dividers between.
+            "mt-auto grid divide-x divide-container-border rounded-lg py-1 rtl:divide-x-reverse"
           )}
           style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
         >
@@ -203,8 +203,8 @@ export function StatCard({
                   "min-w-0 px-0.5 text-center",
                   // The same 1px border at rest and when chosen, so nothing moves.
                   tile.onClick &&
-                    "rounded-md border border-transparent transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  tile.active && "border-[#354F6B] bg-white"
+                    "rounded-md border border-transparent transition-colors duration-150 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  tile.active && "border-[#354F6B] bg-slate-50"
                 )}
               >
                 <span
