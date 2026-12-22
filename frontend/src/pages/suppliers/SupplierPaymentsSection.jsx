@@ -5,6 +5,7 @@ import DataTable from "@/components/shared/DataTable";
 import FilterPanel from "@/components/shared/FilterPanel";
 import ProfileSection from "@/components/shared/ProfileSection";
 import { filterChips, withoutChip } from "@/lib/filterChips";
+import { useSavedFilters } from "@/lib/preferences";
 import { useFirm } from "@/lib/firm/context";
 import { useExpenses } from "@/lib/expenses/context";
 import { useSuppliers } from "@/lib/suppliers/context";
@@ -40,7 +41,8 @@ export default function SupplierPaymentsSection({ supplier }) {
   const [adding, setAdding] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [filters, setFilters] = useState({});
+  // Kept for the person, as on every list (Part I 3.2).
+  const [filters, setFilters] = useSavedFilters("partner-payments", {});
   const { branches = [] } = useFirm();
   const narrow = (next) => {
     setFilters(next);
