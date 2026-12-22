@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankStatementLine;
 use App\Models\Employee;
 use App\Models\FirmBankAccount;
 use App\Models\Loan;
@@ -12,6 +13,7 @@ use App\Models\PayrollLine;
 use App\Models\SalaryAdvance;
 use App\Models\SalaryPayment;
 use App\Models\User;
+use App\Services\Banking\BookEntries;
 use App\Services\Payroll\PayrollCalculator;
 use App\Services\Permissions\Access;
 use App\Services\RequestWorkflow;
@@ -357,9 +359,15 @@ class PayrollController extends Controller
     private function present(Request $request, Payroll $payroll): array
     {
         $payroll->load(['calculator', 'approver', 'payer', 'submitter', 'returner']);
-        $lines = PayrollLine::where('payroll_id', $payroll->id)->visibleTo($request->user())
-            ->with(['separateSalary', 'salaryPayment', 'bankAccount', 'holder'])->orderBy('employee_id')->get()
-            ->map(fn (PayrollLine $line) => self::shapeLine($line));
+        $models = PayrollLine::where('payroll_id', $payroll->id)->visibleTo($request->user())
+            ->with(['separateSalary', 'salaryPayment', 'bankAccount', 'holder'])->orderBy('employee_id')->get();
+        $reconciled = self::reconciled($models->pluck('salary_payment_id')->filter()->all());
+        $lines = $models->map(fn (PayrollLine $line) => [
+            ...self::shapeLine($line),
+            // Part V 19: paid is "Recorded"; "Reconciled" only once the bank
+            // transfer it went out in is matched on a bank statement.
+            'bankStatus' => $line->salary_payment_id ? (($reconciled[$line->salary_payment_id] ?? false) ? 'Reconciled' : 'Recorded') : null,
+        ]);
 
         return $this->shape($payroll->month, $payroll, $lines, $request);
     }
@@ -547,6 +555,28 @@ class PayrollController extends Controller
     }
 
     /** Last month's payroll, as saved: its totals and each employee's figures. */
+    /**
+     * Which of these salary payments a bank statement line has been matched
+     * to - through the payroll transfer they were paid in, or on their own.
+     *
+     * @return array<int, bool> salary payment id => reconciled
+     */
+    private static function reconciled(array $salaryIds): array
+    {
+        if (! $salaryIds) {
+            return [];
+        }
+        $matched = BankStatementLine::where('match_status', BankStatementLine::MATCHED)->whereNotNull('matched_key')->pluck('matched_key')->flip();
+        $out = [];
+        foreach (app(BookEntries::class)->all() as $entry) {
+            foreach (array_intersect($entry['salaryIds'] ?? [], $salaryIds) as $id) {
+                $out[$id] = isset($matched[$entry['key']]);
+            }
+        }
+
+        return $out;
+    }
+
     /**
      * Salaries from earlier approved payrolls that are still unpaid - held, or
      * not yet paid - including people who have since left (Part V 14.3): a

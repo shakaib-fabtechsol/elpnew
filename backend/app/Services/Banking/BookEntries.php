@@ -203,16 +203,63 @@ class BookEntries
             ]);
     }
 
+    /**
+     * Salaries. Those paid together by a payroll (Part V 19) leave the bank as
+     * one transfer, so they are one entry here - "Payroll – Oct 2026", every
+     * salary of that payment in it - and match the single debit on the
+     * statement. A salary paid on its own is an entry of its own.
+     */
     private function salaries(): Collection
     {
-        return SalaryPayment::with('employee')->where('status', SalaryPayment::TRANSFERRED)->whereNotNull('payment_date')->orderBy('id')->get()
-            ->map(fn (SalaryPayment $s) => [
-                'key' => 'salary:'.$s->id, 'accountId' => $this->resolveAccount($s->bank_account), 'date' => $s->payment_date->format('Y-m-d'),
-                'amount' => -$s->net(), 'reference' => $s->payment_reference ?: $s->salary_no,
-                'title' => 'Salary – '.date('M Y', mktime(0, 0, 0, $s->month, 1, $s->year)),
-                'details' => array_values(array_filter([$s->salary_no, ($name = $s->paid_to['name'] ?? $s->employee?->name) ? 'Employee: '.$name : null])),
-                'kind' => 'Salary', 'flow' => 'expense', 'recordPath' => '/finance/salaries',
-            ]);
+        $paid = SalaryPayment::with('employee')->where('status', SalaryPayment::TRANSFERRED)->whereNotNull('payment_date')->orderBy('id')->get();
+        $months = self::payrollMonths($paid->pluck('id')->all());
+        [$batched, $alone] = $paid->partition(fn (SalaryPayment $s) => isset($months[$s->id]));
+
+        $single = $alone->map(fn (SalaryPayment $s) => [
+            'key' => 'salary:'.$s->id, 'accountId' => $this->resolveAccount($s->bank_account), 'date' => $s->payment_date->format('Y-m-d'),
+            'amount' => -$s->net(), 'reference' => $s->payment_reference ?: $s->salary_no,
+            'title' => 'Salary – '.date('M Y', mktime(0, 0, 0, $s->month, 1, $s->year)),
+            'details' => array_values(array_filter([$s->salary_no, ($name = $s->paid_to['name'] ?? $s->employee?->name) ? 'Employee: '.$name : null])),
+            'kind' => 'Salary', 'flow' => 'expense', 'recordPath' => '/finance/salaries', 'salaryIds' => [$s->id],
+        ]);
+
+        $grouped = $batched
+            ->groupBy(fn (SalaryPayment $s) => self::batchKey($months[$s->id], $s))
+            ->map(function (Collection $group, string $key) use ($months) {
+                $first = $group->first();
+                $month = $months[$first->id];
+
+                return [
+                    'key' => $key, 'accountId' => $this->resolveAccount($first->bank_account), 'date' => $first->payment_date->format('Y-m-d'),
+                    'amount' => -round($group->sum(fn (SalaryPayment $s) => $s->net()), 3), 'reference' => $first->payment_reference,
+                    'title' => 'Payroll – '.date('M Y', strtotime($month.'-01')),
+                    'details' => array_values(array_filter([$group->count().' '.($group->count() === 1 ? 'salary' : 'salaries'), $first->payment_reference ? 'Ref: '.$first->payment_reference : null])),
+                    'kind' => 'Payroll', 'flow' => 'expense', 'recordPath' => '/payroll?month='.$month, 'salaryIds' => $group->pluck('id')->values()->all(),
+                ];
+            })
+            ->values();
+
+        return $single->concat($grouped)->values();
+    }
+
+    /** salary payment id => the month of the payroll that paid it, for those paid by one. */
+    private static function payrollMonths(array $salaryIds): array
+    {
+        return $salaryIds ? DB::table('payroll_lines')->join('payrolls', 'payrolls.id', '=', 'payroll_lines.payroll_id')
+            ->whereIn('payroll_lines.salary_payment_id', $salaryIds)
+            ->pluck('payrolls.month', 'payroll_lines.salary_payment_id')->all() : [];
+    }
+
+    /** One payroll payment: the month, the day, the account and the transfer reference. */
+    private static function batchKey(string $month, SalaryPayment $s): string
+    {
+        return 'payroll:'.$month.':'.$s->payment_date->format('Y-m-d').':'.substr(md5($s->bank_account.'|'.$s->payment_reference), 0, 8);
+    }
+
+    /** The book entry a salary payment is part of, by its key. */
+    public function keyForSalary(int $salaryId): ?string
+    {
+        return $this->all()->first(fn ($e) => in_array($salaryId, $e['salaryIds'] ?? [], true))['key'] ?? null;
     }
 
     private function paidRequests(): Collection

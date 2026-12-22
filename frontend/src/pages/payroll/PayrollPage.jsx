@@ -868,6 +868,15 @@ function PaymentCell({ row, payrollStatus }) {
           Paid {longDate(row.paidOn)}
         </span>
         <span className="block text-xs text-muted-foreground">{[row.bankAccount, row.paymentReference].filter(Boolean).join(" · ")}</span>
+        {/* Recorded until the bank statement shows the transfer (Part V 19). */}
+        {row.bankStatus && (
+          <span
+            className={cn("block text-xs font-medium", row.bankStatus === "Reconciled" ? "text-emerald-700" : "text-amber-700")}
+            title={row.bankStatus === "Reconciled" ? "Matched to the bank statement" : "Not yet matched to a bank statement"}
+          >
+            {row.bankStatus === "Reconciled" ? "Reconciled with bank" : "Recorded · not yet reconciled"}
+          </span>
+        )}
         {row.hasDocument && (
           <PaperDownload paper={{ downloadPath: payrollApi.documentPath(row.id), fileName: "payment-" + row.salaryNo }} label="payment document" />
         )}

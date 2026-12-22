@@ -335,4 +335,37 @@ class PayrollTest extends ApiTestCase
             $line['changeReasons'],
         );
     }
+
+    public function test_a_payroll_paid_in_one_transfer_is_reconciled_against_the_one_bank_debit(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk();
+        // An account whose last four digits are its own, so the payment names it alone.
+        $account = \App\Models\FirmBankAccount::create(['bank_name' => 'Bank Dhofar', 'account_name' => 'The Firm Payroll', 'account_number' => '0200555444321']);
+        $paid = $this->as('accounts')->postJson($this->api('payroll/pay'), [
+            'month' => '2026-10', 'paidOn' => '2026-10-09', 'bankAccountId' => $account->id, 'reference' => 'TRF-001',
+        ])->assertOk()->json('data');
+
+        // Paid is recorded, not yet reconciled.
+        $this->assertSame(['Recorded'], collect($paid['lines'])->pluck('bankStatus')->unique()->values()->all());
+
+        // The bank shows the whole payroll as one debit.
+        $total = number_format(collect($paid['lines'])->sum('net'), 3, '.', '');
+        $csv = "Statement Period: 01/10/2026 to 09/10/2026\nOpening Balance,,,,,50000.000\n"
+            ."Date,Description,Reference,Debit,Credit,Balance\n"
+            ."09/10/2026,Salaries October TRF-001,,{$total},,1.000\n";
+        $statement = $this->as('accounts')->post($this->api('banking/statements'), [
+            'accountId' => $account->id,
+            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('Oct.csv', $csv),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        $line = \App\Models\BankStatementLine::where('statement_id', $statement['id'])->firstOrFail();
+        $this->assertSame('matched', $line->match_status);
+        $this->assertStringStartsWith('payroll:2026-10:2026-10-09:', $line->matched_key);
+
+        $after = $this->month('accounts');
+        $this->assertSame(['Reconciled'], collect($after['lines'])->pluck('bankStatus')->unique()->values()->all());
+    }
 }
