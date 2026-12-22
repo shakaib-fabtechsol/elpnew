@@ -321,14 +321,16 @@ const asOptions = (names) => names.map((name) => ({ value: name, label: name }))
 const STATUSES = ["Unpaid", "Partially Paid", "Paid", "Cancelled"];
 
 /**
- * Days past the due date, in the dashboard's ageing bands (Part III 10.2);
- * 0-30 takes the invoices not yet due as well.
+ * Days past the due date, in the bands the client set (Part IV 13.10) and the
+ * Firm Dashboard's ageing chart links with: Not Yet Due | 1–30 | 31–60 |
+ * 61–90 | Over 90 Days.
  */
 const AGEING = [
-  { value: "0-30", label: "0 - 30 days", min: 0, max: 30 },
-  { value: "31-60", label: "31 - 60 days", min: 31, max: 60 },
-  { value: "61-90", label: "61 - 90 days", min: 61, max: 90 },
-  { value: "90+", label: "Over 90 days", min: 91, max: Infinity },
+  { value: "not-due", label: "Not Yet Due", min: -Infinity, max: 0 },
+  { value: "1-30", label: "1–30 Days", min: 1, max: 30 },
+  { value: "31-60", label: "31–60 Days", min: 31, max: 60 },
+  { value: "61-90", label: "61–90 Days", min: 61, max: 90 },
+  { value: "90+", label: "Over 90 Days", min: 91, max: Infinity },
 ];
 
 /** "Pending" and "Outstanding", as older links say it, are the invoices not fully paid. */
@@ -345,6 +347,8 @@ function matches(row, filters) {
   if (filters.period === "overdue" && !(row.overdueDays > 0)) return false;
   if (filters.period === "within" && row.overdueDays !== 0) return false;
   if (filters.ageing && filters.ageing !== "all") {
+    // Ageing is of what is still owed: a paid or cancelled invoice is in no band.
+    if (!open(row)) return false;
     const band = AGEING.find((one) => one.value === filters.ageing);
     const days = Number(row.overdueDays || 0);
     if (band && !(days >= band.min && days <= band.max)) return false;
@@ -365,7 +369,8 @@ export default function InvoicesList() {
     lists: ["client", "stage", "status"],
     dates: "dates",
     // A "+" left unescaped in a link arrives as a space, trimmed away.
-    map: { ageing: (value) => (value === "90" ? "90+" : value) },
+    // Older links: "90" and the band that once held both not yet due and 1–30.
+    map: { ageing: (value) => (value === "90" ? "90+" : value === "0-30" ? "1-30" : value) },
   });
   // ?invoice=<number> opens that invoice once the list has it (Part III 10.2).
   const [askedInvoice, setAskedInvoice] = useState(() => new URLSearchParams(window.location.search).get("invoice"));

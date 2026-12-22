@@ -76,7 +76,8 @@ class FirmDashboardFinanceTest extends ApiTestCase
         $this->assertEquals([1000, 500, 0], array_column($months[0]['points'], 'value'));
         $this->assertEquals([0, 400, 0], array_column($months[1]['points'], 'value'));
         $ageing = collect($data['charts'])->firstWhere('key', 'invoice-ageing')['series'][0]['points'];
-        $this->assertEquals([0, 0, 0, 1000], array_column($ageing, 'value'));
+        $this->assertEquals([0, 0, 0, 0, 1000], array_column($ageing, 'value'));
+        $this->assertSame(['Not Yet Due', '1–30 Days', '31–60 Days', '61–90 Days', 'Over 90 Days'], array_column($ageing, 'label'));
 
         $this->assertEqualsCanonicalizing(['INV-T3', 'INV-T2'], array_column($data['tables'][0]['rows'], 'invoiceNo'));
 

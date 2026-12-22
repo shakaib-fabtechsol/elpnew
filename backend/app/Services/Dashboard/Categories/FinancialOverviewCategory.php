@@ -52,8 +52,17 @@ class FinancialOverviewCategory implements Category
 {
     private const OPEN = ['Unpaid', 'Partially Paid'];
 
-    /** Ageing by days past the due date (Part III 10, invoice ageing). */
-    private const AGEING = ['0-30' => [0, 30], '31-60' => [31, 60], '61-90' => [61, 90], '90+' => [91, PHP_INT_MAX]];
+    /**
+     * Ageing by days past the due date, in the bands the client set (Part IV
+     * 13.10): Not Yet Due | 1–30 | 31–60 | 61–90 | Over 90 Days.
+     */
+    private const AGEING = [
+        'not-due' => [PHP_INT_MIN, 0, 'Not Yet Due'],
+        '1-30' => [1, 30, '1–30 Days'],
+        '31-60' => [31, 60, '31–60 Days'],
+        '61-90' => [61, 90, '61–90 Days'],
+        '90+' => [91, PHP_INT_MAX, 'Over 90 Days'],
+    ];
 
     public function key(): string
     {
@@ -264,14 +273,14 @@ class FinancialOverviewCategory implements Category
         return ['key' => 'revenue-expenses', 'title' => $perClient ? 'Revenue by Month' : 'Revenue vs Expenses by Month', 'type' => 'columns', 'format' => 'money', 'series' => $series];
     }
 
-    /** What is owed, by days past the due date; 0–30 includes invoices not yet due. */
+    /** What is owed, by days past the due date. */
     private function ageingChart(Collection $open, array $base): array
     {
         $points = [];
-        foreach (self::AGEING as $label => [$min, $max]) {
+        foreach (self::AGEING as $label => [$min, $max, $name]) {
             $in = $open->filter(fn ($i) => ($d = $i->overdueDays() ?? 0) >= $min && $d <= $max);
             $points[] = [
-                'label' => $label.' days',
+                'label' => $name,
                 'value' => Figures::money($in->sum(fn ($i) => $i->unpaid())),
                 'link' => Figures::link('/finance', [...$base, 'status' => self::OPEN, 'ageing' => $label]),
             ];
