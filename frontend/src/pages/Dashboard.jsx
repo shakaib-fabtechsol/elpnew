@@ -154,7 +154,6 @@ export default function Dashboard() {
           </Button>
         </div>
       }
-      crumbs={["My Dashboard", current.label]}
       sidebar={
         <ContextualSidebar
           photo={<FirmLogo />}
