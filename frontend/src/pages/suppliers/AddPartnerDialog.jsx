@@ -141,6 +141,10 @@ export default function AddPartnerDialog({ open, onClose }) {
   };
 
   const goDetails = () => {
+    if (!type) {
+      setErrors((prev) => ({ ...prev, partnerType: "Choose the business partner type to continue." }));
+      return;
+    }
     if (missingPapers.length) {
       setDocError("Upload the " + missingPapers.map((card) => card.label).join(", ") + " to continue.");
       return;
@@ -275,21 +279,23 @@ export default function AddPartnerDialog({ open, onClose }) {
                 <p className="text-sm text-primary/80">Upload the required documents based on the partner type.</p>
               </div>
             </div>
-            <PartnerTypeCards plural value={type} onChange={(value) => set("partnerType", value)} />
+            <PartnerTypeCards plural value={type} onChange={(value) => set("partnerType", value)} error={errors.partnerType} />
             <InfoLine>Required documents are listed based on the selected partner type.</InfoLine>
-            <PartnerDocuments
-              type={type}
-              papers={ownPapers}
-              onFiles={take}
-              onRemove={(paper) => setPapers((prev) => prev.filter((one) => one.id !== paper.id))}
-              error={docError}
-            />
+            {type && (
+              <PartnerDocuments
+                type={type}
+                papers={ownPapers}
+                onFiles={take}
+                onRemove={(paper) => setPapers((prev) => prev.filter((one) => one.id !== paper.id))}
+                error={docError}
+              />
+            )}
             <InfoLine className="text-blue-700">Please upload clear and valid copies of all required documents.</InfoLine>
           </div>
         ) : (
           <div className="space-y-5">
             <div className="space-y-3 rounded-xl border border-container-border bg-card p-4">
-              <PartnerTypeCards label="Business Partner Type" value={type} onChange={(value) => set("partnerType", value)} />
+              <PartnerTypeCards label="Business Partner Type" value={type} onChange={(value) => set("partnerType", value)} error={errors.partnerType} />
               <InfoLine>{partnerType(type).info}</InfoLine>
             </div>
             <PartnerFields draft={draft} set={set} errors={errors} paperFor={paperFor} onViewPaper={viewPaper} />

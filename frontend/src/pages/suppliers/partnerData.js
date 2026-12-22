@@ -201,7 +201,8 @@ export const NOTES_LIMIT = 500;
 /* ------------------------------------------------------------ the draft */
 
 export const emptyPartner = {
-  partnerType: SUPPLIER,
+  // Chosen by whoever adds the partner, never assumed (Part II 10).
+  partnerType: "",
   category: "",
   name: "",
   commercialRegistration: "",

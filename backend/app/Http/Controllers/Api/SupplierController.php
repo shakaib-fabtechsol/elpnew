@@ -188,11 +188,17 @@ class SupplierController extends Controller
             'vatNumber.unique' => 'Another business partner already has this VAT number.',
         ];
 
-        $request->validate(['partnerType' => ['sometimes', Rule::in(Supplier::TYPES)]]);
+        // Every new partner is classified by whoever adds it - never guessed
+        // from what it does (Part II 10).
+        $request->validate(
+            ['partnerType' => [$existing ? 'sometimes' : 'required', Rule::in(Supplier::TYPES)]],
+            ['partnerType.required' => 'Choose the business partner type.'],
+        );
         $type = $request->input('partnerType') ?? $existing?->partner_type;
-        // Sent by Add Business Partner (or a change to a typed partner): checked
-        // as its type asks. Without one, as the invoice forms always have.
-        $typed = $request->has('partnerType');
+        // Add Business Partner (or a change to a typed partner) is checked as
+        // its type asks. The short window inside the invoice forms ("brief")
+        // asks only for the basics, as it always has, but still for the type.
+        $typed = $request->has('partnerType') && ! $request->boolean('brief');
 
         // On a change, a field is checked only when sent; a required one may not be emptied.
         $need = fn (bool $required) => $existing ? ($required ? ['sometimes', 'required'] : ['nullable']) : ($required ? ['required'] : ['nullable']);
@@ -220,6 +226,9 @@ class SupplierController extends Controller
                 'communicationLanguage' => ['nullable', 'string', 'max:60'],
                 ...$common,
             ], $messages);
+            if (! $existing) {
+                $data['partnerType'] = $type;
+            }
 
             return Keys::snake($data);
         }

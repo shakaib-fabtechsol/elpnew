@@ -29,6 +29,8 @@ export const SUPPLIER_STATUSES = ["Active", "Inactive"];
 // The draft a supplier form starts from. The dial code is held apart from the
 // number while editing and folded back in on save.
 export const emptySupplier = {
+  // Chosen by whoever adds the partner, never assumed (Part II 10).
+  partnerType: "",
   name: "",
   category: "",
   commercialRegistration: "",
@@ -43,12 +45,13 @@ export const emptySupplier = {
 
 /** A supplier needs at least a name and a category before it can be saved. */
 export const canSaveSupplier = (draft) =>
-  Boolean(draft.name.trim() && draft.category);
+  Boolean(draft.partnerType && draft.name.trim() && draft.category);
 
 /** Folds the dial code back onto the phone number the record stores. */
 export function toSupplierRecord(draft) {
   const { dialCode, phone, ...rest } = draft;
-  return { ...rest, phone: phone ? dialCode + " " + phone : "" };
+  // "brief": the short window asks only for the basics, not all its type would.
+  return { ...rest, phone: phone ? dialCode + " " + phone : "", brief: true };
 }
 
 

@@ -40,7 +40,7 @@ class SupplierTest extends ApiTestCase
     public function test_management_adds_a_supplier_and_it_is_numbered(): void
     {
         $id = $this->as('admin')->postJson($this->api('suppliers'), [
-            'name' => 'Seeb Office Furniture', 'category' => 'Office Supplies',
+            'partnerType' => 'Supplier', 'brief' => true, 'name' => 'Seeb Office Furniture', 'category' => 'Office Supplies',
             'commercialRegistration' => '1998877', 'taxIdentificationNumber' => 'TIN-55120', 'vatNumber' => 'OM1100990011',
             'bank' => 'Bank Muscat', 'accountNumber' => '0331 0098 7765', 'phone' => '+968 9911 2233',
         ])->assertCreated()
@@ -74,17 +74,31 @@ class SupplierTest extends ApiTestCase
     {
         $taken = Supplier::whereNotNull('vat_number')->whereNotNull('commercial_registration')->firstOrFail();
 
-        $this->as('admin')->postJson($this->api('suppliers'), ['status' => 'Closed'])
+        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Supplier', 'brief' => true, 'status' => 'Closed'])
             ->assertUnprocessable()->assertJsonValidationErrors(['name', 'category', 'status']);
 
         $this->as('admin')->postJson($this->api('suppliers'), [
-            'name' => 'Copycat Trading', 'category' => 'Other',
+            'partnerType' => 'Supplier', 'brief' => true, 'name' => 'Copycat Trading', 'category' => 'Other',
             'vatNumber' => $taken->vat_number, 'commercialRegistration' => $taken->commercial_registration,
         ])->assertUnprocessable()->assertJsonValidationErrors(['vatNumber', 'commercialRegistration']);
 
         // Two suppliers may both have no tax number.
-        $this->as('admin')->postJson($this->api('suppliers'), ['name' => 'Corner Kiosk', 'category' => 'Other'])->assertCreated();
-        $this->as('admin')->postJson($this->api('suppliers'), ['name' => 'Second Kiosk', 'category' => 'Other', 'vatNumber' => ''])->assertCreated();
+        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Supplier', 'brief' => true, 'name' => 'Corner Kiosk', 'category' => 'Other'])->assertCreated();
+        $this->as('admin')->postJson($this->api('suppliers'), ['partnerType' => 'Supplier', 'brief' => true, 'name' => 'Second Kiosk', 'category' => 'Other', 'vatNumber' => ''])->assertCreated();
+    }
+
+    public function test_a_new_partner_must_be_classified_by_whoever_adds_it(): void
+    {
+        // Part II 10: no type is assumed, from the short window or the full one.
+        $this->as('admin')->postJson($this->api('suppliers'), ['name' => 'Corner Kiosk', 'category' => 'Other'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['partnerType' => 'Choose the business partner type.']);
+
+        $this->as('admin')->postJson($this->api('suppliers'), ['brief' => true, 'partnerType' => 'Service Provider', 'name' => 'Corner Clinic', 'category' => 'Medical'])
+            ->assertCreated()->assertJsonPath('data.partnerType', 'Service Provider');
+
+        // A change to a partner on record need not send its type again.
+        $id = Supplier::value('id');
+        $this->as('admin')->patchJson($this->api("suppliers/$id"), ['phone' => '+968 2444 0001'])->assertOk();
     }
 
     public function test_only_management_writes_the_directory(): void

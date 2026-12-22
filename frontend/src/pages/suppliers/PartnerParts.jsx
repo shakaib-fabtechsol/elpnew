@@ -49,14 +49,14 @@ export function InfoLine({ children, className }) {
 }
 
 /** Supplier | Service Provider | CSR Partner | Government, as four radio cards (Part II 10). */
-export function PartnerTypeCards({ value, onChange, plural = false, label = "Partner Type" }) {
+export function PartnerTypeCards({ value, onChange, plural = false, label = "Partner Type", error = "" }) {
   return (
     <div className="space-y-2">
       <p className="text-sm font-bold text-primary">
         {label}
         <span className="ms-0.5 text-red-600">*</span>
       </p>
-      <div role="radiogroup" aria-label={label} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div role="radiogroup" aria-label={label} aria-invalid={error ? true : undefined} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {PARTNER_TYPES.map((type) => {
           const on = value === type.value;
           const Icon = type.icon;
@@ -90,6 +90,11 @@ export function PartnerTypeCards({ value, onChange, plural = false, label = "Par
           );
         })}
       </div>
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

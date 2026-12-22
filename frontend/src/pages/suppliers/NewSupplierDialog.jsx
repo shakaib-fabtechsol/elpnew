@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import WorkflowModal, { WorkflowCancel } from "@/components/shared/WorkflowModal";
 import { useSuppliers } from "@/lib/suppliers/context";
 import SupplierFields from "./SupplierFields";
+import { PartnerTypeCards } from "./PartnerParts";
 import {
   canSaveSupplier,
   emptySupplier,
@@ -17,16 +18,23 @@ export default function NewSupplierDialog({ open, onOpenChange, onCreated }) {
   const { addSupplier } = useSuppliers();
   const [draft, setDraft] = useState(emptySupplier);
   const [saving, setSaving] = useState(false);
+  const [typeError, setTypeError] = useState("");
 
-  const set = (name, value) => setDraft((prev) => ({ ...prev, [name]: value }));
+  const set = (name, value) => {
+    setDraft((prev) => ({ ...prev, [name]: value }));
+    if (name === "partnerType") setTypeError("");
+  };
 
   const close = () => {
     setDraft(emptySupplier);
+    setTypeError("");
     onOpenChange(false);
   };
 
   const save = async () => {
-    if (saving || !checkRequired() || !canSaveSupplier(draft)) return;
+    if (saving) return;
+    if (!draft.partnerType) setTypeError("Choose the business partner type.");
+    if (!checkRequired() || !canSaveSupplier(draft)) return;
     setSaving(true);
     const saved = await addSupplier(toSupplierRecord(draft));
     setSaving(false);
@@ -53,7 +61,13 @@ export default function NewSupplierDialog({ open, onOpenChange, onCreated }) {
         </>
       }
     >
-      <div className="form-grid">
+      <PartnerTypeCards
+        label="Business Partner Type"
+        value={draft.partnerType}
+        onChange={(value) => set("partnerType", value)}
+        error={typeError}
+      />
+      <div className="form-grid mt-4">
         <SupplierFields
           draft={draft}
           set={set}

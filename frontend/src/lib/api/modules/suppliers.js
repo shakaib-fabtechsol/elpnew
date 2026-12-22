@@ -89,8 +89,9 @@ function supplierToApi(record) {
   });
   // A supplier is Active unless it says otherwise; an empty status is not sent.
   if (body.status === null) delete body.status;
-  // Without a type it is checked as a supplier always was (the invoice forms).
   if (body.partnerType === null) delete body.partnerType;
+  // The short window inside the invoice forms asks only for the basics.
+  if (record.brief) body.brief = true;
   return body;
 }
 
