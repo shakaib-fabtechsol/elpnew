@@ -31,8 +31,9 @@ class InvoiceController extends Controller
         $branchOf = FirmBankAccount::pluck('branch_id', 'id');
         $rows = ClientInvoice::query()
             ->with('client')
-            ->orderByDesc('invoice_date')
-            ->orderByDesc('id')
+            // Part IV 13.6: by issue date, oldest first.
+            ->orderBy('invoice_date')
+            ->orderBy('id')
             ->get()
             ->map(function (ClientInvoice $invoice) use ($branchOf) {
                 $account = $invoice->paid_into_account_id ?? $invoice->client?->firm_bank_account_id;

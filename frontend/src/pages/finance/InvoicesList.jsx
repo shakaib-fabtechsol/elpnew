@@ -383,15 +383,25 @@ export default function InvoicesList() {
     setPage(1);
   };
   const choose = (key) => {
-    setView((now) => (now === key ? "all" : key));
+    setView(current === key ? "all" : key);
     setPage(1);
   };
 
-  const inView = view === "all" ? rows : rows.filter((row) => row.status === view);
+  // Part IV 12: the Partially Paid card is there only while such invoices
+  // exist - counted on every invoice, so a search or a filter never hides
+  // it - and if it was the one selected, Paid Invoices takes its place.
+  const hasPartial = list.status === "loading" || rows.some((row) => row.status === "Partially Paid");
+  const views = VIEWS.filter((card) => card.key !== "Partially Paid" || hasPartial);
+  const current = view === "Partially Paid" && !hasPartial ? "Paid" : view;
+  // Part IV 13.6: All Invoices leaves the cancelled ones out.
+  const ofView = (key) =>
+    key === "all" ? rows.filter((row) => row.status !== "Cancelled") : rows.filter((row) => row.status === key);
+
+  const inView = ofView(current);
   const shown = inView.filter((row) => matches(row, filters));
 
   const total = (key) => {
-    const set = key === "all" ? rows : rows.filter((row) => row.status === key);
+    const set = ofView(key);
     // What is still owed on a part-paid invoice; the face value otherwise.
     const sum = set.reduce((acc, row) => acc + (key === "Partially Paid" ? num(row.unpaid) : num(row.amount)), 0);
     return { count: set.length, sum };
@@ -434,7 +444,7 @@ export default function InvoicesList() {
       <PageHeader icon={Receipt} title="Invoices" note="Manage billing and invoices." />
 
       <StatCards>
-        {VIEWS.map((card) => {
+        {views.map((card) => {
           const { count, sum } = total(card.key);
           return (
             <StatCard
@@ -445,7 +455,7 @@ export default function InvoicesList() {
               value={count.toLocaleString("en-US")}
               note={{ text: money(sum) + (card.key === "Partially Paid" ? " outstanding" : "") }}
               onClick={() => choose(card.key)}
-              active={view === card.key}
+              active={current === card.key}
               status={list.status === "loading" ? "loading" : list.status === "failed" ? "failed" : undefined}
             />
           );
@@ -454,11 +464,11 @@ export default function InvoicesList() {
 
       <DataTable
         // Each card keeps its own columns, and what was turned on or off in it.
-        key={view}
-        columns={buildColumns(view, setViewing)}
+        key={current}
+        columns={buildColumns(current, setViewing)}
         data={shown}
         keepOrder
-        tableId={"invoices-" + view.toLowerCase().replace(/\s+/g, "-")}
+        tableId={"invoices-" + current.toLowerCase().replace(/\s+/g, "-")}
         itemLabel="invoices"
         exportFileName="invoices.csv"
         isLoading={list.status === "loading"}
