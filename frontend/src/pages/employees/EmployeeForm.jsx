@@ -1,5 +1,5 @@
 import FileDrop from "@/components/shared/FileDrop";
-import { ProfileCrumbs } from "@/components/shared/ProfileLayout";
+import { ProfileCrumbs, ProfileTitle } from "@/components/shared/ProfileLayout";
 import { Children, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -2639,46 +2639,6 @@ export default function EmployeeForm({ self, onDirtyChange }) {
 
   const page = (
     <div className={cn(isAdding ? "space-y-4 px-4 pb-6 pt-4 sm:px-6" : "space-y-4 sm:space-y-6")}>
-      {isAdding ? null : (
-      /* Page Header.
-
-          No back control here: the sidebar's own "All employees" link leads
-          to the same place, and two ways back from one page is one way too
-          many. The one that stayed says where it goes. */
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div>
-            {/* Circulars: "Employee / Circulars" over the title, and its
-                megaphone beside it (Employees 4, sheet 2). */}
-            {/* SADEED Page Header: the description under the title. */}
-            <div className="page-title-row">
-            <div className="flex flex-wrap items-center gap-3">
-              {activeSection === "circulars" && (
-                <Megaphone className="size-7 text-primary" strokeWidth={1.6} aria-hidden="true" />
-              )}
-              {/* Employee Information and Requests head their own pages
-                  further in; above them the page keeps the employee file's
-                  own title, as it always had. */}
-              <h1 className="text-xl font-bold text-primary sm:text-2xl">
-                {isProfile || isRequests || isManagement
-                  ? fileHeading.title
-                  : current.title || current.label}
-              </h1>
-              {/* No standing beside the title: it is already on the row this
-                  record was opened from, and the title says which record is
-                  open, not how it stands. */}
-            </div>
-            <p className="text-xs text-primary/75 sm:text-sm">
-              {isProfile || isRequests || isManagement ? fileHeading.note : current.note}
-            </p>
-            </div>
-          </div>
-        </div>
-        {/* No Save up here: it sits at the end of the form it saves, where
-            the last field leaves off. */}
-      </div>
-      )}
-
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* Standard 07: the sides of this file, grouped, and belonging to
             this employee alone - the name at its head says whose file is
@@ -2753,6 +2713,19 @@ export default function EmployeeForm({ self, onDirtyChange }) {
           {isEditMode && (
             <ProfileCrumbs
               items={self ? ["My Profile", current.label] : ["Administration", "Human Resources", current.label]}
+            />
+          )}
+
+          {/* The page's title, in the content area under the trail, the
+              sidebar starting directly under the module's tabs (client,
+              19 Dec 2026 - the same on every profile page). Employee
+              Information and Requests keep the employee file's own title. */}
+          {!isAdding && (
+            <ProfileTitle
+              icon={activeSection === "circulars" ? Megaphone : UserRound}
+              title={isProfile || isRequests || isManagement ? fileHeading.title : current.title || current.label}
+              note={isProfile || isRequests || isManagement ? fileHeading.note : current.note}
+              actionsHost={false}
             />
           )}
 

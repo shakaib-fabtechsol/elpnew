@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal, LayoutDashboard } from "lucide-react";
 import { canView, ROLES } from "@/lib/permissions";
 import { usePreference } from "@/lib/preferences";
 import { Button } from "@/components/ui/button";
@@ -130,6 +130,7 @@ export default function Dashboard() {
     // Laid out as Employee Profile is (the SADEED pages with a Contextual
     // Sidebar): the title on top, the sidebar under it, the trail beside it.
     <ProfileLayout
+      icon={LayoutDashboard}
       title="My Dashboard"
       note="Your workspace – choose and arrange what you see"
       action={

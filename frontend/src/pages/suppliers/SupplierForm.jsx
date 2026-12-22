@@ -140,6 +140,7 @@ function PartnerRecord({ id }) {
 
   return (
     <ProfileLayout
+      icon={Handshake}
       title="Business Partner Profile"
       note="Business partner details, documents and payments"
       action={

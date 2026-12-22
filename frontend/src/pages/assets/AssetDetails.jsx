@@ -613,6 +613,7 @@ export default function AssetDetails() {
     // Laid out as Employee Profile is: the title on top, the SADEED
     // Contextual Sidebar under it, the trail beside it.
     <ProfileLayout
+      icon={Box}
       title="Asset Profile"
       note="Asset details, expenses and documents"
       action={

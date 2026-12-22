@@ -3,17 +3,7 @@ import { Button } from "@/components/ui/button";
 import ProfileLayout from "@/components/shared/ProfileLayout";
 import { notify } from "@/lib/api/notice";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-  Building2,
-  FileSignature,
-  Folder,
-  FolderOpen,
-  History,
-  IdCard,
-  Receipt,
-  Scale,
-  User,
-} from "lucide-react";
+import { Building2, FileSignature, Folder, FolderOpen, History, IdCard, Receipt, Scale, User, UserRound } from "lucide-react";
 import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { PaperAvatar } from "@/components/shared/SidebarLogos";
 import { keptClients, pictureOf, readClients } from "@/lib/clients/clientList";
@@ -101,6 +91,7 @@ export default function ClientPage() {
   const Window = section.window;
   return (
     <ProfileLayout
+      icon={UserRound}
       title="Client Profile"
       note="Client details, documents, cases and invoices"
       action={

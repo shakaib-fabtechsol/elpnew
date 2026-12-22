@@ -7,7 +7,7 @@ import ContextualSidebar from "@/components/shared/ContextualSidebar";
 import { FirmLogo } from "@/components/shared/SidebarLogos";
 import ProfileLayout from "@/components/shared/ProfileLayout";
 import { useFirm } from "@/lib/firm/context";
-import { Building2, Home, Layers, Megaphone, Pencil } from "lucide-react";
+import { Building2, Home, Layers, Megaphone, Pencil, Landmark } from "lucide-react";
 import { canEditFirmSettings } from "@/lib/permissions";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { can } from "@/lib/access";
@@ -61,6 +61,7 @@ export default function LawFirmProfile() {
   // sidebar under it, and each section's own trail and heading beside it.
   return (
     <ProfileLayout
+      icon={Landmark}
       title="Firm Profile"
       note="Firm details, key indicators and circulars"
       // The trail to the open section, as Employee Profile has it - the

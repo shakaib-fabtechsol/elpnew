@@ -34,6 +34,7 @@ export default function SectionLayout({ id, title, note, icon, groups }) {
 
   return (
     <ProfileLayout
+      icon={icon}
       title={title}
       note={note}
       crumbs={crumbs}

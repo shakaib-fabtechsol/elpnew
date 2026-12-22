@@ -577,6 +577,7 @@ export default function LeaseDetails() {
     // Laid out as Employee Profile is: the title on top, the SADEED
     // Contextual Sidebar under it, the trail beside it.
     <ProfileLayout
+      icon={Home}
       title="Lease Profile"
       note="Lease details, installments and documents"
       action={
