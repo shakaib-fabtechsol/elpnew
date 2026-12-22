@@ -22,8 +22,7 @@ import {
 import { withRial } from "@/lib/money";
 
 import DateField from "@/components/shared/DateField";
-import { cn } from "@/lib/utils";
-import { STAT_CARD, STAT_CARD_PRESSABLE, StatCards } from "@/components/shared/StatCard";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 const formatDate = (date) =>
   date ? new Date(date).toLocaleDateString("en-GB") : "-";
 
@@ -247,23 +246,18 @@ export default function AnalyticsSection() {
       <SectionCard title="Cases Received" icon={Inbox}>
         <StatCards>
           {periods.map((period) => (
-            <button
+            <StatCard
               key={period.label}
-              type="button"
+              icon={Inbox}
+              tone="blue"
+              label={period.label}
+              value={period.count}
+              note={{ text: <>{formatDate(period.from)} &ndash; {formatDate(period.to)}</> }}
               onClick={() => {
                 setFromDate(period.from);
                 setToDate(period.to);
               }}
-              className={cn("text-start focus:outline-none focus:ring-2 focus:ring-ring", STAT_CARD, STAT_CARD_PRESSABLE)}
-            >
-              <p className="text-sm font-medium">{period.label}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {formatDate(period.from)} &ndash; {formatDate(period.to)}
-              </p>
-              <p className="mt-2 text-2xl font-bold text-primary">
-                {period.count}
-              </p>
-            </button>
+            />
           ))}
         </StatCards>
       </SectionCard>

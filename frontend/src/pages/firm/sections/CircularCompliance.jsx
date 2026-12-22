@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown, ShieldCheck, Percent, Hourglass, Eye, EyeOff } from "lucide-react";
 import { RecordTable, HeadRow, Th, Row, Td, EmptyRow, SkeletonRows, ErrorRow } from "@/components/shared/RecordTable";
 import { Bone } from "@/components/shared/TableStates";
 import { useTableSort } from "@/lib/sorting";
 import { cn } from "@/lib/utils";
 import { circularInsightsApi } from "@/lib/api/modules/circularInsights";
 import { formatDate } from "@/lib/circulars/context";
-import { STAT_CARD, StatCards } from "@/components/shared/StatCard";
+import { StatCard, StatCards } from "@/components/shared/StatCard";
 
 const NONE = [];
 
@@ -56,17 +56,17 @@ function Rate({ value }) {
  * One figure. While the count is on its way a grey bar holds its place, and
  * a count that could not be made shows a dash - never a 0 that is not true.
  */
-function Figure({ label, value, note, status = "ready" }) {
+/** One figure, on the shared summary card (Part I 1.3). */
+function Figure({ label, value, note, status = "ready", icon, tone }) {
   return (
-    <div className={STAT_CARD}>
-      <p className="text-xs text-primary/70">{label}</p>
-      {status === "loading" ? (
-        <Bone className="mt-2 h-7 w-16" />
-      ) : (
-        <p className="mt-1 text-2xl font-bold text-primary">{status === "failed" ? "-" : value}</p>
-      )}
-      {note && status === "ready" && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
-    </div>
+    <StatCard
+      icon={icon}
+      tone={tone}
+      label={label}
+      value={value}
+      note={note ? { text: note } : undefined}
+      status={status === "ready" ? undefined : status}
+    />
   );
 }
 
@@ -132,10 +132,10 @@ export default function CircularCompliance({ version }) {
       </div>
 
       <StatCards>
-        <Figure status={status} label="Acknowledgement Rate" value={overall.rate + "%"} note={overall.acknowledged + " of " + overall.targeted + " across " + overall.circulars + " active circulars"} />
-        <Figure status={status} label="Still to Acknowledge" value={overall.targeted - overall.acknowledged} />
-        <Figure status={status} label="Opened, Not Acknowledged" value={overall.readNotAcknowledged} note="May need explaining" />
-        <Figure status={status} label="Not Opened" value={overall.unopened} note="Need a reminder" />
+        <Figure status={status} icon={Percent} tone="green" label="Acknowledgement Rate" value={overall.rate + "%"} note={overall.acknowledged + " of " + overall.targeted + " across " + overall.circulars + " active circulars"} />
+        <Figure status={status} icon={Hourglass} tone="amber" label="Still to Acknowledge" value={overall.targeted - overall.acknowledged} />
+        <Figure status={status} icon={Eye} tone="blue" label="Opened, Not Acknowledged" value={overall.readNotAcknowledged} note="May need explaining" />
+        <Figure status={status} icon={EyeOff} tone="red" label="Not Opened" value={overall.unopened} note="Need a reminder" />
       </StatCards>
 
       {data && (
