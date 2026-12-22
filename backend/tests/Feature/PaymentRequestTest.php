@@ -286,4 +286,21 @@ class PaymentRequestTest extends ApiTestCase
         $third = $this->raise('admin', ['invoiceNumber' => 'INV-7777', 'supplier' => 'Ooredoo']);
         $this->assertSame([], $third['possibleDuplicates']);
     }
+
+    public function test_vat_recoverability_is_decided_by_the_approver_not_the_requester(): void
+    {
+        // Sent by the requester, it is not taken.
+        $data = $this->raise('aisha', ['vatRecoverable' => true]);
+        $this->assertNull($data['vatRecoverable']);
+        $this->assertNull($data['vatDecidedBy']);
+
+        $this->as('accounts')->postJson($this->api("payment-requests/{$data['id']}/approve"), ['vatRecoverable' => false])->assertOk()
+            ->assertJsonPath('data.status', 'finance')
+            ->assertJsonPath('data.vatRecoverable', false)
+            ->assertJsonPath('data.vatDecidedBy', 'Nadia Al Siyabi');
+
+        // The finance manager may change the answer when approving; otherwise it stands.
+        $this->as('admin')->postJson($this->api("payment-requests/{$data['id']}/approve"))->assertOk()
+            ->assertJsonPath('data.vatRecoverable', false);
+    }
 }

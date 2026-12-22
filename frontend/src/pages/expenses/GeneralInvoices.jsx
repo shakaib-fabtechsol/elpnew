@@ -287,18 +287,44 @@ function InfoRow({ children }) {
 }
 
 /**
+ * Whether the request's VAT can be recovered (Part IV 13.14). Asked of the
+ * accountant or the finance manager when they approve, never of the requester.
+ */
+const vatChoice = (value) => (value === true ? "yes" : value === false ? "no" : "");
+
+function VatRecoverableField({ id, value, onChange }) {
+  return (
+    <div data-required="true" className="form-field space-y-2">
+      <Label htmlFor={id}>VAT Recoverable</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id}>
+          <SelectValue placeholder="Please Select" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="yes">Yes</SelectItem>
+          <SelectItem value="no">No</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
  * The accountant's decision on a request, taken on the request itself.
  *
  * Only shown to the accountant, and only while the request is sitting at their
  * step. A return or a rejection asks for the note before it will submit.
  */
-function AccountantReview({ invoiceId, onDecide }) {
+function AccountantReview({ invoiceId, hasVat, vatRecoverable, onDecide }) {
   const [result, setResult] = useState("");
   const [note, setNote] = useState("");
+  const [vat, setVat] = useState(vatChoice(vatRecoverable));
 
   const chosen = ACCOUNTANT_REVIEW_RESULTS.find((r) => r.key === result);
   const noteRequired = Boolean(chosen?.needsNote);
-  const ready = Boolean(chosen) && (!noteRequired || note.trim().length > 0);
+  const asksVat = hasVat && chosen?.key === "approve";
+  const ready =
+    Boolean(chosen) && (!noteRequired || note.trim().length > 0) && (!asksVat || vat !== "");
 
   return (
     <div className="space-y-4 rounded-md border bg-muted/30 p-4">
@@ -329,6 +355,10 @@ function AccountantReview({ invoiceId, onDecide }) {
           </Select>
         </div>
 
+        {asksVat && (
+          <VatRecoverableField id={"vat-" + invoiceId} value={vat} onChange={setVat} />
+        )}
+
         {noteRequired && (
           <div className="form-field span-12 space-y-2">
             <Label htmlFor={"note-" + invoiceId}>Accountant&apos;s Note</Label>
@@ -347,7 +377,7 @@ function AccountantReview({ invoiceId, onDecide }) {
         <Button variant="navy"
           size="sm"
           disabled={!ready}
-          onClick={() => onDecide(chosen, note.trim())}
+          onClick={() => onDecide(chosen, note.trim(), asksVat ? vat === "yes" : undefined)}
         >
           <Check className="me-1.5 h-4 w-4" />
           Submit Review
@@ -368,6 +398,7 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
   const [action, setAction] = useState("");
   const [note, setNote] = useState("");
   const [approvedAmount, setApprovedAmount] = useState("");
+  const [vat, setVat] = useState(vatChoice(invoice.vatRecoverable));
   const [transfer, setTransfer] = useState({
     bankId: "",
     date: dayOffset(0),
@@ -382,9 +413,11 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
 
   const lowerBy = Number(approvedAmount);
   const amountOk = !chosen?.needsAmount || (lowerBy > 0 && lowerBy < outstanding);
+  const asksVat = invoiceTax(invoice) > 0 && ["pay", "lower"].includes(chosen?.key);
   const ready =
     Boolean(chosen) &&
     amountOk &&
+    (!asksVat || vat !== "") &&
     (!chosen.needsNote || note.trim().length > 0) &&
     (!chosen.needsTransfer || (transfer.bankId && transfer.date));
 
@@ -433,6 +466,8 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
             className="bg-locked"
           />
         </div>
+
+        {asksVat && <VatRecoverableField id={id("vat")} value={vat} onChange={setVat} />}
       </div>
 
       {chosen?.needsTransfer && (
@@ -559,7 +594,7 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
             Paying {money(outstanding)}
           </span>
         )}
-        <Button variant="navy" size="sm" disabled={!ready} onClick={() => onDecide(chosen, note.trim(), { ...transfer, account, approvedAmount: lowerBy })}>
+        <Button variant="navy" size="sm" disabled={!ready} onClick={() => onDecide(chosen, note.trim(), { ...transfer, account, approvedAmount: lowerBy, vatRecoverable: asksVat ? vat === "yes" : undefined })}>
           <Check className="me-1.5 h-4 w-4" />
           Submit Decision
         </Button>
@@ -775,7 +810,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
    * stands. Returns that request, or null when it was refused (the refusal is
    * shown).
    */
-  const record = (invoice, status, _action, note = "") =>
+  const record = (invoice, status, _action, note = "", extra = {}) =>
     actOnInvoice(
       invoice.id,
       status === "returned"
@@ -785,7 +820,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
         : invoice.status === "returned"
         ? "resubmit"
         : "approve",
-      note ? { reason: note } : {}
+      { ...(note ? { reason: note } : {}), ...extra }
     );
 
   const approve = (invoice) => {
@@ -801,7 +836,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
    */
   const decideFinance = (invoice, decision, note, transfer) => {
     if (decision.needsAmount) {
-      return actOnInvoice(invoice.id, "approve", { approvedAmount: transfer.approvedAmount, reason: note });
+      return actOnInvoice(invoice.id, "approve", { approvedAmount: transfer.approvedAmount, reason: note, vatRecoverable: transfer.vatRecoverable });
     }
     if (!decision.needsTransfer) {
       return record(invoice, decision.status, decision.action, note);
@@ -811,6 +846,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
       accountId: transfer.account?.id,
       reference: transfer.reference || null,
       document: transfer.documentFile || null,
+      vatRecoverable: transfer.vatRecoverable,
     });
   };
 
@@ -1112,6 +1148,12 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                         ))}
                       </div>
                     )}
+                    {invoice.vatRecoverable != null && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        VAT {invoice.vatRecoverable ? "recoverable" : "not recoverable"}
+                        {invoice.vatDecidedBy ? " · decided by " + invoice.vatDecidedBy : ""}
+                      </p>
+                    )}
                     {/* Requested | Approved | Paid apart (Part IV 13.12). */}
                     {invoice.approvedAmount != null && invoice.approvedAmount < total - 0.0005 && (
                       <p className="mt-1 text-xs font-medium text-amber-700">
@@ -1267,8 +1309,10 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                 {accountantReview && (
                   <AccountantReview
                     invoiceId={invoice.id}
-                    onDecide={(decision, note) =>
-                      record(invoice, decision.status, decision.action, note)
+                    hasVat={invoiceTax(invoice) > 0}
+                    vatRecoverable={invoice.vatRecoverable}
+                    onDecide={(decision, note, vatRecoverable) =>
+                      record(invoice, decision.status, decision.action, note, { vatRecoverable })
                     }
                   />
                 )}

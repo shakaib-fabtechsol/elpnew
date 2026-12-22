@@ -169,6 +169,24 @@ class PaymentRequestController extends Controller
     }
 
     /** The accountant passes it on; the finance manager approves it for payment. */
+    /**
+     * Whether the request's VAT can be recovered (Part IV 13.14): answered by
+     * whoever approves it at the accountant's or the finance manager's step -
+     * never by the requester, whose form does not carry it. Left as it was
+     * when the approver does not answer.
+     */
+    private function decideVat(Request $request, PaymentRequest $paymentRequest, $user): void
+    {
+        $data = $request->validate(['vatRecoverable' => ['nullable', 'boolean']]);
+        if (! array_key_exists('vatRecoverable', $data) || $data['vatRecoverable'] === null) {
+            return;
+        }
+        $paymentRequest->update([
+            'vat_recoverable' => (bool) $data['vatRecoverable'],
+            'vat_decided_by' => $user->name,
+        ]);
+    }
+
     public function approve(Request $request, PaymentRequest $paymentRequest): JsonResponse
     {
         $user = $request->user();
@@ -176,6 +194,7 @@ class PaymentRequestController extends Controller
 
         if ($paymentRequest->status === 'accountant') {
             $this->allow($user, 'paymentRequests.approve', 'paymentRequests.pay');
+            $this->decideVat($request, $paymentRequest, $user);
             $this->move($paymentRequest, $user, 'finance', 'Approved by Accountant');
         } elseif ($paymentRequest->status === 'finance') {
             $this->allow($user, 'paymentRequests.approve');
@@ -194,8 +213,9 @@ class PaymentRequestController extends Controller
                 throw ValidationException::withMessages(['reason' => 'Give the reason for approving less than was requested.']);
             }
             Access::withinLimit($user, 'approval', $approved);
-            DB::transaction(function () use ($paymentRequest, $user, $lower, $approved, $data, $total) {
+            DB::transaction(function () use ($request, $paymentRequest, $user, $lower, $approved, $data, $total) {
                 $this->lockAt($paymentRequest, ['finance']);
+                $this->decideVat($request, $paymentRequest, $user);
                 $paymentRequest->update([
                     'approved_amount' => $lower ? $approved : null,
                     'approval_note' => $lower ? trim((string) $data['reason']) : null,
@@ -257,6 +277,7 @@ class PaymentRequestController extends Controller
         DB::transaction(function () use ($paymentRequest, $user, $data, $account, $reference, $request) {
             // A second click finds the request already paid and stops here.
             $this->lockAt($paymentRequest, ['finance']);
+            $this->decideVat($request, $paymentRequest, $user);
             $this->addPayment($paymentRequest, $user, [
                 'paid_on' => $data['date'],
                 'amount' => $paymentRequest->load('payments')->outstanding(),
@@ -509,6 +530,8 @@ class PaymentRequestController extends Controller
             'approvalNote' => $one->approval_note,
             // Earlier claims it may repeat, for the reviewer to judge (Part IV 13.13).
             'possibleDuplicates' => $one->duplicates ?? [],
+            'vatRecoverable' => $one->vat_recoverable,
+            'vatDecidedBy' => $one->vat_decided_by,
             'remaining' => in_array($one->status, ['approved', 'partiallyPaid'], true) ? $one->outstanding() : null,
             'lines' => $one->lines->map(fn ($line) => [
                 'id' => $line->id,
