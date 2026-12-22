@@ -24,6 +24,7 @@ import { notify, notifyError } from "@/lib/api/notice";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { employeeRecords } from "../employeeData";
 import { formatDate } from "../loanData";
+import { confirmAction } from "@/lib/confirm";
 
 const LEVEL_TONE = {
   high: "border-red-200 bg-red-50 text-red-800",
@@ -233,6 +234,12 @@ export default function SystemPermissionsSection({ employee }) {
   };
 
   const revoke = async (id) => {
+    const yes = await confirmAction({
+      title: "Revoke temporary access?",
+      message: "The access ends now, before its end date. It can be granted again later.",
+      confirmLabel: "Revoke Access",
+    });
+    if (!yes) return;
     setBusy("revoking");
     try {
       take(await permissionsApi.revoke(employeeId, id));

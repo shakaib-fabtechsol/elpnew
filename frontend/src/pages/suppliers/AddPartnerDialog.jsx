@@ -135,7 +135,7 @@ export default function AddPartnerDialog({ open, onClose }) {
         applyReading(read?.fields, file.name);
       } catch (error) {
         setPapers((prev) => prev.map((one) => (one.id === id ? { ...one, status: "failed" } : one)));
-        notify(error?.message || "The document could not be read. Fill the fields in by hand.");
+        notify(error?.message || "The document could not be read. Fill the fields in by hand.", "warning");
       }
     }
   };
@@ -189,7 +189,7 @@ export default function AddPartnerDialog({ open, onClose }) {
     await refreshSuppliers();
     notify(
       saved.name + " was added" + (failed ? ", but " + failed + " document(s) could not be filed." : "."),
-      failed ? "error" : "success"
+      failed ? "warning" : "success"
     );
     close();
   };

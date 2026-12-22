@@ -12,7 +12,8 @@ export function subscribe(listener) {
 }
 
 /**
- * Shows a message: "error" (default) or "success". `lines` lists details
+ * Shows a message: "error" (default), "warning" (done, but something needs
+ * a look - a part not saved, a paper that could not be read) or "success". `lines` lists details
  * under it (one per field the server refused); `sticky` keeps it until it is
  * closed, for a list too long to read in a few seconds.
  */

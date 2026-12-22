@@ -2190,7 +2190,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
     // again on the record's own pages.
     if (formData.permissionsDraft?.grants && can("permissions.edit")) {
       const set = await attempt(() => savePermissionsDraft(created.id, formData.permissionsDraft));
-      if (!set) notify("The employee was created, but their permissions were not saved. Set them on System Permissions.");
+      if (!set) notify("The employee was created, but their permissions were not saved. Set them on System Permissions.", "warning");
     }
     if (formData.assetsDraft?.length) {
       const { failed } = await fileDraftAssets(created.id, formData.assetsDraft);
@@ -2198,7 +2198,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
         notify(
           "The employee was created, but " + failed.length + " asset" + (failed.length === 1 ? " was" : "s were") +
             " not recorded. Add " + (failed.length === 1 ? "it" : "them") + " on Assigned Assets.",
-          "error",
+          "warning",
           { lines: failed.map((one) => one.item.assetNumber + ": " + one.message) }
         );
       }

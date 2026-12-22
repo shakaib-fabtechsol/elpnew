@@ -6,6 +6,7 @@ import SignIn from "@/pages/settings/SignIn";
 import ForcedPasswordChange from "@/pages/settings/ForcedPasswordChange";
 import ApiNotice from "@/components/shared/ApiNotice";
 import DocumentPreview from "@/components/shared/DocumentPreview";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { usePageTitle } from "@/lib/pageTitle";
 import { hasToken, loadAll, loadProfile, session } from "./session";
 import "./modules";
@@ -186,6 +187,8 @@ export default function SessionGate({ children }) {
       <ApiNotice />
       {/* Every "View" of a paper opens here, over the page (Part II 9). */}
       <DocumentPreview />
+      {/* Every "are you sure?" before something cannot be taken back (Part I 10). */}
+      <ConfirmDialog />
     </div>
   );
 }

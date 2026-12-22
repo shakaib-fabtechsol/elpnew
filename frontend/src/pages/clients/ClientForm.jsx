@@ -59,6 +59,7 @@ import {
   firmAccounts,
 } from "@/lib/api/modules/clients";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/lib/confirm";
 
 /**
  * Add New Client - the client's Clients sheets 3 to 9: six steps, each
@@ -564,7 +565,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
         }
       } catch (error) {
         if (!editing) setPapers((prev) => prev.map((one) => (one.id === id ? { ...one, status: "failed" } : one)));
-        notify(error?.message || "The document could not be read. Fill the fields in by hand.");
+        notify(error?.message || "The document could not be read. Fill the fields in by hand.", "warning");
       }
     }
   };
@@ -595,6 +596,12 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
   const removeRow = async (row) => {
     if (row.paper) setPapers((prev) => prev.filter((one) => one.id !== row.paper.id));
     if (row.doc && editing) {
+      const yes = await confirmAction({
+        title: "Delete this document?",
+        message: (row.doc.fileName || "The document") + " will be removed from the client's record.",
+        confirmLabel: "Delete Document",
+      });
+      if (!yes) return;
       try {
         await clientsApi.deleteDocument(clientId, row.doc.id);
         setClient(await clientsApi.get(clientId));
@@ -649,7 +656,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
         try {
           await clientsApi.uploadDocument(created.id, { type: paper.card.type, file: paper.file });
         } catch {
-          notify(paper.file.name + " could not be filed. Upload it again on the client's page.");
+          notify(paper.file.name + " could not be filed. Upload it again on the client's page.", "warning");
         }
       }
       notify(
@@ -1331,6 +1338,12 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
                             <button
                               type="button"
                               onClick={async () => {
+                                const yes = await confirmAction({
+                                  title: "Delete this contract?",
+                                  message: "The contract and its details will be removed from the client's record.",
+                                  confirmLabel: "Delete Contract",
+                                });
+                                if (!yes) return;
                                 await clientsApi.deleteContract(clientId, contract.id).catch((error) => notify(error?.message));
                                 setClient(await clientsApi.get(clientId));
                               }}

@@ -181,7 +181,7 @@ export default function FirmSetupWizard({ onClose }) {
         const changed = applyReading(read.fields, file.name);
         if (changed.length) notify("Read from " + file.name + ": " + changed.map((key) => FIELD_LABEL[key]).join(", ") + ".", "success");
       } catch (error) {
-        notify(error?.message || "The document could not be read. Fill the fields in by hand.");
+        notify(error?.message || "The document could not be read. Fill the fields in by hand.", "warning");
       } finally {
         setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, status: "ready" } : p)));
       }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, X } from "lucide-react";
+import { CircleAlert, CircleCheck, TriangleAlert, X } from "lucide-react";
 import { subscribe } from "@/lib/api/notice";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +27,8 @@ export default function ApiNotice() {
   }, [notice]);
 
   if (!notice) return null;
-  const Icon = notice.tone === "success" ? CircleCheck : CircleAlert;
+  // Three tones (Part I 10): done; done but something needs a look; not done.
+  const Icon = notice.tone === "success" ? CircleCheck : notice.tone === "warning" ? TriangleAlert : CircleAlert;
 
   return (
     <div
@@ -36,7 +37,9 @@ export default function ApiNotice() {
         "fixed inset-x-4 bottom-4 z-100 mx-auto flex max-w-xl items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg",
         notice.tone === "success"
           ? "border-green-200 bg-green-50 text-green-800"
-          : "border-red-200 bg-red-50 text-red-800"
+          : notice.tone === "warning"
+            ? "border-amber-200 bg-amber-50 text-amber-900"
+            : "border-red-200 bg-red-50 text-red-800"
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
