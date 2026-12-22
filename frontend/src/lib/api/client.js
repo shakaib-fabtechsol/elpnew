@@ -121,7 +121,12 @@ export async function api(path, { method = "GET", body, query } = {}) {
   if (!response.ok) {
     if (response.status === 401) {
       setToken("");
-      window.dispatchEvent(new CustomEvent("sadeed:signed-out"));
+      // The server ended the sign-in (idle too long, a week old, a new
+      // password elsewhere): the session gate asks for it again over the page.
+      window.dispatchEvent(new CustomEvent("sadeed:signed-out", { detail: { lapsed: true } }));
+    }
+    if (response.status === 401) {
+      throw new ApiError("Your session ended. Sign in again, then try once more - nothing on this page was lost.", 401);
     }
     // A crash on the server answers with its own technical words (a database
     // error, a stack trace): never shown to the person using the app.

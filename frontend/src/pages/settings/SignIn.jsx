@@ -14,11 +14,12 @@ import logo from "@/assets/logonew.jpeg";
  * Signing in to the SADEED API. Shown by the session gate whenever nobody is
  * signed in - on first visit, after Sign Out, or when a session has expired.
  */
-export default function SignIn({ onSignedIn }) {
+export default function SignIn({ onSignedIn, stayOnPage = false, knownEmail = "", note = "" }) {
   const navigate = useNavigate();
   const { firmInfo } = useFirm();
 
-  const [email, setEmail] = useState("");
+  // After a session lapses, the same person signs in again where they were.
+  const [email, setEmail] = useState(knownEmail);
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,9 +30,9 @@ export default function SignIn({ onSignedIn }) {
     setBusy(true);
     setError("");
     try {
-      await signIn(email.trim(), password);
-      navigate("/dashboard");
-      onSignedIn?.();
+      const user = await signIn(email.trim(), password);
+      if (!stayOnPage) navigate("/dashboard");
+      onSignedIn?.(user);
     } catch (failure) {
       setError(failure.field?.("email") || failure.message);
     } finally {
@@ -53,6 +54,8 @@ export default function SignIn({ onSignedIn }) {
               {firmInfo.nameAr}
             </p>
           </div>
+
+          {note && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{note}</p>}
 
           <form className="space-y-4" onSubmit={submit} noValidate>
             <div className="space-y-2">

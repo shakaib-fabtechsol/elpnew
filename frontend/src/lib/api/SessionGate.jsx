@@ -7,7 +7,7 @@ import ForcedPasswordChange from "@/pages/settings/ForcedPasswordChange";
 import ApiNotice from "@/components/shared/ApiNotice";
 import DocumentPreview from "@/components/shared/DocumentPreview";
 import { usePageTitle } from "@/lib/pageTitle";
-import { hasToken, loadAll, loadProfile } from "./session";
+import { hasToken, loadAll, loadProfile, session } from "./session";
 import "./modules";
 
 /**
@@ -40,11 +40,23 @@ export default function SessionGate({ children }) {
   const hasArrived = useRef(true);
   // Whether anybody has been signed in during this visit.
   const everReady = useRef(false);
+  // Part I 12: a sign-in that lapses while the page is open. The page stays as
+  // it is, unsaved work included, and the sign-in is asked for over it.
+  const [lapsed, setLapsed] = useState(null);
+  const stateNow = useRef(state);
+  useEffect(() => {
+    stateNow.current = state;
+  }, [state]);
 
   useEffect(() => {
-    const signedOut = () => {
-      // Signed out on purpose (or by the server): nothing to come back to.
+    const signedOut = (event) => {
+      if (event.detail?.lapsed && stateNow.current === "ready") {
+        setLapsed((now) => now || { email: session.user?.email || "" });
+        return;
+      }
+      // Signed out on purpose: nothing to come back to.
       returnTo.current = "";
+      setLapsed(null);
       setState("signedOut");
     };
     // Something was created outside the screen that lists it: load again.
@@ -153,6 +165,24 @@ export default function SessionGate({ children }) {
   return (
     <div key={generation} className="contents">
       {children}
+      {lapsed && (
+        <div role="dialog" aria-modal="true" aria-label="Sign in again" className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/50 px-4 py-10 backdrop-blur-[2px]">
+          <SignIn
+            stayOnPage
+            knownEmail={lapsed.email}
+            note="Your session ended. Sign in again to carry on - this page and anything not yet saved stay as they are."
+            onSignedIn={(user) => {
+              const same = Boolean(lapsed.email) && user?.email?.toLowerCase() === lapsed.email.toLowerCase();
+              setLapsed(null);
+              // Someone else at the keyboard starts afresh with their own records.
+              if (!same) {
+                returnTo.current = "";
+                setState("loading");
+              }
+            }}
+          />
+        </div>
+      )}
       <ApiNotice />
       {/* Every "View" of a paper opens here, over the page (Part II 9). */}
       <DocumentPreview />
