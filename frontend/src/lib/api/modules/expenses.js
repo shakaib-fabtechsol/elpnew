@@ -114,6 +114,7 @@ export const expensesApi = {
       path: expense.path.filter(Boolean),
       linkKind: expense.linkKind || null,
       linkId: expense.linkId || null,
+      branch: expense.branch || null,
       date: expense.date,
       amount: Number(expense.amount),
       description: expense.description || null,

@@ -144,7 +144,7 @@ export default function ExpensesPage() {
       ],
     },
     {
-      // Only a request names its branch: a direct expense is in none.
+      // A request names its branch; a direct expense records the one it was spent for.
       key: "branch",
       label: "Branch",
       icon: MapPin,

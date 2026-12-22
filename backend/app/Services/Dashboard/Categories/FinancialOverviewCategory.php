@@ -43,8 +43,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Branch: an invoice belongs to the branch of the firm account its client
  * pays into, a payment request to the branch it names, a bank charge to its
- * account's branch, a salary to the employee's branch. A direct expense
- * records no branch, so it is counted for All Branches only. The client filter narrows invoices; expenses are not
+ * account's branch, a salary to the employee's branch, a direct expense to
+ * the branch it was recorded for (one recorded before branches were asked
+ * for counts under All Branches only). The client filter narrows invoices; expenses are not
  * kept per client, so Expenses and Profit are left out when a client is chosen.
  */
 class FinancialOverviewCategory implements Category
@@ -201,9 +202,10 @@ class FinancialOverviewCategory implements Category
         // (A text match on the stored path, which works the same on MySQL and SQLite.)
         $notSalary = fn ($q, string $path) => $q->where($path, 'not like', '%"Salaries"%');
 
-        $direct = $branch ? 0.0 : (float) DirectExpense::whereBetween('spent_on', [$from, $to])
+        $direct = (float) DirectExpense::whereBetween('spent_on', [$from, $to])
             ->whereNotIn('type_key', self::NOT_FIRM_COST)
             ->where(fn ($q) => $notSalary($q, 'path'))
+            ->when($branch, fn ($q) => $q->where('branch', $branch->name))
             ->sum('amount');
 
         $requests = (float) DB::table('payment_request_lines')

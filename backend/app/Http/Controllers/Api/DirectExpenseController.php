@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\DirectExpense;
+use App\Models\FirmBranch;
 use App\Models\User;
 use App\Services\Permissions\Access;
 use App\Support\Numbering;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Direct expenses - Add Expense and Expense Reports (System Permissions >
  * Finance > Expenses).
  *
- *   GET    /direct-expenses                ?typeKey= ?from= ?to= ?search=
+ *   GET    /direct-expenses                ?typeKey= ?branch= ?from= ?to= ?search=
  *   GET    /direct-expenses/{id}
  *   POST   /direct-expenses                expenses.create - with the receipt
  *   DELETE /direct-expenses/{id}           expenses.delete
@@ -38,6 +39,9 @@ class DirectExpenseController extends Controller
         $query = DirectExpense::query()->visibleTo($request->user())->orderByDesc('spent_on')->orderByDesc('id');
         if ($type = $request->string('typeKey')->toString()) {
             $query->where('type_key', $type);
+        }
+        if ($branch = $request->string('branch')->toString()) {
+            $query->where('branch', $branch);
         }
         if ($from = $request->date('from')) {
             $query->whereDate('spent_on', '>=', $from);
@@ -73,6 +77,8 @@ class DirectExpenseController extends Controller
             'path.*' => ['required', 'string', 'max:120'],
             'linkKind' => ['nullable', Rule::in(DirectExpense::LINK_KINDS), 'required_with:linkId'],
             'linkId' => ['nullable', 'integer', 'min:1', 'required_with:linkKind'],
+            // The branch it was spent for (D-3); asked for once the firm has branches.
+            'branch' => [Rule::requiredIf(fn () => FirmBranch::exists()), 'nullable', 'string', 'max:60', Rule::exists('firm_branches', 'name')],
             'date' => ['required', 'date', 'before_or_equal:'.now()->addYear()->toDateString()],
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'description' => [Rule::requiredIf($request->input('typeKey') === 'other'), 'nullable', 'string', 'max:2000'],
@@ -80,6 +86,7 @@ class DirectExpenseController extends Controller
         ], [
             'description.required' => 'A description is required for this expense type.',
             'path.required' => 'Classify the expense before saving.',
+            'branch.required' => 'Choose the branch this expense was for.',
         ]);
 
         $spentOn = CarbonImmutable::parse($data['date']);
@@ -90,6 +97,7 @@ class DirectExpenseController extends Controller
             'path' => array_values($data['path']),
             'link_kind' => $data['linkKind'] ?? null,
             'link_id' => $data['linkId'] ?? null,
+            'branch' => $data['branch'] ?? null,
             'spent_on' => $spentOn->toDateString(),
             'amount' => $data['amount'],
             'description' => isset($data['description']) ? trim($data['description']) : null,
@@ -149,6 +157,7 @@ class DirectExpenseController extends Controller
             'path' => $expense->path ?? [],
             'linkKind' => $expense->link_kind,
             'linkId' => $expense->link_id,
+            'branch' => $expense->branch ?? '',
             'date' => $expense->spent_on?->format('Y-m-d') ?? '',
             'amount' => $expense->amount,
             'description' => $expense->description ?? '',

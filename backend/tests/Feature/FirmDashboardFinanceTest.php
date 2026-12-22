@@ -109,6 +109,23 @@ class FirmDashboardFinanceTest extends ApiTestCase
         $this->assertEquals(1600, $this->kpi($data, 'expenses')['value']);
     }
 
+    public function test_a_direct_expense_counts_under_the_branch_it_was_recorded_for(): void
+    {
+        // D-3 (19 Dec): expenses are branch-linked; one recorded before
+        // branches were asked for (EXP-T-1) counts under All Branches only.
+        DirectExpense::create([
+            'expense_no' => 'EXP-T-6', 'type_key' => 'office', 'path' => ['Office Expenses'], 'branch' => 'Salalah', 'spent_on' => '2024-02-12', 'amount' => 250,
+        ]);
+
+        $all = $this->as('accounts')->getJson($this->api(self::PERIOD))->assertOk()->json('data');
+        $salalah = $this->as('accounts')->getJson($this->api(self::PERIOD.'&branch=2'))->assertOk()->json('data');
+        $muscat = $this->as('accounts')->getJson($this->api(self::PERIOD.'&branch=1'))->assertOk()->json('data');
+
+        $this->assertEquals(650, $this->kpi($all, 'expenses')['value']);
+        $this->assertEquals(250, $this->kpi($salalah, 'expenses')['value']);
+        $this->assertEquals(0, $this->kpi($muscat, 'expenses')['value']);
+    }
+
     public function test_outstanding_invoices_open_the_invoices_list_on_the_same_records(): void
     {
         $data = $this->as('admin')->getJson($this->api(self::PERIOD.'&client='.$this->client->id))->assertOk()->json('data');

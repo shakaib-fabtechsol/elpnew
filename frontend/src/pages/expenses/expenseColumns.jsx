@@ -48,6 +48,16 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
       ),
     },
     {
+      // The branch the money was spent for (D-3, 19 Dec): one table for all.
+      key: "branch",
+      header: "Branch",
+      width: "6%",
+      sort: "text",
+      exportValue: (row) => row.branch || "",
+      render: (value) =>
+        value ? <span className="text-sm">{value}</span> : <span className="text-muted-foreground">-</span>,
+    },
+    {
       key: "supplier",
       header: "Business Partner Details",
       subHeader: "(Business Partner Information)",
@@ -193,7 +203,7 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
       key: "payments",
       header: "Payment Details",
       subHeader: "(Payment Information)",
-      width: "17%",
+      width: "14%",
       // Combined information: every payment made against the invoice.
       sort: false,
       exportValue: (row) =>
@@ -237,7 +247,7 @@ export function expenseColumns({ accountFor, includeSupplier = true }) {
       key: "createdBy",
       header: "Request Tracking",
       subHeader: "(Request · Approval · Authorization · Payment)",
-      width: "18%",
+      width: "15%",
       // Combined information: the trail of who did what, and when.
       sort: false,
       exportValue: (row) =>

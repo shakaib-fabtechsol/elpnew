@@ -216,7 +216,7 @@ export function expenseRecords(expenses, invoices) {
       source: "request",
       reference: invoice.reference,
       date: invoice.invoiceDate,
-      // The branch the request names; a direct expense records none.
+      // The branch the request names.
       branch: invoice.branch || "",
       supplier: invoice.supplier,
       invoiceNumber: invoice.invoiceNumber,
@@ -246,6 +246,8 @@ export function expenseRecords(expenses, invoices) {
     receipt: expense.receipt || "",
     receiptPath: expense.receiptPath || null,
     date: expense.date,
+    // The branch it was spent for; none on an expense recorded before branches were asked for.
+    branch: expense.branch || "",
     supplier: "",
     invoiceNumber: "",
     invoiceFile: "",

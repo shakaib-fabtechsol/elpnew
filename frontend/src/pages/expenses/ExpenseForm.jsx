@@ -15,6 +15,8 @@ import ExpenseClassificationPicker from "./ExpenseClassificationPicker";
 import { findType } from "./links";
 import { dayOffset } from "./expenseData";
 import { Rial } from "@/components/shared/Rial";
+import SearchableSelect from "@/components/shared/SearchableSelect";
+import { useFirm } from "@/lib/firm/context";
 
 import DateField from "@/components/shared/DateField";
 const emptyDraft = {
@@ -22,6 +24,7 @@ const emptyDraft = {
   path: [],
   linkKind: null,
   linkId: null,
+  branch: "",
   date: dayOffset(0),
   amount: "",
   description: "",
@@ -31,6 +34,9 @@ const emptyDraft = {
 export default function ExpenseForm() {
   const navigate = useNavigate();
   const { addExpense } = useExpenses();
+  const { branches } = useFirm();
+  // The branch it was spent for (D-3): asked for once the firm has branches.
+  const branchRequired = branches.length > 0;
 
   const [draft, setDraft] = useState(emptyDraft);
   const [error, setError] = useState("");
@@ -48,6 +54,7 @@ export default function ExpenseForm() {
     classified &&
     Number(draft.amount) > 0 &&
     draft.date &&
+    (!branchRequired || draft.branch) &&
     (!descriptionRequired || draft.description.trim().length > 0) &&
     (!linkRequired || draft.linkId);
 
@@ -60,6 +67,8 @@ export default function ExpenseForm() {
           ? "A description is required for this expense type."
           : linkRequired && !draft.linkId
           ? "Select the record this expense belongs to."
+          : branchRequired && !draft.branch
+          ? "Choose the branch this expense was for."
           : "Complete every field before saving."
       );
       return;
@@ -111,6 +120,22 @@ export default function ExpenseForm() {
                   setError("");
                 }}
               />
+
+              {classified && branchRequired && (
+                <div className="form-field space-y-2">
+                  <Label htmlFor="expenseBranch">Branch</Label>
+                  <SearchableSelect
+                    id="expenseBranch"
+                    value={draft.branch}
+                    onValueChange={(value) => {
+                      setDraft({ ...draft, branch: value });
+                      setError("");
+                    }}
+                    options={branches.map((b) => ({ value: b.name, label: b.name }))}
+                    searchPlaceholder="Search branch..."
+                  />
+                </div>
+              )}
 
               {classified && (
                 <div className="form-field space-y-2">

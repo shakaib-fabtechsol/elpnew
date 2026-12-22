@@ -22,6 +22,7 @@ class DirectExpenseTest extends ApiTestCase
         return $this->as($who)->post($this->api('direct-expenses'), [
             'typeKey' => 'office',
             'path' => ['Cleaning', 'Cleaning Services'],
+            'branch' => 'Muscat',
             'date' => '2026-10-08',
             'amount' => 42.125,
             'description' => 'Deep clean after the move',
@@ -84,13 +85,31 @@ class DirectExpenseTest extends ApiTestCase
             'typeKey' => 'employee', 'path' => ['Salaries'], 'date' => '2026-10-01', 'amount' => 5, 'linkKind' => 'employee',
         ])->assertUnprocessable()->assertJsonValidationErrors('linkId');
         $this->as('aisha')->postJson($this->api('direct-expenses'), [
-            'typeKey' => 'employee', 'path' => ['Salaries'], 'date' => '2026-10-01', 'amount' => 5, 'linkKind' => 'employee', 'linkId' => 3,
+            'typeKey' => 'employee', 'path' => ['Salaries'], 'branch' => 'Muscat', 'date' => '2026-10-01', 'amount' => 5, 'linkKind' => 'employee', 'linkId' => 3,
         ])->assertCreated()->assertJsonPath('data.linkKind', 'employee')->assertJsonPath('data.linkId', 3);
 
         $this->as('aisha')->post($this->api('direct-expenses'), [
             'typeKey' => 'office', 'path' => ['Cleaning'], 'date' => '2026-10-01', 'amount' => 5,
             'receipt' => UploadedFile::fake()->create('receipt.exe', 10),
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('receipt');
+    }
+
+    public function test_an_expense_belongs_to_a_branch_of_the_firm(): void
+    {
+        // D-3 (19 Dec): expenses are branch-linked, shown in one table.
+        $this->as('aisha')->postJson($this->api('direct-expenses'), [
+            'typeKey' => 'office', 'path' => ['Cleaning'], 'date' => '2026-10-01', 'amount' => 5,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['branch' => 'Choose the branch this expense was for.']);
+        $this->as('aisha')->postJson($this->api('direct-expenses'), [
+            'typeKey' => 'office', 'path' => ['Cleaning'], 'branch' => 'Nizwa', 'date' => '2026-10-01', 'amount' => 5,
+        ])->assertUnprocessable()->assertJsonValidationErrors('branch');
+
+        $salalah = $this->record('aisha', ['branch' => 'Salalah']);
+        $this->assertSame('Salalah', $salalah['branch']);
+        $this->record('aisha');
+
+        $rows = $this->as('aisha')->getJson($this->api('direct-expenses?branch=Salalah'))->assertOk()->json('data');
+        $this->assertSame([$salalah['id']], array_column($rows, 'id'));
     }
 
     public function test_who_sees_which_expenses(): void
