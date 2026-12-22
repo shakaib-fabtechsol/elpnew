@@ -522,7 +522,18 @@ class PayrollController extends Controller
         $open = $lines->filter(fn ($line) => ! $line['separateSalary'] && ! $line['salaryNo']);
         $paidCount = $lines->count() - $open->count();
 
+        $checks = $this->checks($lines);
+        $payment = [
+            'state' => ! in_array($payroll?->status, [Payroll::PARTIALLY_PAID, Payroll::PAID], true) ? 'Unpaid' : ($open->isEmpty() ? 'Fully Paid' : 'Partially Paid'),
+            'paid' => $paidCount,
+            'toPay' => $open->filter(fn ($line) => ! $line['held'])->count(),
+            'held' => $open->filter(fn ($line) => $line['held'])->count(),
+            'paidNet' => round($lines->filter(fn ($line) => $line['salaryNo'] || $line['separateSalary'])->sum('net'), 3),
+            'openNet' => round($open->sum('net'), 3),
+        ];
+
         return [
+            'workflow' => self::workflow($payroll, $lines, $checks, $payment),
             'submittedAt' => $payroll?->submitted_at?->toIso8601String(),
             'submittedBy' => $payroll?->submitter?->name,
             'returnedAt' => $payroll?->returned_at?->toIso8601String(),
@@ -535,15 +546,8 @@ class PayrollController extends Controller
                 ]))
                 ->sortByDesc('at')->values()->all(),
             // Unpaid, Partially Paid or Fully Paid, by the salaries paid.
-            'payment' => [
-                'state' => ! in_array($payroll?->status, [Payroll::PARTIALLY_PAID, Payroll::PAID], true) ? 'Unpaid' : ($open->isEmpty() ? 'Fully Paid' : 'Partially Paid'),
-                'paid' => $paidCount,
-                'toPay' => $open->filter(fn ($line) => ! $line['held'])->count(),
-                'held' => $open->filter(fn ($line) => $line['held'])->count(),
-                'paidNet' => round($lines->filter(fn ($line) => $line['salaryNo'] || $line['separateSalary'])->sum('net'), 3),
-                'openNet' => round($open->sum('net'), 3),
-            ],
-            'checks' => $this->checks($lines),
+            'payment' => $payment,
+            'checks' => $checks,
             'outstandingEarlier' => $this->outstandingEarlier($month, $request),
             'previous' => [
                 'month' => $previous['month'],
@@ -578,6 +582,60 @@ class PayrollController extends Controller
             ],
             'lines' => $lines->values(),
         ];
+    }
+
+    /**
+     * Part V 19.18: the month's place in the whole workflow, every step kept
+     * on this page - Calculate, Validate & Compare, Submit, Approve, Bank/WPS
+     * files, Execute and Record Payment, Payslips, Reconcile, Reports. Each
+     * step is done, current, upcoming or blocked (waiting on something
+     * outside SADEED), with a short note on where it stands.
+     *
+     * @return list<array{key:string,label:string,state:string,note:?string}>
+     */
+    private static function workflow(?Payroll $payroll, Collection $lines, array $checks, array $payment): array
+    {
+        $calculated = $payroll !== null;
+        $errors = collect($checks)->where('level', 'error')->count();
+        $submitted = $calculated && $payroll->status !== Payroll::DRAFT;
+        $approved = $calculated && $payroll->isLocked();
+        $paidAny = $payment['state'] !== 'Unpaid';
+        $fullyPaid = $payment['state'] === 'Fully Paid';
+        // Paid by the payroll itself, so on a bank transfer SADEED recorded.
+        $recorded = $lines->filter(fn ($line) => ($line['bankStatus'] ?? null) !== null);
+        $reconciled = $recorded->filter(fn ($line) => $line['bankStatus'] === 'Reconciled');
+        $allReconciled = $fullyPaid && $recorded->count() === $reconciled->count();
+
+        $steps = [
+            ['calculate', 'Calculate', $calculated, $calculated ? null : 'Preview from today\'s records'],
+            ['validate', 'Validate & Compare', $calculated && ! $errors, $errors ? $errors.' to fix' : null],
+            ['submit', 'Submit for Approval', $submitted, null],
+            ['approve', 'Approve', $approved, $approved ? 'Figures locked' : null],
+            // Part V 19.9-19.10: the file formats wait on the bank's templates.
+            ['bankFiles', 'Bank / WPS Files', false, 'Awaiting bank template'],
+            ['execute', 'Execute Payment', $paidAny, $paidAny ? null : 'Made at the bank'],
+            ['record', 'Record Payment', $fullyPaid, $paidAny && ! $fullyPaid ? $payment['paid'].' paid, '.($payment['toPay'] + $payment['held']).' left' : null],
+            ['payslips', 'Payslips', $fullyPaid, $paidAny ? 'On each employee\'s profile' : null],
+            ['reconcile', 'Reconcile', $allReconciled, $recorded->isNotEmpty() && ! $allReconciled ? $reconciled->count().' of '.$recorded->count().' matched' : null],
+            ['reports', 'Reports', $allReconciled, $approved ? 'Excel export and cost trend' : null],
+        ];
+
+        $current = false;
+
+        return array_map(function (array $step) use (&$current) {
+            [$key, $label, $done, $note] = $step;
+            $state = match (true) {
+                $key === 'bankFiles' => 'blocked',
+                $done => 'done',
+                ! $current => 'current',
+                default => 'upcoming',
+            };
+            if ($state === 'current') {
+                $current = true;
+            }
+
+            return ['key' => $key, 'label' => $label, 'state' => $state, 'note' => $note];
+        }, $steps);
     }
 
     public static function shapeLine(PayrollLine $line): array

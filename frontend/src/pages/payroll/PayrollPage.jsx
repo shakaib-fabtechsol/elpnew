@@ -34,6 +34,7 @@ import DataTable from "@/components/shared/DataTable";
 import DateField from "@/components/shared/DateField";
 import FileDrop from "@/components/shared/FileDrop";
 import PaperDownload from "@/components/shared/PaperDownload";
+import StageTracker from "@/components/shared/StageTracker";
 import FilterPanel from "@/components/shared/FilterPanel";
 import MonthPicker from "@/components/shared/MonthPicker";
 import PageHeader from "@/components/shared/PageHeader";
@@ -509,6 +510,13 @@ export default function PayrollPage() {
               note={cardNote ? { text: cardNote, icon: status === "Paid" || status === "Approved" ? "check" : "dot" } : undefined}
             />
           </StatCards>
+
+          {/* Part V 19.18: the whole workflow, and where this month stands in it. */}
+          {!loading && data?.workflow && (
+            <section aria-label="Payroll workflow" className="rounded-[10px] border border-container-border bg-card px-4 py-4">
+              <StageTracker steps={data.workflow} />
+            </section>
+          )}
 
           {!loading && audit.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-primary">

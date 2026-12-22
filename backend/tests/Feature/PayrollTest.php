@@ -369,6 +369,46 @@ class PayrollTest extends ApiTestCase
         $this->assertSame(['Reconciled'], collect($after['lines'])->pluck('bankStatus')->unique()->values()->all());
     }
 
+    public function test_the_whole_workflow_is_followed_on_the_payroll_page(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $states = fn (array $data) => collect($data['workflow'])->pluck('state', 'key')->all();
+
+        $preview = $this->month('accounts');
+        $this->assertSame(['calculate', 'validate', 'submit', 'approve', 'bankFiles', 'execute', 'record', 'payslips', 'reconcile', 'reports'], collect($preview['workflow'])->pluck('key')->all());
+        $this->assertSame('current', $states($preview)['calculate']);
+        $this->assertSame('blocked', $states($preview)['bankFiles']);
+
+        $draft = $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk()->json('data');
+        $this->assertSame('done', $states($draft)['calculate']);
+        $this->assertSame('done', $states($draft)['validate']);
+        $this->assertSame('current', $states($draft)['submit']);
+
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $approved = $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()->json('data');
+        // The bank file waits on the bank's template; payment goes on regardless.
+        $this->assertSame(['done', 'blocked', 'current'], [$states($approved)['approve'], $states($approved)['bankFiles'], $states($approved)['execute']]);
+
+        $account = FirmBankAccount::create(['bank_name' => 'Bank Dhofar', 'account_name' => 'The Firm Payroll', 'account_number' => '0200555444321']);
+        $paid = $this->as('accounts')->postJson($this->api('payroll/pay'), [
+            'month' => '2026-10', 'paidOn' => '2026-10-09', 'bankAccountId' => $account->id, 'reference' => 'TRF-001',
+        ])->assertOk()->json('data');
+        $this->assertSame(['done', 'done', 'done', 'current', 'upcoming'], array_values(array_intersect_key($states($paid), array_flip(['execute', 'record', 'payslips', 'reconcile', 'reports']))));
+
+        $total = number_format(collect($paid['lines'])->sum('net'), 3, '.', '');
+        $csv = "Statement Period: 01/10/2026 to 09/10/2026\nOpening Balance,,,,,50000.000\n"
+            ."Date,Description,Reference,Debit,Credit,Balance\n"
+            ."09/10/2026,Salaries October TRF-001,,{$total},,1.000\n";
+        $this->as('accounts')->post($this->api('banking/statements'), [
+            'accountId' => $account->id,
+            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('Oct.csv', $csv),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $done = $states($this->month('accounts'));
+        unset($done['bankFiles']);
+        $this->assertSame(['done'], array_values(array_unique($done)));
+    }
+
     public function test_a_salary_paid_in_cash_needs_a_reason_a_document_and_approval_and_is_outside_wps(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
