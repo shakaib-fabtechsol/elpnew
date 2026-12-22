@@ -84,6 +84,7 @@ import {
 
 import DateField from "@/components/shared/DateField";
 import useDataset from "@/lib/api/useDataset";
+import { Bone, LoadError } from "@/components/shared/TableStates";
 import { can } from "@/lib/access";
 import { viewDocument } from "@/lib/api/modules/documents";
 
@@ -860,6 +861,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
             value={awaitingAccountant.length.toLocaleString("en-US")}
             note={{ text: money(sumOf(awaitingAccountant)) }}
             active={stage === "accountant"}
+            status={dataset.status}
             onClick={() => setStage(stage === "accountant" ? null : "accountant")}
           />
         )}
@@ -870,6 +872,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
           value={awaitingFinance.length.toLocaleString("en-US")}
           note={{ text: money(sumOf(awaitingFinance)) }}
           active={stage === "finance"}
+          status={dataset.status}
           onClick={() => setStage(stage === "finance" ? null : "finance")}
         />
         {/* Court fees are raised against a case file, so they are counted here
@@ -880,24 +883,26 @@ export default function GeneralInvoices({ partnersOnly = false }) {
           label="Court Fee Payment Requests"
           value={courtFeeRequests.length.toLocaleString("en-US")}
           note={{ text: <>{money(courtFees)} · listed with the case file</> }}
+          status={dataset.status}
         />
       </StatCards>
 
       {/* ------------------------------------------------------- invoices */}
       <div className="space-y-4">
-        {dataset.status !== "ready" && (
+        {/* The shared loading and error states (Part I 4.2). */}
+        {dataset.status === "loading" && (
+          <Card aria-busy="true">
+            <CardContent className="space-y-3 p-4 sm:p-6">
+              {[0, 1, 2].map((one) => (
+                <Bone key={one} className="h-20 w-full rounded-lg" />
+              ))}
+            </CardContent>
+          </Card>
+        )}
+        {dataset.status === "failed" && (
           <Card>
-            <CardContent className="flex flex-col items-center gap-3 p-6">
-              <EmptyState>
-                {dataset.status === "loading"
-                  ? "Loading payment requests..."
-                  : "The payment requests could not be loaded."}
-              </EmptyState>
-              {dataset.status === "failed" && (
-                <Button variant="outline" size="sm" onClick={dataset.retry}>
-                  Retry
-                </Button>
-              )}
+            <CardContent className="p-0">
+              <LoadError label="payment requests" onRetry={dataset.retry} />
             </CardContent>
           </Card>
         )}

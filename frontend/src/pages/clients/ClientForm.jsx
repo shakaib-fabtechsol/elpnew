@@ -60,6 +60,7 @@ import {
 } from "@/lib/api/modules/clients";
 import { cn } from "@/lib/utils";
 import { confirmAction } from "@/lib/confirm";
+import { LoadError } from "@/components/shared/TableStates";
 
 /**
  * Add New Client - the client's Clients sheets 3 to 9: six steps, each
@@ -391,6 +392,10 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
   const editing = clientId != null;
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(editing);
+  // The record could not be read: the form is not shown empty in its place,
+  // where saving would write blanks over the client (Part I 4.2).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [values, setValues] = useState(EMPTY);
   const [step, setStep] = useState(initialStep && STEPS.some((one) => one.key === initialStep) ? initialStep : editing ? "information" : "conflict");
   const [done, setDone] = useState(() => new Set());
@@ -418,12 +423,12 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
         setConflict({ result: "skipped" });
         setDone(new Set(STEPS.map((one) => one.key)));
       })
-      .catch(() => notify("The client could not be loaded."))
+      .catch(() => live && setLoadFailed(true))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [clientId, editing]);
+  }, [clientId, editing, loadAttempt]);
 
   // The latest values and what papers filled, for reading papers one after another.
   const valuesRef = useRef(values);
@@ -726,6 +731,18 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
       <div className="flex justify-center py-16">
         <Loader size={36} label="Loading the client" />
       </div>
+    );
+  }
+  if (loadFailed) {
+    return (
+      <LoadError
+        label="the client"
+        onRetry={() => {
+          setLoadFailed(false);
+          setLoading(true);
+          setLoadAttempt((n) => n + 1);
+        }}
+      />
     );
   }
 
