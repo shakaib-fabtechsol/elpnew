@@ -29,6 +29,14 @@ return [
     'env' => env('APP_ENV', 'production'),
 
     /*
+    | Demo data: the sample invoices, bank records and expenses the seed_test_*
+    | migrations add. On everywhere but production, where a real firm starts
+    | with its own records; SADEED_DEMO_DATA=true turns it on there too (the
+    | demo site). Data already loaded is never removed by this switch.
+    */
+    'demo_data' => (bool) env('SADEED_DEMO_DATA', env('APP_ENV', 'production') !== 'production'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------

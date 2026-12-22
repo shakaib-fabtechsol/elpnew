@@ -18,6 +18,9 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (! config('app.demo_data')) {
+            return; // Sample data only where demo data is on (config/app.php).
+        }
         $today = CarbonImmutable::today();
         $admin = User::query()->where('role', Role::Admin->value)->with('employee')->first();
         // After the highest number already given, so none is handed out twice.

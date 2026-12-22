@@ -16,6 +16,9 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (! config('app.demo_data')) {
+            return; // Sample data only where demo data is on (config/app.php).
+        }
         if (DB::table('direct_expenses')->exists()) {
             return;
         }
