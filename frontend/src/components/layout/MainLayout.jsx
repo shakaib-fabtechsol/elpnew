@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { placeOf } from "@/lib/navigation";
 import Header from "./Header";
 import UnsavedChangesGuard from "@/components/shared/UnsavedChangesGuard";
+import UpdateNotice from "@/components/shared/UpdateNotice";
 
 /**
  * How tall the fixed header is: its 72px row and 1px rule, and under it -
@@ -23,6 +24,8 @@ export default function MainLayout() {
       </main>
       {/* Refresh, Back or a link with unsaved entries: asked first (Part I 6.3). */}
       <UnsavedChangesGuard />
+      {/* A newer SADEED: taken at a safe moment, never over unsaved work (Part VI 20.2). */}
+      <UpdateNotice />
     </div>
   );
 }
