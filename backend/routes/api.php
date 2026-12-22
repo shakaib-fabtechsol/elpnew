@@ -318,6 +318,8 @@ Route::prefix('v1')->group(function () {
 
         /* ------------------------------------------------- Finance > Payroll */
         Route::get('payroll', [PayrollController::class, 'show']);
+        Route::get('payroll/intelligence', [PayrollController::class, 'intelligence']);
+        Route::post('payroll/intelligence/explain', [PayrollController::class, 'explain'])->middleware('throttle:30,1');
         Route::post('payroll/calculate', [PayrollController::class, 'calculate']);
         Route::post('payroll/approve', [PayrollController::class, 'approve']);
         Route::post('payroll/pay', [PayrollController::class, 'pay']);

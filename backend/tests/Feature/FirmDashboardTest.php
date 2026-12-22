@@ -157,6 +157,17 @@ class FirmDashboardTest extends ApiTestCase
         $this->assertEqualsWithDelta(0, $this->kpi($this->category('human-resources', ['branch' => 2], 'accounts'), 'payrollCost')['value'], 0.001);
     }
 
+    public function test_payroll_intelligence_findings_are_brought_up_and_link_to_the_payroll(): void
+    {
+        Employee::query()->where('nationality', 'Omani')->where('status', 'Active')->firstOrFail()->update(['social_protection' => false]);
+
+        $response = $this->category('human-resources', [], 'accounts')->assertOk();
+        $item = collect($response->json('data.insights.items'))->first(fn ($f) => str_starts_with($f['text'], 'Payroll Intelligence:'));
+        $this->assertNotNull($item);
+        $this->assertStringContainsString('social protection', $item['text']);
+        $this->assertStringContainsString('/payroll', json_encode($item['link']));
+    }
+
     public function test_payroll_figures_stay_with_those_allowed_to_see_payroll(): void
     {
         $this->payroll('2026-10', 1500);

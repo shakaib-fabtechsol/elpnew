@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard\Categories;
 
 use App\Enums\RequestStatus;
+use App\Http\Controllers\Api\PayrollController;
 use App\Models\AssistanceRequest;
 use App\Models\Bonus;
 use App\Models\Employee;
@@ -18,10 +19,12 @@ use App\Services\Dashboard\Categories\Concerns\ReadsPeriods;
 use App\Services\Dashboard\Category;
 use App\Services\Dashboard\DashboardFilters;
 use App\Services\Dashboard\Figures;
+use App\Services\Payroll\PayrollIntelligence;
 use App\Services\Permissions\Access;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
@@ -148,6 +151,9 @@ class HumanResourcesCategory implements Category
             if ($finding) {
                 $findings[] = $finding;
             }
+            if ($intelligence = $this->payrollIntelligence($filters, $user)) {
+                $findings[] = $intelligence;
+            }
         }
 
         $tables = [[
@@ -270,6 +276,36 @@ class HumanResourcesCategory implements Category
         }
 
         return [$kpi, $chart, $finding];
+    }
+
+    /**
+     * Part V 19.16: what Payroll Intelligence found in the period's last
+     * month, pointing to it on the Payroll page. The dashboard never fails
+     * for it: if the month cannot be read, nothing is said.
+     */
+    private function payrollIntelligence(DashboardFilters $filters, User $user): ?array
+    {
+        $month = $filters->to->format('Y-m');
+        try {
+            $request = Request::create('/');
+            $request->setUserResolver(fn () => $user);
+            $reading = app(PayrollIntelligence::class)->read(app(PayrollController::class)->data($request, $month), $user);
+        } catch (\Throwable) {
+            return null;
+        }
+        $findings = collect($reading['findings']);
+        $serious = $findings->whereIn('level', ['error', 'warning']);
+        if ($serious->isEmpty()) {
+            return null;
+        }
+        $errors = $findings->where('level', 'error')->count();
+        $areas = $serious->countBy('area')->map(fn (int $n, string $area) => $n.' '.strtolower($area))->values()->implode(', ');
+
+        return Figures::finding(
+            $errors ? 'risk' : 'attention',
+            'Payroll Intelligence: '.$this->plural($serious->count(), 'item').' to review in the '.$reading['label'].' payroll ('.$areas.').',
+            Figures::link('/payroll', ['month' => $month]),
+        );
     }
 
     /**

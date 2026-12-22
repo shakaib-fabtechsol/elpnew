@@ -21,6 +21,10 @@ export const payrollApi = {
   release: (month, lineId) => post("release", { month, lineId }),
   /** { paidOn, bankAccountId, reference, lineIds?, document? } - multipart when a document is attached. */
   pay: (month, payment) => post("pay", { month, ...payment }),
+  /** Part V 19.16: the engine's findings, why the month moved, and the cost trend. */
+  intelligence: (month) => api("payroll/intelligence", { query: { month } }).then((j) => j.data),
+  /** The AI's reading of those, and its answer to a question (management only). */
+  explain: (month, question) => post("intelligence/explain", { month, question: question || null }),
   documentPath: (lineId) => "payroll/lines/" + lineId + "/document",
 };
 

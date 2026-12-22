@@ -42,6 +42,7 @@ import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { LoadError } from "@/components/shared/TableStates";
 import { checkRequired, Field, FORM_DIALOG, FormGrid } from "@/components/shared/formFields";
 import { payrollApi } from "@/lib/api/modules/payroll";
+import PayrollIntelligence from "./PayrollIntelligence";
 import { firmAccounts } from "@/lib/api/modules/clients";
 import { attempt, notify } from "@/lib/api/notice";
 import { can } from "@/lib/access";
@@ -575,6 +576,10 @@ export default function PayrollPage() {
               <PayrollChecks checks={checks} />
               <Comparison data={data} rows={lines} />
             </div>
+          )}
+
+          {!loading && lines.length > 0 && (
+            <PayrollIntelligence month={month} version={(data?.status || "") + (data?.calculatedAt || "") + (data?.paidAt || "")} />
           )}
 
           <DataTable

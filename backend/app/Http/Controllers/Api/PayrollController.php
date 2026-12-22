@@ -15,6 +15,7 @@ use App\Models\SalaryPayment;
 use App\Models\User;
 use App\Services\Banking\BookEntries;
 use App\Services\Payroll\PayrollCalculator;
+use App\Services\Payroll\PayrollIntelligence;
 use App\Services\Permissions\Access;
 use App\Services\RequestWorkflow;
 use Carbon\CarbonImmutable;
@@ -62,7 +63,39 @@ class PayrollController extends Controller
     public function show(Request $request): JsonResponse
     {
         Gate::authorize('permission', 'salaries.view');
-        $month = $this->month($request);
+
+        return response()->json(['data' => $this->data($request, $this->month($request))]);
+    }
+
+    /**
+     * Part V 19.16: the engine's findings on the month, why it differs from
+     * the month before and the cost trend - with, on request, the AI's
+     * reading of them and its answer to a question from management.
+     */
+    public function intelligence(Request $request, PayrollIntelligence $intelligence): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.view');
+
+        return response()->json(['data' => $intelligence->read($this->data($request, $this->month($request)), $request->user())]);
+    }
+
+    public function explain(Request $request, PayrollIntelligence $intelligence): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.view');
+        $data = $request->validate(['question' => ['nullable', 'string', 'max:300']]);
+        $question = trim((string) ($data['question'] ?? '')) ?: null;
+        // Questions are for management: those who approve payroll.
+        if ($question !== null) {
+            Gate::authorize('permission', 'salaries.approve');
+        }
+        $reading = $intelligence->read($this->data($request, $this->month($request)), $request->user());
+
+        return response()->json(['data' => $intelligence->explain($reading, $question)]);
+    }
+
+    /** What the Payroll page shows for a month (also read by the Firm Dashboard). */
+    public function data(Request $request, string $month): array
+    {
         $payroll = Payroll::where('month', $month)->first();
 
         if (! $payroll) {
@@ -72,10 +105,10 @@ class PayrollController extends Controller
                 ->map(fn (array $line) => self::shapeLine(new PayrollLine($line)))
                 ->values();
 
-            return response()->json(['data' => $this->shape($month, null, $lines, $request)]);
+            return $this->shape($month, null, $lines, $request);
         }
 
-        return response()->json(['data' => $this->present($request, $payroll)]);
+        return $this->present($request, $payroll);
     }
 
     public function calculate(Request $request): JsonResponse
