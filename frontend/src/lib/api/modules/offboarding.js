@@ -63,6 +63,10 @@ export function offboardingFromApi(c) {
     progress: c.progress || { total: 0, cleared: 0, required: 0, requiredOpen: 0 },
     exitInterview: c.exitInterview || null,
     settlement: c.settlement || null,
+    settlementDueBy: c.settlementDueBy || "",
+    settlementState: c.settlementState || "",
+    settlementPaidOn: c.settlementPaidOn || "",
+    settlementReference: c.settlementReference || "",
     // Only on an opened case:
     tasks: c.tasks || [],
     assets: c.assets || [],
@@ -105,6 +109,9 @@ export const offboardingApi = {
   },
   async complete(id) {
     return one(await api(`offboardings/${id}/complete`, { method: "POST" }));
+  },
+  async settlementPaid(id, paidOn, reference) {
+    return one(await api(`offboardings/${id}/settlement-paid`, { method: "POST", body: { paidOn, reference } }));
   },
   async cancel(id, comment) {
     return one(await api(`offboardings/${id}/cancel`, { method: "POST", body: { comment } }));

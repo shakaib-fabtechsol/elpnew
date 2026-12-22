@@ -61,6 +61,11 @@ class OffboardingResource extends ApiResource
                 'requiredOpen' => $required->filter(fn (OffboardingTask $t) => ! $t->isCleared())->count(),
             ],
             'settlement' => $seesPay ? $case->settlement : null,
+            // Article 91: due within the set days of the last working day (Part V 19.7).
+            'settlementDueBy' => $case->settlementDueBy(),
+            'settlementState' => $case->settlementState(),
+            'settlementPaidOn' => $case->settlement_paid_on?->format('Y-m-d'),
+            'settlementReference' => $seesPay ? $case->settlement_reference : null,
         ];
 
         if (! $this->detailed) {

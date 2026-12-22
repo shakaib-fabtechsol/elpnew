@@ -531,6 +531,12 @@ export default function OffboardingCase() {
                   <dd className="font-medium text-primary">{money(settlement.basicSalary)}</dd>
                 </div>
                 <div className="my-2 border-t border-container-border" />
+                {(settlement.salaries || []).map((line) => (
+                  <div key={line.label} className="flex justify-between gap-3">
+                    <dt className="text-primary">{line.label}</dt>
+                    <dd className="font-semibold text-primary">{money(line.amount)}</dd>
+                  </div>
+                ))}
                 <div className="flex justify-between gap-3">
                   <dt className="text-primary">End-of-service gratuity</dt>
                   <dd className="font-semibold text-primary">{money(settlement.gratuity)}</dd>
@@ -565,6 +571,38 @@ export default function OffboardingCase() {
                   <dt className="font-semibold">Net settlement</dt>
                   <dd className="font-bold">{money(settlement.net)}</dd>
                 </div>
+                {c.settlementDueBy && (
+                  <div className="mt-2 space-y-2 text-xs">
+                    <p className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-muted-foreground">
+                        Due by {formatDate(c.settlementDueBy)} (Labour Law Art. 91)
+                      </span>
+                      {c.settlementState && (
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 font-semibold",
+                            c.settlementState === "Paid" && "bg-emerald-50 text-emerald-700",
+                            c.settlementState === "Due" && "bg-amber-50 text-amber-700",
+                            c.settlementState === "Overdue" && "bg-red-50 text-red-700"
+                          )}
+                        >
+                          {c.settlementState}
+                        </span>
+                      )}
+                    </p>
+                    {c.settlementPaidOn && (
+                      <p className="text-muted-foreground">
+                        Paid {formatDate(c.settlementPaidOn)}
+                        {c.settlementReference ? " · Ref " + c.settlementReference : ""}
+                      </p>
+                    )}
+                    {c.status === "Completed" && !c.settlementPaidOn && can("salaries.pay") && (
+                      <Button type="button" size="sm" className="w-full" disabled={busy} onClick={() => setDialog({ kind: "settlement" })}>
+                        Record Settlement Payment
+                      </Button>
+                    )}
+                  </div>
+                )}
               </dl>
             )}
           </Box>
@@ -674,6 +712,7 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
     return: ["Mark Asset Returned", dialog.asset && dialog.asset.type + " · " + dialog.asset.assetNumber],
     dispose: ["Write Off Asset", dialog.asset && dialog.asset.type + " · " + dialog.asset.assetNumber + " - lost, damaged or kept by agreement"],
     interview: ["Exit Interview", "Recorded against the case. Optional, but recommended for every leaver."],
+    settlement: ["Record Settlement Payment", "The day the final settlement left the bank, and its transfer reference."],
     complete: [
       "Complete Offboarding",
       "This sets " + (c.employee?.name || "the employee") + " Inactive from " + formatDate(c.lastWorkingDate) + " and revokes their access to SADEED. It cannot be undone here.",
@@ -705,6 +744,7 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
         })
       );
     if (kind === "complete") return act(() => offboardingApi.complete(c.id));
+    if (kind === "settlement") return act(() => offboardingApi.settlementPaid(c.id, date, text));
     return null;
   };
 
@@ -723,6 +763,19 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
               <div className="span-12 space-y-2">
                 <Label htmlFor="asset-notes">Condition / notes</Label>
                 <Textarea id="asset-notes" rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+              </div>
+            </div>
+          )}
+
+          {kind === "settlement" && (
+            <div className="form-grid">
+              <div className="space-y-2">
+                <Label htmlFor="settle-date">Paid on</Label>
+                <DateField id="settle-date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="settle-ref">Transfer reference</Label>
+                <Input id="settle-ref" value={text} onChange={(e) => setText(e.target.value)} />
               </div>
             </div>
           )}
@@ -824,7 +877,7 @@ function CaseDialogs({ dialog, onClose, busy, error, c, act }) {
   // The forms (an asset's return or write-off, the exit interview) open in
   // the workflow window: a stray click outside does not close them, and
   // closing with something entered asks first.
-  if (["interview", "return", "dispose"].includes(kind)) {
+  if (["interview", "return", "dispose", "settlement"].includes(kind)) {
     return (
       <WorkflowModal
         open

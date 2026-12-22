@@ -220,6 +220,31 @@ class OffboardingController extends Controller
         return $this->detail($offboarding->refresh());
     }
 
+    /** The final settlement paid (Part V 19.7): the day and the transfer. */
+    public function settlementPaid(Request $request, Offboarding $offboarding): OffboardingResource
+    {
+        Gate::authorize('permission', 'salaries.pay');
+        $this->mayView($request, $offboarding);
+        if ($offboarding->status !== Offboarding::COMPLETED) {
+            throw ValidationException::withMessages(['case' => 'The settlement is paid once the case is completed.']);
+        }
+        if ($offboarding->settlement_paid_on) {
+            throw ValidationException::withMessages(['case' => 'The settlement is already recorded as paid.']);
+        }
+        $data = $request->validate([
+            'paidOn' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.$offboarding->last_working_date->format('Y-m-d')],
+            'reference' => ['required', 'string', 'max:80'],
+        ], ['reference.required' => 'Give the transfer reference.']);
+
+        $offboarding->forceFill([
+            'settlement_paid_on' => $data['paidOn'],
+            'settlement_paid_by' => $request->user()->id,
+            'settlement_reference' => trim($data['reference']),
+        ])->save();
+
+        return $this->detail($offboarding);
+    }
+
     public function cancel(Request $request, Offboarding $offboarding): OffboardingResource
     {
         $own = $request->user()->employee_id === $offboarding->employee_id;

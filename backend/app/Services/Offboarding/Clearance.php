@@ -9,9 +9,13 @@ use App\Models\EmployeePermission;
 use App\Models\Loan;
 use App\Models\Offboarding;
 use App\Models\OffboardingTask;
+use App\Models\Payroll;
+use App\Models\PayrollLine;
 use App\Models\PermissionDelegation;
 use App\Models\PermissionEvent;
 use App\Models\SalaryAdvance;
+use App\Models\SalaryPayment;
+use App\Models\SalaryStructure;
 use App\Models\User;
 use App\Services\LeaveBalance;
 use Carbon\CarbonImmutable;
@@ -104,18 +108,31 @@ final class Clearance
      *   Leave           this year's unused annual leave at the daily basic rate
      *   Deductions      loans and salary advances still owed
      */
+    /**
+     * Days after the last working day by which the final settlement is due
+     * (Labour Law Article 91). To be confirmed by the firm's legal review;
+     * kept in this one place.
+     */
+    public const SETTLEMENT_DUE_DAYS = 7;
+
     public static function settlement(Offboarding $case): array
     {
         $employee = $case->employee;
-        $basic = (float) $employee->salary;
-        $gross = $employee->grossSalary();
         $end = CarbonImmutable::parse($case->last_working_date);
+        // The pay in force on the last day, not whatever the record says now (Part V 19.4).
+        $structure = $employee->structureOn($end->format('Y-m-d'));
+        $basic = (float) $structure->salary;
+        $gross = $structure->gross();
         $joined = $employee->date_of_joining ? CarbonImmutable::parse($employee->date_of_joining) : $end;
         $serviceDays = max($joined->diffInDays($end, false), 0);
         $years = round($serviceDays / 365, 2);
 
-        $omani = strcasecmp((string) $employee->nationality, 'Omani') === 0;
-        $gratuity = $omani ? 0.0 : round($basic * $serviceDays / 365, 3);
+        // Covered by the Social Protection Fund, its end-of-service benefit
+        // comes from the fund; otherwise the firm pays it (Part V 19.7).
+        // Decided by the record's coverage; by nationality only where that
+        // was never answered.
+        $covered = $employee->social_protection ?? (strcasecmp((string) $employee->nationality, 'Omani') === 0);
+        $gratuity = $covered ? 0.0 : round($basic * $serviceDays / 365, 3);
 
         $servedDays = max(CarbonImmutable::parse($case->notice_date)->diffInDays($end, false), 0);
         $unserved = max($case->notice_days - $servedDays, 0);
@@ -129,16 +146,25 @@ final class Clearance
         $advances = self::outstandingAdvances($employee);
         $deductions = round(array_sum(array_column($loans, 'amount')) + array_sum(array_column($advances, 'amount')), 3);
 
-        $earnings = round($gratuity + $noticePay + $leavePay, 3);
+        // Salary still owed: approved payroll salaries not yet paid (held
+        // ones included), and the last month's pay where no payroll has it.
+        $salaries = self::outstandingSalaries($employee, $end, $joined, $structure);
+        $salaryOwed = round(array_sum(array_column($salaries, 'amount')), 3);
+
+        $earnings = round($salaryOwed + $gratuity + $noticePay + $leavePay, 3);
 
         return [
             'basicSalary' => round($basic, 3),
             'grossSalary' => round($gross, 3),
             'serviceYears' => $years,
             'gratuity' => $gratuity,
-            'gratuityNote' => $omani
-                ? 'Omani staff: paid by the Social Protection Fund, not by the firm.'
-                : 'One month\'s basic pay per year of service, pro rata.',
+            'gratuityNote' => $covered
+                ? 'Covered by the Social Protection Fund: the end-of-service benefit is paid by the fund, not by the firm.'
+                : 'Not covered by the Social Protection Fund: one month\'s basic pay per year of service, pro rata.',
+            'salaries' => $salaries,
+            'salaryOwed' => $salaryOwed,
+            'dueBy' => $end->addDays(self::SETTLEMENT_DUE_DAYS)->format('Y-m-d'),
+            'dueDays' => self::SETTLEMENT_DUE_DAYS,
             'noticeDaysUnserved' => $unserved,
             'noticePay' => $noticePay,
             'leaveDays' => $leaveDays,
@@ -150,6 +176,47 @@ final class Clearance
             'net' => round($earnings - $deductions, 3),
             'estimate' => true,
         ];
+    }
+
+    /**
+     * Salary the leaver is still owed, each item with where it comes from.
+     *
+     * @return list<array{label:string,amount:float,month:string,source:string}>
+     */
+    private static function outstandingSalaries(Employee $employee, CarbonImmutable $end, CarbonImmutable $joined, SalaryStructure $structure): array
+    {
+        $items = PayrollLine::query()->with('payroll')
+            ->where('employee_id', $employee->id)
+            ->whereNull('salary_payment_id')->whereNull('separate_salary_id')
+            ->whereHas('payroll', fn ($q) => $q->whereIn('status', [Payroll::APPROVED, Payroll::PARTIALLY_PAID]))
+            ->get()
+            ->sortBy(fn (PayrollLine $line) => $line->payroll->month)
+            ->map(fn (PayrollLine $line) => [
+                'label' => 'Salary '.CarbonImmutable::parse($line->payroll->month.'-01')->format('F Y').($line->held_at ? ' (held)' : ''),
+                'amount' => round((float) $line->net, 3),
+                'month' => $line->payroll->month,
+                'source' => 'payroll',
+            ])->values()->all();
+
+        // The last month, when no approved payroll has the leaver in it yet
+        // (a draft pays nothing): the days worked in it at the pay in force.
+        $month = $end->format('Y-m');
+        $inPayroll = PayrollLine::where('employee_id', $employee->id)
+            ->whereHas('payroll', fn ($q) => $q->where('month', $month)->whereIn('status', [Payroll::APPROVED, Payroll::PARTIALLY_PAID, Payroll::PAID]))
+            ->exists();
+        $paidAlone = SalaryPayment::where('employee_id', $employee->id)->where('year', $end->year)->where('month', $end->month)->exists();
+        if (! $inPayroll && ! $paidAlone) {
+            $start = $end->startOfMonth()->max($joined);
+            $days = (int) $start->diffInDays($end) + 1;
+            $items[] = [
+                'label' => 'Salary '.$end->format('F Y').' ('.$days.' of '.$end->daysInMonth.' days)',
+                'amount' => round($structure->gross() * $days / $end->daysInMonth, 3),
+                'month' => $month,
+                'source' => 'final month',
+            ];
+        }
+
+        return $items;
     }
 
     /**

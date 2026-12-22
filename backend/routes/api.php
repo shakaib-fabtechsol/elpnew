@@ -158,6 +158,7 @@ Route::prefix('v1')->group(function () {
         Route::put('offboardings/{offboarding}/interview', [OffboardingController::class, 'interview']);
         Route::post('offboardings/{offboarding}/complete', [OffboardingController::class, 'complete']);
         Route::post('offboardings/{offboarding}/cancel', [OffboardingController::class, 'cancel']);
+        Route::post('offboardings/{offboarding}/settlement-paid', [OffboardingController::class, 'settlementPaid']);
 
         /* --------------------------------------------- employee management */
         Route::get('employees-standing', [EmployeeManagementController::class, 'standing']);

@@ -62,3 +62,30 @@ Artisan::command('clients:check-papers', function (ClientPaperNotices $notices) 
 })->purpose('Tell the responsible users about clients with a missing or expired contract or power of attorney');
 
 Schedule::command('clients:check-papers')->dailyAt('08:00');
+
+/*
+ * Part V 19.7: a final settlement not yet paid is reminded to whoever pays
+ * salaries two days before its Article 91 date, and again the day after it
+ * passes.
+ */
+Artisan::command('offboarding:settlement-reminders', function () {
+    $today = now()->toDateString();
+    $payers = \App\Models\User::query()->with('employee')->get()
+        ->filter(fn (\App\Models\User $user) => \App\Services\Permissions\Access::allows($user, 'salaries.pay'))->values();
+    $sent = 0;
+    \App\Models\Offboarding::query()->with('employee')->where('status', \App\Models\Offboarding::COMPLETED)->whereNull('settlement_paid_on')
+        ->each(function (\App\Models\Offboarding $case) use ($today, $payers, &$sent) {
+            $due = $case->settlementDueBy();
+            $name = $case->employee?->name ?? 'A former employee';
+            if ($today === \Carbon\CarbonImmutable::parse($due)->subDays(2)->toDateString()) {
+                \App\Models\Notice::send($payers, 'settlement-due', 'Final settlement due in 2 days: '.$name, 'To be paid by '.$due.' (Labour Law Article 91).', '/offboarding/'.$case->id);
+                $sent++;
+            } elseif ($today === \Carbon\CarbonImmutable::parse($due)->addDay()->toDateString()) {
+                \App\Models\Notice::send($payers, 'settlement-overdue', 'Final settlement overdue: '.$name, 'It was due by '.$due.' (Labour Law Article 91). Record the payment once it is made.', '/offboarding/'.$case->id);
+                $sent++;
+            }
+        });
+    $this->info($sent.' reminder(s) sent.');
+})->purpose('Remind payers of final settlements nearing or past their Article 91 date');
+
+Schedule::command('offboarding:settlement-reminders')->dailyAt('08:30');

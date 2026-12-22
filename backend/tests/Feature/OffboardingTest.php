@@ -181,4 +181,50 @@ class OffboardingTest extends ApiTestCase
         $this->as('admin')->postJson($path.'/cancel', ['comment' => 'x'])->assertStatus(422);
         $this->assertSame(Offboarding::COMPLETED, Offboarding::find($case['id'])->status);
     }
+
+    public function test_the_settlement_owes_the_last_month_follows_coverage_and_watches_its_due_date(): void
+    {
+        $case = $this->start();
+        $path = $this->api('offboardings/'.$case['id']);
+        $this->as('admin')->postJson($path.'/decision', ['decision' => 'approve'])->assertOk();
+        $this->clearChecklist($case);
+        EmployeeAsset::where('employee_id', self::AHMED)->outstanding()->update(['status' => 'Returned', 'return_date' => '2026-10-09']);
+
+        // No payroll has October yet: 20 of its 31 days are owed, at the pay in force.
+        $estimate = $this->as('admin')->getJson($path)->assertOk()->json('data.settlementEstimate');
+        $gross = \App\Models\Employee::find(self::AHMED)->structureOn('2026-10-20')->gross();
+        $this->assertEqualsWithDelta(round($gross * 20 / 31, 3), $estimate['salaryOwed'], 0.001);
+        $this->assertSame('final month', $estimate['salaries'][0]['source']);
+        $this->assertSame('2026-10-27', $estimate['dueBy']);
+
+        // A draft payroll for October pays nothing yet: the days are still owed.
+        $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $estimate = $this->as('admin')->getJson($path)->json('data.settlementEstimate');
+        $this->assertSame('final month', $estimate['salaries'][0]['source']);
+
+        // Not covered by the fund: the firm pays the end-of-service benefit, whatever the nationality.
+        \App\Models\Employee::find(self::AHMED)->update(['social_protection' => false]);
+        $this->assertGreaterThan(0, $this->as('admin')->getJson($path)->json('data.settlementEstimate.gratuity'));
+        \App\Models\Employee::find(self::AHMED)->update(['social_protection' => true]);
+
+        $done = $this->as('admin')->postJson($path.'/complete')->assertOk()->json('data');
+        $this->assertSame('Due', $done['settlementState']);
+        $this->assertSame('2026-10-27', $done['settlementDueBy']);
+
+        // Two days before, and the day after, those who pay are reminded.
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-25 08:30'));
+        $this->artisan('offboarding:settlement-reminders')->assertSuccessful();
+        $this->assertTrue(\App\Models\Notice::where('kind', 'settlement-due')->exists());
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-28 08:30'));
+        $this->assertSame('Overdue', $this->as('admin')->getJson($path)->json('data.settlementState'));
+        $this->artisan('offboarding:settlement-reminders')->assertSuccessful();
+        $this->assertTrue(\App\Models\Notice::where('kind', 'settlement-overdue')->exists());
+
+        // Recorded as paid: it is no longer watched.
+        $this->as('aisha')->postJson($path.'/settlement-paid', ['paidOn' => '2026-10-28', 'reference' => 'TRF-77'])->assertForbidden();
+        $this->as('admin')->postJson($path.'/settlement-paid', ['paidOn' => '2026-10-28'])->assertUnprocessable()->assertJsonValidationErrors('reference');
+        $this->as('admin')->postJson($path.'/settlement-paid', ['paidOn' => '2026-10-28', 'reference' => 'TRF-77'])->assertOk()
+            ->assertJsonPath('data.settlementState', 'Paid')->assertJsonPath('data.settlementPaidOn', '2026-10-28');
+        $this->as('admin')->postJson($path.'/settlement-paid', ['paidOn' => '2026-10-28', 'reference' => 'TRF-78'])->assertUnprocessable();
+    }
 }

@@ -39,6 +39,29 @@ class Offboarding extends Model
     /** A case still under way: at most one of these per employee. */
     public const OPEN = [self::PENDING, self::IN_PROGRESS];
 
+    /**
+     * The final settlement's due date (Article 91), once the case is closed
+     * and while it is not paid: due, or overdue.
+     */
+    public function settlementDueBy(): ?string
+    {
+        return $this->last_working_date
+            ? \Carbon\CarbonImmutable::parse($this->last_working_date)->addDays(\App\Services\Offboarding\Clearance::SETTLEMENT_DUE_DAYS)->format('Y-m-d')
+            : null;
+    }
+
+    public function settlementState(): ?string
+    {
+        if ($this->status !== self::COMPLETED) {
+            return null;
+        }
+        if ($this->settlement_paid_on) {
+            return 'Paid';
+        }
+
+        return now()->toDateString() > $this->settlementDueBy() ? 'Overdue' : 'Due';
+    }
+
     protected $guarded = ['id', 'case_no'];
 
     protected function casts(): array
@@ -46,6 +69,7 @@ class Offboarding extends Model
         return [
             'notice_date' => 'date:Y-m-d',
             'last_working_date' => 'date:Y-m-d',
+            'settlement_paid_on' => 'date:Y-m-d',
             'notice_days' => 'integer',
             'decided_at' => 'datetime',
             'completed_at' => 'datetime',
