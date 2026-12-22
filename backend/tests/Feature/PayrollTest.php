@@ -259,4 +259,28 @@ class PayrollTest extends ApiTestCase
         $users = User::whereNotNull('employee_id')->pluck('id');
         $this->assertSame($users->count(), Notice::where('kind', 'salary-deposited')->whereIn('user_id', $users)->count());
     }
+
+    public function test_a_held_salary_of_someone_who_has_left_stays_owed_on_later_months(): void
+    {
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $month = $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()->json('data');
+        $held = $this->line($month, 4);
+        $this->as('accounts')->postJson($this->api('payroll/hold'), ['month' => '2026-10', 'lineId' => $held['id'], 'reason' => 'Clearance pending'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk();
+
+        // They leave at the end of October; November does not pay them, but still shows what they are owed.
+        Employee::find(4)->update(['status' => 'Inactive', 'last_working_date' => '2026-10-31']);
+        $november = $this->month('accounts', '2026-11');
+        $this->assertNull($this->line($november, 4));
+        $this->assertCount(1, $november['outstandingEarlier']);
+        $owed = $november['outstandingEarlier'][0];
+        $this->assertSame([$held['id'], '2026-10', true, 'Clearance pending', true], [$owed['lineId'], $owed['month'], $owed['held'], $owed['holdReason'], $owed['left']]);
+        $this->assertEqualsWithDelta($held['net'], $owed['net'], 0.0005);
+
+        // Released and paid in October, it is no longer outstanding.
+        $this->as('accounts')->postJson($this->api('payroll/release'), ['month' => '2026-10', 'lineId' => $held['id']])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk();
+        $this->assertSame([], $this->month('accounts', '2026-11')['outstandingEarlier']);
+    }
 }

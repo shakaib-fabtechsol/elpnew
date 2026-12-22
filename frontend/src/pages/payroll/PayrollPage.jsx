@@ -25,6 +25,7 @@ import {
   Unlock,
   Users,
   Wallet,
+  TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -546,6 +547,10 @@ export default function PayrollPage() {
             </p>
           )}
 
+          {!loading && data?.outstandingEarlier?.length > 0 && (
+            <OwedFromEarlier items={data.outstandingEarlier} onOpen={setMonth} />
+          )}
+
           {!loading && lines.length > 0 && (
             <div className="grid gap-4 xl:grid-cols-2">
               <PayrollChecks checks={checks} />
@@ -715,6 +720,42 @@ const CHECK_LOOK = {
 };
 
 /** Missing bank details, people who left, unusual deductions, salaries already paid, big changes. */
+/**
+ * Salaries from earlier approved months still unpaid - held, or not yet paid -
+ * including people who have since left (Part V 14.3). They are paid from their
+ * own month, so each opens it.
+ */
+function OwedFromEarlier({ items, onOpen }) {
+  const total = items.reduce((sum, item) => sum + item.net, 0);
+  return (
+    <section aria-label="Owed from earlier months" className="rounded-[10px] border border-amber-300 bg-amber-50/60 p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <TriangleAlert className="size-5 text-amber-600" aria-hidden="true" />
+        <h3 className="text-sm font-bold text-primary">Owed from Earlier Months</h3>
+        <span className="text-xs text-muted-foreground">
+          {items.length} salar{items.length === 1 ? "y" : "ies"} · {money(total)} still to pay
+        </span>
+      </div>
+      <ul className="space-y-2">
+        {items.map((item) => (
+          <li key={item.lineId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="font-semibold text-primary">{item.name}</span>
+            <span className="text-muted-foreground">{item.label}</span>
+            <span className="font-semibold">{money(item.net)}</span>
+            {item.left && <span className="rounded bg-muted px-1.5 py-0.5 text-xs">Has left</span>}
+            <span className="text-amber-800">
+              {item.held ? "Held" + (item.holdReason ? ": " + item.holdReason : "") + (item.heldBy ? " (" + item.heldBy + ")" : "") : "Not yet paid"}
+            </span>
+            <button type="button" onClick={() => onOpen(item.month)} className="ms-auto text-sm font-semibold text-record-link hover:underline">
+              Open {item.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function PayrollChecks({ checks }) {
   const [all, setAll] = useState(false);
   const shown = all ? checks : checks.slice(0, 5);

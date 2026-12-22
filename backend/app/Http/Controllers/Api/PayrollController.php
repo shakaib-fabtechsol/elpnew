@@ -397,6 +397,7 @@ class PayrollController extends Controller
                 'openNet' => round($open->sum('net'), 3),
             ],
             'checks' => $this->checks($lines),
+            'outstandingEarlier' => $this->outstandingEarlier($month, $request),
             'previous' => [
                 'month' => $previous['month'],
                 'label' => self::label($previous['month']),
@@ -539,6 +540,37 @@ class PayrollController extends Controller
     }
 
     /** Last month's payroll, as saved: its totals and each employee's figures. */
+    /**
+     * Salaries from earlier approved payrolls that are still unpaid - held, or
+     * not yet paid - including people who have since left (Part V 14.3): a
+     * hold or a departure never removes what someone is owed, so they stay
+     * in view on every later month until they are paid.
+     */
+    private function outstandingEarlier(string $month, ?Request $request): array
+    {
+        return PayrollLine::query()
+            ->whereHas('payroll', fn ($q) => $q->where('month', '<', $month)->whereIn('status', [Payroll::APPROVED, Payroll::PARTIALLY_PAID]))
+            ->whereNull('separate_salary_id')->whereNull('salary_payment_id')
+            ->when($request, fn ($q) => $q->visibleTo($request->user()))
+            ->with(['payroll', 'employee', 'holder'])
+            ->get()
+            ->sortBy(fn (PayrollLine $line) => $line->payroll->month.'-'.str_pad((string) $line->employee_id, 8, '0', STR_PAD_LEFT))
+            ->map(fn (PayrollLine $line) => [
+                'lineId' => $line->id,
+                'month' => $line->payroll->month,
+                'label' => self::label($line->payroll->month),
+                'employeeId' => $line->employee_id,
+                'name' => $line->name,
+                'net' => (float) $line->net,
+                'held' => $line->held_at !== null,
+                'holdReason' => $line->hold_reason,
+                'heldBy' => $line->holder?->name,
+                'left' => $line->employee && $line->employee->status !== 'Active',
+            ])
+            ->values()
+            ->all();
+    }
+
     private function previousMonth(string $month, ?Request $request): array
     {
         $prev = CarbonImmutable::parse($month.'-01')->subMonth()->format('Y-m');
