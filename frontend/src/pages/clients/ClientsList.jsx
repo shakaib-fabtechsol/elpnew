@@ -11,6 +11,7 @@ import {
   Images,
   Network,
   Scale,
+  ShieldAlert,
   User,
   UserRound,
   Users,
@@ -119,6 +120,18 @@ const FIELDS = [
   },
   { key: "contract", label: "Contract", icon: Gavel, type: "checkbox", options: paperOptions },
   { key: "poa", label: "Power of Attorney", icon: Scale, type: "checkbox", options: paperOptions },
+  // Possible conflicts of interest and an authorised lawyer's decision (Part II 12).
+  {
+    key: "conflict",
+    label: "Conflict Review",
+    icon: ShieldAlert,
+    type: "checkbox",
+    options: [
+      { value: "review", label: "Awaiting Review" },
+      { value: "flagged", label: "Flagged" },
+      { value: "cleared", label: "Cleared" },
+    ],
+  },
   {
     key: "period",
     label: "Registered",
@@ -141,6 +154,7 @@ const matches = (client, filters) =>
   (!filters.documents?.length || filters.documents.some((problem) => hasProblem(client, problem))) &&
   (!filters.contract?.length || filters.contract.includes(paperState(client, "contract"))) &&
   (!filters.poa?.length || filters.poa.includes(paperState(client, "poa"))) &&
+  (!filters.conflict?.length || filters.conflict.includes(client.conflictCheck?.result)) &&
   (!filters.period || filters.period === "all" || thisMonth(client.registrationDate)) &&
   (!filters.registered?.from || (client.registrationDate || "") >= filters.registered.from) &&
   (!filters.registered?.to || ((client.registrationDate || "") !== "" && client.registrationDate.slice(0, 10) <= filters.registered.to));
@@ -214,7 +228,7 @@ export default function ClientsList() {
   const [filters, setFilters] = useSavedFilters("clients", { status: "Active" }, {
     // What a dashboard link may narrow the list by (Part III 10.2).
     keys: ["status", "period"],
-    lists: ["type", "documents", "contract", "poa"],
+    lists: ["type", "documents", "contract", "poa", "conflict"],
     dates: "registered",
   });
   const [pageSize, setPageSize] = useState(10);

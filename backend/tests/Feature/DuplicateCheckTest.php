@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\FirmBankAccount;
+use App\Models\Notice;
+use App\Models\User;
 use App\Services\Duplicates\NameMatch;
 
 /**
@@ -109,6 +111,32 @@ class DuplicateCheckTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'cleared')
             ->assertJsonPath('data.reviewedBy', 'Mohammed Al Yahyaei');
+    }
+
+    public function test_a_possible_conflict_waits_with_the_reviewers_and_the_list_shows_its_decision(): void
+    {
+        $first = $this->as('admin')->postJson($this->api('clients'), $this->company())->assertCreated()->json('data.id');
+        $again = $this->company(['nameEn' => 'AL-NOOR CONTRACTING', 'nameAr' => 'النور للمقاولات', 'referenceNo' => '999']);
+        $second = $this->as('admin')->postJson($this->api('clients'), [...$again, 'conflictCheck' => ['result' => 'previous', 'acknowledged' => true]])
+            ->assertCreated()->json('data.id');
+
+        // Part II 12: whoever may decide is told; whoever may not is not.
+        $admin = User::where('email', 'admin@sadeed.om')->firstOrFail();
+        $this->assertTrue(Notice::where(['user_id' => $admin->id, 'kind' => 'client-conflict-review', 'href' => '/clients/'.$second])->exists());
+        $aisha = User::whereHas('employee', fn ($q) => $q->where('name', 'like', 'Aisha%'))->firstOrFail();
+        $this->assertFalse(Notice::where(['user_id' => $aisha->id, 'kind' => 'client-conflict-review'])->exists());
+        $this->assertFalse(Notice::where('kind', 'client-conflict-review')->where('href', '/clients/'.$first)->exists());
+
+        $row = fn () => collect($this->as('admin')->getJson($this->api('clients'))->json('data'))->firstWhere('id', $second);
+        $this->assertSame('review', $row()['conflictCheck']['result']);
+
+        // An edit does not wipe the review it is waiting on.
+        $this->as('admin')->patchJson($this->api('clients/'.$second), ['conflictCheck' => ['result' => 'skipped']])->assertOk();
+        $this->assertSame('review', $row()['conflictCheck']['result']);
+
+        $check = $this->as('admin')->getJson($this->api('clients/'.$second.'/conflict-checks'))->json('data.0.id');
+        $this->as('admin')->postJson($this->api('clients/'.$second.'/conflict-checks/'.$check.'/review'), ['decision' => 'flagged', 'note' => 'Acts against our client in case 12.'])->assertOk();
+        $this->assertSame('flagged', $row()['conflictCheck']['result']);
     }
 
     public function test_a_party_named_on_another_clients_contract_is_a_possible_conflict(): void

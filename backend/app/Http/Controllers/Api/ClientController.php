@@ -10,9 +10,12 @@ use App\Models\Client;
 use App\Models\ClientContract;
 use App\Models\ClientDocument;
 use App\Models\ConflictCheck;
+use App\Models\Notice;
+use App\Models\User;
 use App\Services\Documents\Standard\ClientPaperReader;
 use App\Services\Documents\Standard\OcrUnavailable;
 use App\Services\Duplicates\DuplicateFinder;
+use App\Services\Permissions\Access;
 use App\Support\Numbering;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +23,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -97,6 +101,14 @@ class ClientController extends Controller
                     'requested_by' => $request->user()->id,
                 ]);
                 $client->update(['conflict_check' => ['result' => 'review', 'checkId' => $check->id, 'checkedAt' => now()->toIso8601String()]]);
+                // Part II 12: the review waits with whoever may decide it.
+                Notice::send(
+                    User::query()->with('employee')->get()->filter(fn (User $user) => Access::allows($user, 'clients.approve')),
+                    'client-conflict-review',
+                    Str::limit('Possible conflict of interest: '.$client->displayName(), 157),
+                    'Client '.$client->client_no.' was added with '.count($matches).' possible match(es). Review and clear or flag it.',
+                    '/clients/'.$client->id,
+                );
             }
             if (($data['contractType'] ?? null) !== 'No Contract Currently' && filled($data['contract']['name'] ?? null)) {
                 $client->contracts()->create($this->contractColumns([
@@ -117,6 +129,10 @@ class ClientController extends Controller
         Gate::authorize('manage');
         $data = $request->validate($this->rules($request, $client));
         $columns = $this->columns($data);
+        // A check sent for review keeps its link and decision; an edit's own step does not replace it.
+        if (isset($client->conflict_check['checkId'])) {
+            unset($columns['conflict_check']);
+        }
         $changing = array_key_exists('status', $data) && $data['status'] !== $client->status;
         if ($changing) {
             // Made inactive or active again only with a reason, kept with who and when (Part II 7.1, 7.2).
@@ -240,6 +256,20 @@ class ClientController extends Controller
             'reviewed_by' => $request->user()->id,
             'reviewed_at' => now(),
         ]);
+        // The client's list row shows the latest decision (Clients filter "Conflict Review").
+        if (($client->conflict_check['checkId'] ?? null) === $check->id) {
+            $client->update(['conflict_check' => [...$client->conflict_check, 'result' => $data['decision'], 'reviewedAt' => now()->toIso8601String()]]);
+        }
+        $requester = $check->requester;
+        if ($requester && $requester->id !== $request->user()->id) {
+            Notice::send(
+                [$requester],
+                'client-conflict-decided',
+                Str::limit('Conflict check '.$data['decision'].': '.$client->displayName(), 157),
+                $data['decision'] === ConflictCheck::FLAGGED ? ($data['note'] ?? null) : 'The firm may act for this client.',
+                '/clients/'.$client->id,
+            );
+        }
 
         return response()->json(['data' => $check->load(['requester:id,name', 'reviewer:id,name'])->toRow()]);
     }
