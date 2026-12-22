@@ -276,7 +276,7 @@ export default function OffboardingCase() {
           )}
           {c.status === "Pending Approval" && mayApprove && (
             <>
-              <Button type="button" variant="cancel" onClick={() => setDialog({ kind: "reject" })}>
+              <Button type="button" variant="destructive" onClick={() => setDialog({ kind: "reject" })}>
                 <XCircle className="size-4" aria-hidden="true" />
                 Reject
               </Button>

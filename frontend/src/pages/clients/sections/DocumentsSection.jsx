@@ -465,8 +465,7 @@ export default function DocumentsSection({ formData, onChange }) {
             <div className="flex justify-end border-t pt-3">
               <Button
                 type="button"
-                variant="outline"
-                className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                variant="destructive"
                 onClick={() => removeDocument(opened.id)}
               >
                 <Trash2 className="me-1.5 h-4 w-4" />

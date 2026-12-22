@@ -634,7 +634,7 @@ function InvoiceDialog({ invoice, reasons, onClose, onCancelled }) {
                     </Button>
                   </>
                 ) : (
-                  <Button type="button" variant="outline" className="text-red-700" onClick={() => setCancelling(true)}>
+                  <Button type="button" variant="destructive" onClick={() => setCancelling(true)}>
                     <Ban aria-hidden="true" />
                     Cancel Invoice
                   </Button>

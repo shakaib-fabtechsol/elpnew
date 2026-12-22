@@ -349,8 +349,8 @@ export default function DocumentsSection({ canEdit }) {
           <>
             {canEdit && (
               <Button
-                variant="outline"
-                className="me-auto border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                variant="destructive"
+                className="me-auto"
                 onClick={() => {
                   removeDocument(editing.id);
                   setEditing(null);

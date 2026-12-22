@@ -1244,9 +1244,8 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                         Return for Correction
                       </Button>
                       <Button
-                        variant="outline"
+                        variant="destructive"
                         size="sm"
-                        className="text-destructive"
                         onClick={() => {
                           setReasonFor({ invoice, kind: "rejected" });
                           setReason("");
