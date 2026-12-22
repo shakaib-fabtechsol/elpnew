@@ -76,6 +76,8 @@ final class PermissionCatalog
         'finance' => ['Finance', 'The firm\'s money', [
             // Finance > Payroll: view the month, create (calculate) its draft, approve it, pay (mark it paid).
             'salaries' => ['Payroll Run', 'Monthly payroll (calculate, approve, mark paid) and salary transfers', ['view', 'create', 'approve', 'reject', 'pay']],
+            // Part V 15.3: its own permission, apart from paying.
+            'salaryHolds' => ['Hold Salaries', 'Hold a salary out of a payroll payment, with the reason, and release it', ['edit']],
             'expenses' => ['Expenses', 'General invoices and expense classification', self::MONEY],
             'paymentRequests' => ['Payment Requests', 'Requests for payment raised to finance', ['view', 'create', 'approve', 'reject', 'pay']],
             'taxes' => ['Taxes', 'VAT and tax records', ['view', 'create', 'edit']],
@@ -182,6 +184,7 @@ final class PermissionCatalog
                 ...$selfService,
                 ...$of(['financingRequests', 'entitlementRequests', 'allowanceRequests', 'endOfServiceRequests', 'salaries', 'expenses', 'paymentRequests', 'courtFees'], ['pay']),
                 ...$of(['salaries', 'expenses', 'paymentRequests', 'taxes', 'suppliers', 'banking'], ['view', 'create', 'edit']),
+                'salaryHolds.edit',
                 ...$of(['employees', 'employeeDocuments', 'payroll', 'bankDetails', 'clients', 'courtFees', 'firmSettings', 'reports'], ['view']),
             ])],
             'lawyer' => ['scope' => 'own', 'grants' => self::clean([

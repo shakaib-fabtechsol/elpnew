@@ -73,6 +73,8 @@ const mayView = () => isAdmin() || can("salaries.view", "salaries.create", "sala
 const mayCalculate = () => isAdmin() || can("salaries.create");
 const mayApprove = () => isAdmin() || can("salaries.approve");
 const mayPay = () => isAdmin() || can("salaries.pay");
+/** Holding a salary is its own permission, apart from paying (Part V 15.3). */
+const mayHold = () => isAdmin() || can("salaryHolds.edit");
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTH_OPTIONS = MONTHS.map((label, i) => ({ value: String(i + 1).padStart(2, "0"), label }));
@@ -349,7 +351,7 @@ export default function PayrollPage() {
     data?.paidOn && "Last payment " + longDate(data.paidOn) + (data.paidBy ? " by " + data.paidBy : ""),
   ].filter(Boolean);
 
-  const canHold = (status === "Approved" || status === "Partially Paid") && mayPay();
+  const canHold = (status === "Approved" || status === "Partially Paid") && mayHold();
   const prev = data?.previous;
 
   const columns = [

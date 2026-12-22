@@ -199,7 +199,7 @@ class PayrollController extends Controller
     /** One salary left out of payment, with the reason - until it is released. */
     public function hold(Request $request): JsonResponse
     {
-        Gate::authorize('permission', 'salaries.pay');
+        Gate::authorize('permission', 'salaryHolds.edit');
         $data = $request->validate([
             'lineId' => ['required', 'integer'],
             'reason' => ['required', 'string', 'max:500'],
@@ -214,7 +214,7 @@ class PayrollController extends Controller
 
     public function release(Request $request): JsonResponse
     {
-        Gate::authorize('permission', 'salaries.pay');
+        Gate::authorize('permission', 'salaryHolds.edit');
         $data = $request->validate(['lineId' => ['required', 'integer']]);
         [$payroll, $line] = $this->payableLine($request, $data['lineId']);
         $line->update(['held_at' => null, 'held_by' => null, 'hold_reason' => null]);

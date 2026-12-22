@@ -283,4 +283,24 @@ class PayrollTest extends ApiTestCase
         $this->as('accounts')->postJson($this->api('payroll/pay'), $this->paid(['month' => '2026-10', 'paidOn' => '2026-10-09']))->assertOk();
         $this->assertSame([], $this->month('accounts', '2026-11')['outstandingEarlier']);
     }
+
+    public function test_holding_a_salary_is_its_own_permission_apart_from_paying(): void
+    {
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $month = $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()->json('data');
+        $line = $this->line($month, 4)['id'];
+
+        // The accountant pays salaries; with holding taken away, they can no longer hold one.
+        $accounts = User::where('email', 'accounts@sadeed.om')->firstOrFail();
+        $employeeId = $accounts->employee_id;
+        $grants = array_values(array_diff(\App\Services\Permissions\Access::effective($accounts->employee), ['salaryHolds.edit']));
+        \DB::table('employee_permissions')->updateOrInsert(['employee_id' => $employeeId], ['template' => 'accounting', 'grants' => json_encode($grants), 'scope' => 'all', 'departments' => '[]']);
+        $this->as('accounts')->postJson($this->api('payroll/hold'), ['month' => '2026-10', 'lineId' => $line, 'reason' => 'Clearance pending'])->assertForbidden();
+
+        // Given back on its own, they can.
+        \DB::table('employee_permissions')->where('employee_id', $employeeId)->update(['grants' => json_encode([...$grants, 'salaryHolds.edit'])]);
+        $this->as('accounts')->postJson($this->api('payroll/hold'), ['month' => '2026-10', 'lineId' => $line, 'reason' => 'Clearance pending'])->assertOk()
+            ->assertJsonPath('data.payment.held', 1);
+    }
 }
