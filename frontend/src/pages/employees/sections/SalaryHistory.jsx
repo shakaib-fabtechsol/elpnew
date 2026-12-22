@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { CheckCircle2, CreditCard, FileText } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { CheckCircle2, CreditCard, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFirm } from "@/lib/firm/context";
 import { printPayslip } from "@/lib/printPayslip";
@@ -53,6 +54,10 @@ export default function SalaryHistory({
   const [filters, setFilters] = useSavedFilters("salary-history", {});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  // The salary a notification pointed at (?salary=12, Part V 18.4), shown
+  // above the list with its payslip until it is put away.
+  const [params, setParams] = useSearchParams();
+  const linkedId = params.get("salary");
   // The salaries are loaded at sign-in; read here, where the rows are drawn,
   // so the table shows them coming, or that they could not be fetched.
   const dataset = useDataset(["salaries"]);
@@ -195,7 +200,7 @@ export default function SalaryHistory({
             variant="outline"
             size="sm"
             // As the employee stood when it was paid (Part II 8), where kept.
-            onClick={() => printPayslip(row, { ...employee, name: employee?.name || row.employee, ...(row.paidTo || {}) }, firmInfo)}
+            onClick={() => printOne(row)}
             title="Open the payslip to print or save as PDF"
           >
             <FileText className="size-4" aria-hidden="true" />
@@ -207,7 +212,22 @@ export default function SalaryHistory({
     },
   ];
 
-  return (
+  const printOne = (row) =>
+    printPayslip(row, { ...employee, name: employee?.name || row.employee, ...(row.paidTo || {}) }, firmInfo);
+  const linked = linkedId ? rows.find((row) => String(row.id) === linkedId) : null;
+  // Brought into view once it is found - the list may still have been loading.
+  const barRef = useRef(null);
+  const linkedFound = Boolean(linked);
+  useEffect(() => {
+    if (linkedFound) barRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [linkedFound, linkedId]);
+  const putAway = () => {
+    const next = new URLSearchParams(params);
+    next.delete("salary");
+    setParams(next, { replace: true });
+  };
+
+  const table = (
     <DataTable
       columns={columns}
       data={shown}
@@ -229,5 +249,33 @@ export default function SalaryHistory({
       onPageChange={setCurrentPage}
       onPageSizeChange={setPageSize}
     />
+  );
+
+  if (!linked) return table;
+  const paid = linked.status === SALARY_TRANSFERRED && linked.salaryNo;
+  return (
+    <div className="space-y-3">
+      <div ref={barRef} role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm">
+        <CheckCircle2 className="size-5 shrink-0 text-emerald-600" aria-hidden="true" />
+        <span className="text-primary">
+          Salary for <span className="font-semibold">{linked.period}</span>
+          {" · "}
+          <span className="font-semibold text-green-700">{money(linked.net)}</span>
+          {paid ? "" : " · not paid yet"}
+        </span>
+        <span className="ms-auto flex items-center gap-2">
+          {paid && (
+            <Button type="button" variant="outline" size="sm" onClick={() => printOne(linked)}>
+              <FileText className="size-4" aria-hidden="true" />
+              Payslip
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="icon" onClick={putAway} aria-label="Close">
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </span>
+      </div>
+      {table}
+    </div>
   );
 }

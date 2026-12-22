@@ -258,6 +258,12 @@ class PayrollTest extends ApiTestCase
         // An employee with a login is told the salary was deposited.
         $users = User::whereNotNull('employee_id')->pluck('id');
         $this->assertSame($users->count(), Notice::where('kind', 'salary-deposited')->whereIn('user_id', $users)->count());
+        // It opens that salary on My Profile (Part V 18.4).
+        $salaryId = SalaryPayment::where('employee_id', 1)->where('year', 2026)->where('month', 10)->value('id');
+        $this->assertSame(
+            '/my-profile?section=benefits&tab=salaries&salary='.$salaryId,
+            Notice::where('kind', 'salary-deposited')->where('user_id', User::where('employee_id', 1)->value('id'))->value('href'),
+        );
     }
 
     public function test_a_held_salary_of_someone_who_has_left_stays_owed_on_later_months(): void

@@ -292,7 +292,7 @@ class PayrollController extends Controller
         $label = self::label($payroll->month);
         foreach ($due as $line) {
             $users = User::query()->where('employee_id', $line->employee_id)->get();
-            Notice::send($users, 'salary-deposited', 'Your salary for '.$label.' has been deposited', 'Net pay '.number_format((float) $line->net, 3).' OMR, paid on '.CarbonImmutable::parse($data['paidOn'])->format('d M Y').'. Your payslip is in My Profile › Salaries.', '/my-profile');
+            Notice::send($users, 'salary-deposited', 'Your salary for '.$label.' has been deposited', 'Net pay '.number_format((float) $line->net, 3).' OMR, paid on '.CarbonImmutable::parse($data['paidOn'])->format('d M Y').'. Your payslip is in My Profile › Salaries.', '/my-profile?section=benefits&tab=salaries&salary='.$line->fresh()->salary_payment_id);
         }
 
         return response()->json(['data' => $this->present($request, $payroll->fresh())]);

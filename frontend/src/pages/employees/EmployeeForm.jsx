@@ -1420,8 +1420,11 @@ export default function EmployeeForm({ self, onDirtyChange }) {
   // Coming back from a request made in the Smart Request box: its own list,
   // on My Profile as on a record - the employee files most of them there.
   const [justCreated] = useState(() => (record ? requestItemOf(createdRequest.read(record.id)?.type) : null));
+  // A notification's link names the section and tab in its address
+  // (/my-profile?section=benefits&tab=salaries&salary=12, Part V 18.4).
+  const linked = Object.fromEntries(new URLSearchParams(location.search));
   const opensOn = (state) =>
-    (justCreated && "requests") || state?.section || (record && !self ? "profile" : "information");
+    (justCreated && "requests") || state?.section || linked.section || (record && !self ? "profile" : "information");
   const [activeSection, setActiveSection] = useState(() => opensOn(location.state));
   // A link that names a section (Activity Review in the account menu) opens
   // it even when this page is already showing.
@@ -1451,8 +1454,17 @@ export default function EmployeeForm({ self, onDirtyChange }) {
   // Which side of Financial Benefits is open. Held here because the tabs
   // that choose it sit in the section's heading, which this page draws.
   const [benefitsTab, setBenefitsTab] = useState(
-    (justCreated?.section === "benefits" && justCreated.tab) || "salaries"
+    (justCreated?.section === "benefits" && justCreated.tab) ||
+      (linked.section === "benefits" && linked.tab) ||
+      "salaries"
   );
+  // Another notification's link, while this page is already open.
+  const [seenSearch, setSeenSearch] = useState(location.search);
+  if (location.search !== seenSearch) {
+    setSeenSearch(location.search);
+    if (linked.section) setActiveSection(linked.section);
+    if (linked.section === "benefits" && linked.tab) setBenefitsTab(linked.tab);
+  }
   // The section whose add form is open, if any. Held here because the button
   // that opens it lives in the page header, above the section itself.
   // A new employee's pay takes effect from today unless somebody says when.
