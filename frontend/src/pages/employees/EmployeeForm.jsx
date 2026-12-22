@@ -163,6 +163,7 @@ import { UserMinus as OffboardingIcon } from "lucide-react";
 import LeavesSection from "./sections/LeavesSection";
 import SmartRequest from "./sections/SmartRequest";
 import MyRequests from "./sections/MyRequests";
+import SecurityLog from "./sections/SecurityLog";
 import { can } from "@/lib/access";
 import PaperDownload from "@/components/shared/PaperDownload";
 import SystemPermissionsSection from "./sections/SystemPermissionsSection";
@@ -357,6 +358,15 @@ const SECTIONS = [
     icon: ShieldCheck,
     note: "What this employee may see and change",
     notOnOwnProfile: true,
+  },
+  {
+    // Part VI 21.3: one's own sign-ins and failed attempts - on My Profile only.
+    noSave: true,
+    key: "security",
+    label: "Security",
+    icon: Lock,
+    note: "Your sign-ins, failed attempts and recovery requests",
+    ownProfileOnly: true,
   },
   {
     // Part II 8: every change to the record - from what, to what, by whom,
@@ -2033,7 +2043,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
   // is no employee to file it against until this form is saved.
   const sections = (isEditMode ? SECTIONS : SECTIONS.slice(0, 1)).filter(
     (section) =>
-      !(self && section.notOnOwnProfile) && !(section.recordOnly && (self || !isEditMode))
+      !(self && section.notOnOwnProfile) && !(section.recordOnly && (self || !isEditMode)) && !(section.ownProfileOnly && !self)
   );
 
   const current = SECTIONS.find((s) => s.key === activeSection) || SECTIONS[0];
@@ -4785,6 +4795,7 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                 {/* What this employee may see and do, set by an administrator. */}
                 {activeSection === "permissions" && <SystemPermissionsSection key={record.id} employee={record} />}
                 {activeSection === "offboarding" && <OffboardingList key={record.id} employee={record} self={self} />}
+                {activeSection === "security" && self && <SecurityLog />}
                 {activeSection === "history" && <ChangeHistory key={record.id} load={() => employeesApi.history(record.id)} note="Every change made to this employee's record, newest first" />}
 
                 {/* Save at the end of what it saves, where the last field

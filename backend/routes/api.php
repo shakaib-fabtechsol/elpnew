@@ -62,11 +62,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('auth/recover', [AuthController::class, 'recover'])->middleware('throttle:5,1');
 
     Route::middleware(['auth:sanctum', EnsurePasswordChanged::class])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::post('auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
+        Route::get('auth/security-events', [AuthController::class, 'securityEvents']);
         Route::get('lookups', LookupController::class);
 
         /* ------------------------------- what each person keeps for themselves */
