@@ -1182,7 +1182,7 @@ export default function ClientForm({ clientId = null, initialStep = null, framed
                 </div>
               </div>
             </Block>
-            <Block title="Billing & Payment Terms" note="The payment period agreed with the client. Each invoice's due date is counted from it." icon={CalendarClock}>
+            <Block title="Billing & Payment Terms" note="The payment period agreed with the client. Each new invoice's due date is counted from it; invoices already issued keep the terms they were issued with." icon={CalendarClock}>
               <div className="form-grid">
                 <Field
                   label="Invoice Payment Terms (Days)"

@@ -94,6 +94,31 @@ class ProfileHistoryTest extends ApiTestCase
         $this->assertSame('Renamed Client LLC', $client->fresh()->displayName());
     }
 
+    public function test_an_open_invoice_keeps_the_payment_terms_it_was_issued_with(): void
+    {
+        // Part IV 13-a: changing the client's terms leaves existing invoices alone.
+        $client = $this->client();
+        $this->as('admin')->patchJson($this->api('clients/'.$client->id), ['paymentTermsDays' => 30])->assertOk();
+        $invoice = ClientInvoice::query()->create([
+            'client_id' => $client->id, 'invoice_no' => 'INV-TEST-2', 'description' => 'Legal fees',
+            'invoice_date' => '2026-08-01', 'amount' => 900, 'paid_amount' => 0,
+        ]);
+        $row = fn () => collect($this->as('admin')->getJson($this->api('invoices'))->assertOk()->json('data'))->firstWhere('id', $invoice->id);
+        $this->assertSame(30, $row()['paymentTerms']);
+        $this->assertSame('2026-08-31', $row()['dueDate']);
+
+        $this->as('admin')->patchJson($this->api('clients/'.$client->id), ['paymentTermsDays' => 90])->assertOk();
+
+        $this->assertSame(30, $row()['paymentTerms']);
+        $this->assertSame('2026-08-31', $row()['dueDate']);
+        // A new invoice takes the new terms.
+        $next = ClientInvoice::query()->create([
+            'client_id' => $client->id, 'invoice_no' => 'INV-TEST-3', 'description' => 'Legal fees',
+            'invoice_date' => '2026-09-01', 'amount' => 900, 'paid_amount' => 0,
+        ]);
+        $this->assertSame(90, $next->paymentTerms());
+    }
+
     public function test_every_profile_change_is_logged_with_who_and_when(): void
     {
         $employee = Employee::findOrFail(7);

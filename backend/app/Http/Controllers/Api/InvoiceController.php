@@ -18,8 +18,8 @@ use Illuminate\Validation\Rule;
  *
  * Where an invoice stands is worked out, not stored: Cancelled once
  * cancelled, Paid once nothing is owed, Partially Paid once something is
- * paid, Unpaid otherwise; its due date is counted from the client's Invoice
- * Payment Terms (Days), so the overdue days move every day by themselves.
+ * paid, Unpaid otherwise; its due date is counted from the payment terms it
+ * was issued with, so the overdue days move every day by themselves.
  */
 class InvoiceController extends Controller
 {

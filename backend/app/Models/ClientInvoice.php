@@ -33,10 +33,9 @@ class ClientInvoice extends Model
 
     /**
      * An issued invoice keeps what it was raised with (Part II 8): the
-     * client's name when it is raised, the firm account a payment went into
-     * when the first one comes in, and the payment terms once it is settled
-     * (paid in full or cancelled) - so a later change to the client's profile
-     * leaves it as it was. An open invoice still follows the client's terms.
+     * client's name and payment terms when it is raised (Part IV 13-a), and
+     * the firm account a payment went into when the first one comes in - so
+     * a later change to the client's profile leaves it as it was.
      */
     protected static function booted(): void
     {
@@ -49,9 +48,8 @@ class ClientInvoice extends Model
             if ($invoice->paid_into_account_id === null && (float) $invoice->paid_amount > 0) {
                 $invoice->paid_into_account_id = $client->firm_bank_account_id;
             }
-            $settling = ! $invoice->exists || $invoice->isDirty(['paid_amount', 'cancelled_at']);
-            if ($settling && $invoice->settled_terms_days === null && $invoice->isSettled()) {
-                $invoice->settled_terms_days = $client->payment_terms_days;
+            if (! $invoice->exists && $invoice->payment_terms_days === null) {
+                $invoice->payment_terms_days = $client->payment_terms_days;
             }
         });
     }
@@ -83,19 +81,13 @@ class ClientInvoice extends Model
         };
     }
 
-    /**
-     * The client's agreed payment period, when one is set: the due date is
-     * counted from it, so a change to the terms moves every open invoice's
-     * due date with it. A settled invoice keeps the terms it was settled on.
-     */
+    /** The payment period the invoice was issued with, when the client had one. */
     public function paymentTerms(): ?int
     {
-        $days = $this->isSettled() ? $this->settled_terms_days : $this->client?->payment_terms_days;
-
-        return $days === null ? null : (int) $days;
+        return $this->payment_terms_days === null ? null : (int) $this->payment_terms_days;
     }
 
-    /** The invoice date plus the client's payment terms; else the date it was raised with. */
+    /** The invoice date plus its payment terms; else the date it was raised with. */
     public function dueDate(): ?CarbonImmutable
     {
         $terms = $this->paymentTerms();
