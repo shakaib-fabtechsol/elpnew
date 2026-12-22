@@ -1,4 +1,4 @@
-import { expiryState, EXPIRY_LABEL, daysUntil, addDays } from "@/lib/expiry";
+import { expiryState, EXPIRY_LABEL, daysUntil, addDays, expiringSoonDays } from "@/lib/expiry";
 /**
  * The people the firm employs.
  *
@@ -73,8 +73,6 @@ export function documentTypesFor() {
   ];
 }
 
-/** An employee's papers are chased three months before they lapse. */
-export const DOCUMENT_EXPIRING_DAYS = 90;
 
 /**
  * The papers a person holds one of at a time, and so keeps versions of: a
@@ -198,7 +196,7 @@ const archived = (document, papers) =>
  */
 export function documentStatus(document, papers = documentsFor(document?.employeeId)) {
   if (archived(document, papers)) return "Archived";
-  const state = expiryState(document?.expiry, DOCUMENT_EXPIRING_DAYS);
+  const state = expiryState(document?.expiry, expiringSoonDays());
   return state === "none" ? "Active" : EXPIRY_LABEL[state];
 }
 
@@ -217,8 +215,11 @@ export function employeeDocumentAlerts() {
     for (const paper of papers) {
       if (!paper.expiry || archived(paper, papers)) continue;
       const days = daysUntil(paper.expiry);
+      // Within the firm's own warning window (Firm Profile > Settings, Part II 14),
+      // and once more in the last month of it.
+      const soon = expiringSoonDays();
       const milestone =
-        days < 0 ? "expired" : days === 0 ? "today" : days <= 30 ? "30" : days <= 90 ? "90" : null;
+        days < 0 ? "expired" : days === 0 ? "today" : days <= Math.min(30, soon) ? "30" : days <= soon ? "soon" : null;
       if (!milestone) continue;
       alerts.push({
         id: "employee:" + paper.id + ":" + milestone,

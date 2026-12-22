@@ -12,6 +12,7 @@ use App\Models\PayrollLine;
 use App\Models\Supplier;
 use App\Models\SupplierDocument;
 use App\Models\User;
+use Illuminate\Support\Once;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -236,17 +237,23 @@ class FirmDashboardTest extends ApiTestCase
         $this->assertSame(['status' => 'Active', 'documents' => ['expired']], collect($owners['Expired']['points'])->firstWhere('label', 'Business Partners')['link']['query']);
     }
 
-    public function test_employee_papers_follow_the_branch_and_the_ninety_day_rule(): void
+    public function test_employee_papers_follow_the_branch_and_the_firms_warning_window(): void
     {
         $count = fn (array $query) => collect($this->category('documents', $query)->json('data.charts.0.series'))
             ->mapWithKeys(fn ($s) => [$s['name'] => collect($s['points'])->firstWhere('label', 'Employees')['value']]);
         $muscat = $count(['branch' => 1]);
         $salalah = $count(['branch' => 2]);
 
-        // Ahmed (Salalah): a passport running out in 80 days is Expiring Soon for an employee.
+        // Ahmed (Salalah): a passport running out in 80 days.
         Employee::find(3)->update(['passport_number' => 'P123', 'passport_expiry' => now()->addDays(80)->format('Y-m-d')]);
         Employee::find(3)->documents()->create(['type' => 'Passport', 'file_name' => 'p.pdf', 'file_path' => 'x', 'expiry' => now()->addDays(80)->format('Y-m-d'), 'uploaded_at' => now()]);
 
+        // Outside the firm's default month of warning...
+        $this->assertSame($salalah['Expiring Soon'], $count(['branch' => 2])['Expiring Soon']);
+
+        // ...inside it once the firm warns three months ahead (Firm Profile > Settings, Part II 14).
+        $this->as('admin')->putJson($this->api('firm/settings'), ['expiryReminderDays' => 90])->assertOk();
+        Once::flush();
         $this->assertSame($salalah['Expiring Soon'] + 1, $count(['branch' => 2])['Expiring Soon']);
         $this->assertSame($muscat['Expiring Soon'], $count(['branch' => 1])['Expiring Soon']);
     }

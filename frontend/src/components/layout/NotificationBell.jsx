@@ -9,8 +9,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useClients } from "@/lib/clients/context";
+import { useSuppliers } from "@/lib/suppliers/context";
 import {
   expiryAlerts,
+  partnerExpiryAlerts,
   readAlertIds,
   writeAlertIds,
 } from "@/lib/notifications/expiryAlerts";
@@ -91,8 +93,9 @@ function chime() {
 export default function NotificationBell() {
   const navigate = useNavigate();
   const { clients } = useClients();
+  const { suppliers } = useSuppliers();
 
-  // Clients' papers and employees' papers, in one list, soonest first. Each
+  // Clients', employees' and business partners' papers, in one list, soonest first. Each
   // alert says whose it is, what it is and where it opens.
   const expiring = [
     ...expiryAlerts(clients).map((alert) => ({
@@ -102,6 +105,7 @@ export default function NotificationBell() {
       href: "/clients/" + alert.clientId,
     })),
     ...employeeDocumentAlerts(),
+    ...partnerExpiryAlerts(suppliers || []),
   ].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
   // Invoice claims the checks marked high risk, for those who decide them.
   // They wait on a decision, so they sit above the papers, newest first.

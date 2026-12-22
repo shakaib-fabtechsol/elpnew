@@ -54,6 +54,32 @@ export function expiryAlerts(clients) {
   return alerts.sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
 }
 
+/**
+ * Business partners' papers running out (Part II 14): the current copy of
+ * each, for active partners, within the firm's own warning window.
+ */
+export function partnerExpiryAlerts(partners) {
+  const alerts = [];
+  for (const partner of partners) {
+    if (partner.status && partner.status !== "Active") continue;
+    for (const paper of partner.documents || []) {
+      if (paper.replacedById) continue;
+      const state = expiryState(paper.expiry);
+      if (state !== "soon" && state !== "expired") continue;
+      alerts.push({
+        id: "partner:" + paper.id + ":" + state,
+        title: partner.name,
+        detail: paper.type + (paper.number ? ": " + paper.number : ""),
+        expiryDate: paper.expiry,
+        state,
+        status: EXPIRY_LABEL[state],
+        href: "/business-partners/" + partner.id,
+      });
+    }
+  }
+  return alerts;
+}
+
 const READ_KEY = "elp.expiryAlerts.read";
 
 /** The alerts this browser has already been shown. */

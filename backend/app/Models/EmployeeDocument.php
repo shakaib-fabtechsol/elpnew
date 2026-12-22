@@ -16,8 +16,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class EmployeeDocument extends Model
 {
-    /** Papers chased three months before they lapse. */
-    public const EXPIRING_DAYS = 90;
 
     public const IDENTITY_TYPES = ['National ID', 'Passport', 'Residence Card'];
 
@@ -93,7 +91,8 @@ class EmployeeDocument extends Model
 
         return match (true) {
             $days < 0 => 'Expired',
-            $days <= self::EXPIRING_DAYS => 'Expiring Soon',
+            // The firm's own warning window (Firm Profile > Settings, Part II 14).
+            $days <= FirmProfile::expiryReminderDays() => 'Expiring Soon',
             default => 'Active',
         };
     }

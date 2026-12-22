@@ -10,6 +10,7 @@ use App\Models\Bonus;
 use App\Models\Circular;
 use App\Models\Commission;
 use App\Models\EmployeeDocument;
+use App\Models\FirmProfile;
 use App\Models\EntitlementRequest;
 use App\Models\GeneralRequest;
 use App\Models\Leave;
@@ -60,7 +61,7 @@ class LookupController extends Controller
                 'appealOutcomes' => Violation::APPEAL_OUTCOMES,
             ],
             'generalRequests' => array_map(fn ($def) => ['title' => $def[0], 'prefix' => $def[1], 'types' => $def[2]], GeneralRequest::KINDS),
-            'documents' => ['types' => EmployeeDocument::allTypes(), 'expiring' => array_keys(EmployeeDocument::RELATED_RECORD), 'expiringDays' => EmployeeDocument::EXPIRING_DAYS],
+            'documents' => ['types' => EmployeeDocument::allTypes(), 'expiring' => array_keys(EmployeeDocument::RELATED_RECORD), 'expiringDays' => FirmProfile::expiryReminderDays()],
             'circulars' => ['targetGroups' => Circular::TARGET_GROUPS],
         ]]);
     }

@@ -29,7 +29,7 @@ use Illuminate\Support\Collection;
  *              expiry is the profile's (cr, moj, chamber, tax, vat)
  *   clients    Client::documentState (active clients)
  *   partners   current papers and Supplier::REQUIRED_DOCUMENTS (active partners)
- *   employees  EmployeeDocument::statusAmong, ninety days' warning, and the
+ *   employees  EmployeeDocument::statusAmong, the firm's warning window, and the
  *              papers the record gives reason to expect (employeeData.js
  *              requiredDocumentTypes; active employees)
  *
