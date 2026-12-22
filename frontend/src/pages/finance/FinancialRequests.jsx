@@ -210,6 +210,12 @@ function amountColumn(decided) {
             Approved: {money(row.approvedAmount)}
           </span>
           <span className="whitespace-nowrap text-xs text-primary/70">Requested: {money(value)}</span>
+          {/* Paid kept apart, with what is left of the approved (Part IV 13.12). */}
+          {row.paidAmount > 0 && row.paidAmount < row.approvedAmount - 0.0005 && (
+            <span className="whitespace-nowrap text-xs text-primary/70">
+              Paid: {money(row.paidAmount)} · Remaining: {money(row.approvedAmount - row.paidAmount)}
+            </span>
+          )}
         </div>
       );
     },

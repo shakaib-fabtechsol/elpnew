@@ -96,9 +96,16 @@ class PaymentRequest extends Model
         return round((float) $this->payments->sum(fn (PaymentRequestPayment $payment) => $payment->amount), 3);
     }
 
+    /** What was approved for payment (Part IV 13.12): all that was asked unless less was approved. */
+    public function approvedAmount(): float
+    {
+        return $this->approved_amount !== null ? round((float) $this->approved_amount, 3) : $this->total();
+    }
+
+    /** What is still to be paid of the approved amount: payments never go past it. */
     public function outstanding(): float
     {
-        return round(max(0, $this->total() - $this->paid()), 3);
+        return round(max(0, $this->approvedAmount() - $this->paid()), 3);
     }
 
     /** Raised by an admin, or for what only the partners see: read on Pending Disbursements. */

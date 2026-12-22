@@ -177,8 +177,35 @@ class PaymentRequestController extends Controller
             $this->move($paymentRequest, $user, 'finance', 'Approved by Accountant');
         } elseif ($paymentRequest->status === 'finance') {
             $this->allow($user, 'paymentRequests.approve');
-            Access::withinLimit($user, 'approval', $paymentRequest->loadMissing('lines')->total());
-            $this->move($paymentRequest, $user, 'approved', 'Approved for Payment');
+            // Less than was asked may be approved, with the reason kept (Part IV 13.12).
+            $total = $paymentRequest->loadMissing('lines')->total();
+            $data = $request->validate([
+                'approvedAmount' => ['nullable', 'numeric', 'gt:0', 'max:'.($total + 0.0005)],
+                'reason' => ['nullable', 'string', 'max:500'],
+            ], [
+                'approvedAmount.max' => 'The approved amount cannot be more than the '.number_format($total, 3).' OMR requested.',
+                'approvedAmount.gt' => 'Enter the amount approved for payment.',
+            ]);
+            $approved = isset($data['approvedAmount']) ? round((float) $data['approvedAmount'], 3) : $total;
+            $lower = $approved < $total - 0.0005;
+            if ($lower && trim((string) ($data['reason'] ?? '')) === '') {
+                throw ValidationException::withMessages(['reason' => 'Give the reason for approving less than was requested.']);
+            }
+            Access::withinLimit($user, 'approval', $approved);
+            DB::transaction(function () use ($paymentRequest, $user, $lower, $approved, $data, $total) {
+                $this->lockAt($paymentRequest, ['finance']);
+                $paymentRequest->update([
+                    'approved_amount' => $lower ? $approved : null,
+                    'approval_note' => $lower ? trim((string) $data['reason']) : null,
+                ]);
+                $this->move(
+                    $paymentRequest,
+                    $user,
+                    'approved',
+                    $lower ? 'Approved for Payment: '.number_format($approved, 3).' of '.number_format($total, 3).' OMR' : 'Approved for Payment',
+                    $lower ? trim((string) $data['reason']) : null,
+                );
+            });
         } else {
             $this->notAt($paymentRequest);
         }
@@ -457,6 +484,10 @@ class PaymentRequestController extends Controller
             'tax' => $one->tax(),
             'total' => $one->total(),
             'paid' => $one->paid(),
+            // Requested | Approved | Paid, and what is left of the approved (Part IV 13.12).
+            'approvedAmount' => in_array($one->status, ['approved', 'partiallyPaid', 'paid'], true) ? $one->approvedAmount() : null,
+            'approvalNote' => $one->approval_note,
+            'remaining' => in_array($one->status, ['approved', 'partiallyPaid'], true) ? $one->outstanding() : null,
             'lines' => $one->lines->map(fn ($line) => [
                 'id' => $line->id,
                 'typeKey' => $line->type_key,

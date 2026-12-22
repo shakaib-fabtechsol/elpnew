@@ -116,6 +116,15 @@ export const FINANCE_ACTIONS = [
     needsTransfer: true,
   },
   {
+    // Less than was asked, with the reason kept; paid afterwards up to it (Part IV 13.12).
+    key: "lower",
+    label: "Approve a Lower Amount",
+    status: "approved",
+    action: "Approved for Payment",
+    needsNote: true,
+    needsAmount: true,
+  },
+  {
     key: "return",
     label: "Return for Correction",
     status: "returned",

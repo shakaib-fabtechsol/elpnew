@@ -366,6 +366,7 @@ function AccountantReview({ invoiceId, onDecide }) {
 function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
   const [action, setAction] = useState("");
   const [note, setNote] = useState("");
+  const [approvedAmount, setApprovedAmount] = useState("");
   const [transfer, setTransfer] = useState({
     bankId: "",
     date: dayOffset(0),
@@ -378,8 +379,11 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
     (a) => String(a.id) === transfer.bankId
   );
 
+  const lowerBy = Number(approvedAmount);
+  const amountOk = !chosen?.needsAmount || (lowerBy > 0 && lowerBy < outstanding);
   const ready =
     Boolean(chosen) &&
+    amountOk &&
     (!chosen.needsNote || note.trim().length > 0) &&
     (!chosen.needsTransfer || (transfer.bankId && transfer.date));
 
@@ -514,9 +518,30 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
         </div>
       )}
 
+      {chosen?.needsAmount && (
+        <div className="form-grid">
+          <div data-required="true" className="form-field space-y-2">
+            <Label htmlFor={id("approvedAmount")}>Approved Amount</Label>
+            <Input
+              id={id("approvedAmount")}
+              inputMode="decimal"
+              value={approvedAmount}
+              onChange={(e) => setApprovedAmount(e.target.value.replace(/[^\d.]/g, ""))}
+              placeholder={"Less than " + outstanding.toFixed(3)}
+              aria-invalid={approvedAmount !== "" && !amountOk ? true : undefined}
+            />
+            {approvedAmount !== "" && !amountOk && (
+              <p role="alert" className="field-error">
+                Enter an amount above zero and below the {money(outstanding)} requested.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {chosen?.needsNote && (
         <div className="form-field space-y-2 sm:max-w-md">
-          <Label htmlFor={id("financeNote")}>Notes</Label>
+          <Label htmlFor={id("financeNote")}>{chosen.needsAmount ? "Reason for the Lower Amount" : "Notes"}</Label>
           <Textarea
             required
             id={id("financeNote")}
@@ -533,7 +558,7 @@ function FinanceApproval({ invoice, supplierAccount, outstanding, onDecide }) {
             Paying {money(outstanding)}
           </span>
         )}
-        <Button variant="navy" size="sm" disabled={!ready} onClick={() => onDecide(chosen, note.trim(), { ...transfer, account })}>
+        <Button variant="navy" size="sm" disabled={!ready} onClick={() => onDecide(chosen, note.trim(), { ...transfer, account, approvedAmount: lowerBy })}>
           <Check className="me-1.5 h-4 w-4" />
           Submit Decision
         </Button>
@@ -774,6 +799,9 @@ export default function GeneralInvoices({ partnersOnly = false }) {
    * record of how it was paid.
    */
   const decideFinance = (invoice, decision, note, transfer) => {
+    if (decision.needsAmount) {
+      return actOnInvoice(invoice.id, "approve", { approvedAmount: transfer.approvedAmount, reason: note });
+    }
     if (!decision.needsTransfer) {
       return record(invoice, decision.status, decision.action, note);
     }
@@ -1069,9 +1097,17 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                         </span>
                       </span>
                     </div>
+                    {/* Requested | Approved | Paid apart (Part IV 13.12). */}
+                    {invoice.approvedAmount != null && invoice.approvedAmount < total - 0.0005 && (
+                      <p className="mt-1 text-xs font-medium text-amber-700">
+                        Approved {money(invoice.approvedAmount)} of {money(total)} requested
+                        {invoice.approvalNote ? " · " + invoice.approvalNote : ""}
+                      </p>
+                    )}
                     {paid > 0 && (
                       <p className="mt-1 text-xs font-medium text-green-600">
-                        Paid {money(paid)} of {money(total)}
+                        Paid {money(paid)} of {money(invoice.approvedAmount ?? total)}
+                        {invoice.remaining > 0 ? " · " + money(invoice.remaining) + " remaining" : ""}
                       </p>
                     )}
                   </InfoBox>
@@ -1275,7 +1311,7 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                         setPayingFor(invoice);
                         setPayment({
                           date: dayOffset(0),
-                          amount: String(total - paid),
+                          amount: String(invoice.remaining ?? total - paid),
                           method: "",
                           reference: "",
                         });

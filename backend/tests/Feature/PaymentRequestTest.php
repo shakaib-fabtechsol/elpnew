@@ -132,6 +132,44 @@ class PaymentRequestTest extends ApiTestCase
         $this->as('accounts')->postJson($this->api("payment-requests/$id/approve"))->assertUnprocessable();
     }
 
+    public function test_less_may_be_approved_with_a_reason_and_payments_stop_there(): void
+    {
+        // Part IV 13.12: requested 126.525, approved 100, paid 60 + 40.
+        $id = $this->raise('aisha')['id'];
+        $this->as('accounts')->postJson($this->api("payment-requests/$id/approve"))->assertOk();
+
+        $this->as('admin')->postJson($this->api("payment-requests/$id/approve"), ['approvedAmount' => 100])
+            ->assertUnprocessable()->assertJsonValidationErrors(['reason' => 'Give the reason for approving less than was requested.']);
+        $this->as('admin')->postJson($this->api("payment-requests/$id/approve"), ['approvedAmount' => 200, 'reason' => 'x'])
+            ->assertUnprocessable()->assertJsonValidationErrors('approvedAmount');
+
+        $data = $this->as('admin')->postJson($this->api("payment-requests/$id/approve"), ['approvedAmount' => 100, 'reason' => 'The second night is not covered.'])
+            ->assertOk()->json('data');
+        $this->assertSame('approved', $data['status']);
+        $this->assertEqualsWithDelta(126.525, $data['total'], 0.0005);
+        $this->assertEqualsWithDelta(100, $data['approvedAmount'], 0.0005);
+        $this->assertEqualsWithDelta(100, $data['remaining'], 0.0005);
+        $this->assertSame('The second night is not covered.', $data['approvalNote']);
+        $this->assertSame('Approved for Payment: 100.000 of 126.525 OMR', $data['history'][2]['action']);
+
+        // No payment past what was approved.
+        $this->as('accounts')->postJson($this->api("payment-requests/$id/payments"), ['date' => '2026-10-09', 'amount' => 100.5, 'method' => 'Cash'])
+            ->assertUnprocessable()->assertJsonValidationErrors('amount');
+        $part = $this->as('accounts')->postJson($this->api("payment-requests/$id/payments"), ['date' => '2026-10-09', 'amount' => 60, 'method' => 'Cash'])
+            ->assertOk()->json('data');
+        $this->assertSame('partiallyPaid', $part['status']);
+        $this->assertEqualsWithDelta(40, $part['remaining'], 0.0005);
+        $this->as('accounts')->postJson($this->api("payment-requests/$id/payments"), ['date' => '2026-10-09', 'amount' => 40, 'method' => 'Cash'])
+            ->assertOk()->assertJsonPath('data.status', 'paid');
+
+        // Financial Requests shows the three apart.
+        $row = collect($this->as('admin')->getJson($this->api('financial-requests'))->json('data'))->firstWhere('key', 'invoice-'.$id);
+        $this->assertNotNull($row);
+        $this->assertEqualsWithDelta(126.525, $row['requestedAmount'], 0.0005);
+        $this->assertEqualsWithDelta(100, $row['approvedAmount'], 0.0005);
+        $this->assertEqualsWithDelta(100, $row['paidAmount'], 0.0005);
+    }
+
     public function test_the_finance_manager_approves_and_pays_in_one_step(): void
     {
         $id = $this->raise('admin')['id'];
