@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /** Token sign-in for the React app (Sanctum personal access tokens). */
 class AuthController extends Controller
@@ -62,6 +63,9 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['currentPassword' => 'The current password is incorrect.']);
         }
         $user->update(['password' => $data['password'], 'must_change_password' => false]);
+        // A new password signs out every other device; this one stays signed in.
+        $current = $user->currentAccessToken();
+        $user->tokens()->when($current instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($current->id))->delete();
 
         return response()->json(['data' => $this->profile($user->load('employee'))]);
     }

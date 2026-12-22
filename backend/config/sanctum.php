@@ -50,7 +50,11 @@ return [
     |
     */
 
-    'expiration' => null,
+    // SADEED: a sign-in lasts a week at most, and ends sooner after a spell
+    // without use (idle_minutes, below; checked in AppServiceProvider).
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24 * 7) ?: null,
+
+    'idle_minutes' => (int) env('SANCTUM_IDLE_MINUTES', 60 * 8),
 
     /*
     |--------------------------------------------------------------------------

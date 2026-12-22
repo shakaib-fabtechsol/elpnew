@@ -22,6 +22,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -61,6 +63,27 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
+    /**
+     * A sign-in ends after idle_minutes without use (config/sanctum.php), and
+     * at once for an employee marked Inactive - not only at their next sign-in.
+     */
+    private function limitSignIns(): void
+    {
+        Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $isValid): bool {
+            if (! $isValid) {
+                return false;
+            }
+            $idle = (int) config('sanctum.idle_minutes');
+            $lastUsed = $token->last_used_at ?? $token->created_at;
+            if ($idle > 0 && $lastUsed && $lastUsed->lt(now()->subMinutes($idle))) {
+                return false;
+            }
+            $user = $token->tokenable;
+
+            return ! ($user instanceof User && $user->employee?->status === 'Inactive');
+        });
+    }
+
     public function boot(): void
     {
         // A misspelt attribute or a lazy-loaded relation in a loop is a bug;
@@ -69,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerWorkflowColumns();
         $this->registerGates();
+        $this->limitSignIns();
         $this->keepTempDirectoryForServe();
     }
 
