@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\ClientInvoice;
 use App\Models\DirectExpense;
+use App\Models\SalaryPayment;
 use App\Services\Ai\AiClient;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\NullAiClient;
@@ -84,6 +85,28 @@ class FirmDashboardFinanceTest extends ApiTestCase
         $this->assertSame('risk', $data['insights']['items'][0]['level']);
         $this->assertStringContainsString('2 invoices are past due', $texts[0]);
         $this->assertStringContainsString('Expenses rose by 300%', $texts[1]);
+    }
+
+    public function test_expenses_are_the_firms_own_cost_salaries_in_and_recoverable_or_lent_money_out(): void
+    {
+        // Client, 19 Dec 2026: salaries count; court fees paid for clients and
+        // employee advances or loans do not; a salary is never counted twice.
+        $employee = \App\Models\Employee::query()->first();
+        SalaryPayment::create([
+            'employee_id' => $employee->id, 'month' => 2, 'year' => 2024,
+            'basic' => 1000, 'allowances' => 200, 'loan_deducted' => 50, 'status' => SalaryPayment::TRANSFERRED, 'payment_date' => '2024-02-25',
+        ]);
+        $expense = fn (string $no, string $type, array $path, float $amount) => DirectExpense::create([
+            'expense_no' => $no, 'type_key' => $type, 'path' => $path, 'spent_on' => '2024-02-10', 'amount' => $amount,
+        ]);
+        $expense('EXP-T-3', 'court-case', ['Court & Case Expenses', 'Court Fees', 'Case Filing Fees'], 75);
+        $expense('EXP-T-4', 'advances-loans', ['Employee Advances & Loans', 'Advances & Loans', 'Salary Advance'], 300);
+        $expense('EXP-T-5', 'employee', ['Employee Expenses', 'Employee Expenses', 'Salaries'], 1200);
+
+        $data = $this->as('accounts')->getJson($this->api(self::PERIOD))->assertOk()->json('data');
+
+        // 400 office expense + 1,200 salary (basic + allowances, before the loan recovery).
+        $this->assertEquals(1600, $this->kpi($data, 'expenses')['value']);
     }
 
     public function test_outstanding_invoices_open_the_invoices_list_on_the_same_records(): void

@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\ClientInvoice;
 use App\Models\DirectExpense;
 use App\Models\FirmBankAccount;
+use App\Models\SalaryPayment;
 use App\Models\User;
 use App\Services\Dashboard\Category;
 use App\Services\Dashboard\DashboardFilters;
@@ -26,16 +27,24 @@ use Illuminate\Support\Facades\DB;
  *   Collections  what clients paid on their invoices, dated as Banking books
  *                the payment (BookEntries: the due date, else the invoice
  *                date), so this figure and the deposits on Bank Accounts agree.
- *   Expenses     what the Expenses page lists - direct expenses and approved
- *                payment requests (by invoice date, with tax) - plus bank
- *                charges added from statements. Salaries, employee requests
- *                and court fees have their own pages and are not counted here.
+ *   Expenses     every actual expense of the firm (client, 19 Dec 2026):
+ *                salaries paid in the period (basic + allowances, the firm's
+ *                cost before loan and advance recoveries), direct expenses,
+ *                approved payment requests (by invoice date, with tax) and
+ *                bank charges from statements. Left out:
+ *                - court fees and other case expenses paid for clients: they
+ *                  are recovered from the client, so they are not the firm's
+ *                  cost (the court_fees module is not counted either);
+ *                - salary advances and employee loans: money lent, settled by
+ *                  later deductions, not spent;
+ *                - salaries entered as a direct expense or a payment request:
+ *                  payroll already counts them, so they are not counted twice.
  *   Profit       collections − expenses: money in against money out (cash basis).
  *
  * Branch: an invoice belongs to the branch of the firm account its client
  * pays into, a payment request to the branch it names, a bank charge to its
- * account's branch. A direct expense records no branch, so it is counted for
- * All Branches only. The client filter narrows invoices; expenses are not
+ * account's branch, a salary to the employee's branch. A direct expense
+ * records no branch, so it is counted for All Branches only. The client filter narrows invoices; expenses are not
  * kept per client, so Expenses and Profit are left out when a client is chosen.
  */
 class FinancialOverviewCategory implements Category
@@ -177,26 +186,51 @@ class FinancialOverviewCategory implements Category
         return $date ? CarbonImmutable::parse($date)->toDateString() : null;
     }
 
-    /** @return array{total: float, direct: float, requests: float, bank: float} */
+    /**
+     * Expense types that are not the firm's own cost: case expenses paid for
+     * clients (recovered from them) and money lent to employees.
+     */
+    private const NOT_FIRM_COST = ['court-case', 'advances-loans'];
+
+    /** @return array{total: float, salaries: float, direct: float, requests: float, bank: float} */
     private function expenses(DashboardFilters $filters, string $from, string $to): array
     {
         $branch = $filters->branch;
 
-        $direct = $branch ? 0.0 : (float) DirectExpense::whereBetween('spent_on', [$from, $to])->sum('amount');
+        // Payroll counts salaries; one entered again as an expense is skipped.
+        // (A text match on the stored path, which works the same on MySQL and SQLite.)
+        $notSalary = fn ($q, string $path) => $q->where($path, 'not like', '%"Salaries"%');
+
+        $direct = $branch ? 0.0 : (float) DirectExpense::whereBetween('spent_on', [$from, $to])
+            ->whereNotIn('type_key', self::NOT_FIRM_COST)
+            ->where(fn ($q) => $notSalary($q, 'path'))
+            ->sum('amount');
 
         $requests = (float) DB::table('payment_request_lines')
             ->join('payment_requests', 'payment_requests.id', '=', 'payment_request_lines.payment_request_id')
             ->whereIn('payment_requests.status', ['approved', 'partiallyPaid', 'paid'])
             ->whereBetween('payment_requests.invoice_date', [$from, $to])
+            ->whereNotIn('payment_request_lines.type_key', self::NOT_FIRM_COST)
+            ->where(fn ($q) => $notSalary($q, 'payment_request_lines.path'))
             ->when($branch, fn ($q) => $q->where('payment_requests.branch', $branch->name))
             ->sum(DB::raw('payment_request_lines.amount_before_tax + payment_request_lines.tax_amount'));
+
+        // Salaries paid in the period: the firm's cost is basic + allowances;
+        // loan and advance deductions only recover money lent earlier.
+        $salaries = (float) DB::table('salary_payments')
+            ->join('employees', 'employees.id', '=', 'salary_payments.employee_id')
+            ->where('salary_payments.status', SalaryPayment::TRANSFERRED)
+            ->whereBetween('salary_payments.payment_date', [$from, $to])
+            ->when($branch, fn ($q) => $q->where('employees.branch', $branch->name))
+            ->sum(DB::raw('salary_payments.basic + salary_payments.allowances'));
 
         $bank = (float) BankExpense::whereBetween('expense_date', [$from, $to])
             ->when($branch, fn ($q) => $q->whereIn('account_id', $this->branchAccounts($filters)))
             ->sum('amount');
 
         return [
-            'total' => Figures::money($direct + $requests + $bank),
+            'total' => Figures::money($salaries + $direct + $requests + $bank),
+            'salaries' => Figures::money($salaries),
             'direct' => Figures::money($direct),
             'requests' => Figures::money($requests),
             'bank' => Figures::money($bank),
