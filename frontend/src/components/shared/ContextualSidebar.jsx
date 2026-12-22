@@ -198,26 +198,13 @@ export default function ContextualSidebar({
   const toggleCollapsed = () => setCollapsed(!collapsed);
 
   // Groups (where a module has them) open on the one holding the section on
-  // screen, and stay as they were left for the rest of the visit.
+  // screen, and stay as they were left - kept on the server for each user,
+  // so the same on every device (Part I 5.2).
   const groupHolding = (key) =>
     groups.find((group) => !group.link && group.items?.some((item) => item.key === key));
-  const [open, setOpen] = useState(() => {
-    try {
-      const held = sessionStorage.getItem("sadeed.contextual-sidebar." + id);
-      if (held) return JSON.parse(held);
-    } catch {
-      /* fall through */
-    }
-    return [groupHolding(active)?.key].filter(Boolean);
-  });
-  const change = (next) => {
-    setOpen(next);
-    try {
-      sessionStorage.setItem("sadeed.contextual-sidebar." + id, JSON.stringify(next));
-    } catch {
-      /* fall through */
-    }
-  };
+  const [keptOpen, setKeptOpen] = usePreference("sidebar.groups." + id, null);
+  const open = Array.isArray(keptOpen) ? keptOpen : [groupHolding(active)?.key].filter(Boolean);
+  const change = (next) => setKeptOpen(next);
   const select = (key, after) => {
     const group = groupHolding(key);
     if (group && !open.includes(group.key)) change([...open, group.key]);
