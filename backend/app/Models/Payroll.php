@@ -41,6 +41,7 @@ class Payroll extends Model
             'submitted_at' => 'datetime',
             'returned_at' => 'datetime',
             'history' => 'array',
+            'snapshot' => 'array',
         ];
     }
 

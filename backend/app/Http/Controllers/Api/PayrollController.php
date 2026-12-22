@@ -110,12 +110,56 @@ class PayrollController extends Controller
             throw ValidationException::withMessages(['month' => count($errors).' critical error(s) in Payroll Checks must be fixed before approval - return the payroll so they can be corrected. '.implode(' ', $first)]);
         }
 
-        $payroll->fill(['status' => Payroll::APPROVED, 'approved_at' => now(), 'approved_by' => $request->user()->id, 'returned_at' => null, 'returned_by' => null, 'return_reason' => null]);
-        $payroll->record('Approved - figures locked', $request->user());
-        $payroll->save();
+        DB::transaction(function () use ($payroll, $request) {
+            $payroll->fill(['status' => Payroll::APPROVED, 'approved_at' => now(), 'approved_by' => $request->user()->id, 'returned_at' => null, 'returned_by' => null, 'return_reason' => null]);
+            $this->takeSnapshot($payroll);
+            $payroll->record('Approved - figures locked', $request->user());
+            $payroll->save();
+        });
         $this->tell($this->payers(), 'payroll-approved', 'Payroll approved: '.self::label($payroll->month), 'Approved by '.$request->user()->name.'. Record the payment once the bank transfer is made.', $payroll);
 
         return response()->json(['data' => $this->present($request, $payroll)]);
+    }
+
+    /**
+     * Part V 19.5: what the payroll is approved on, kept with it - each
+     * employee as they stood, the rules applied, the totals, and a
+     * fingerprint of every figure so a later change would show.
+     */
+    private function takeSnapshot(Payroll $payroll): void
+    {
+        $lines = $payroll->lines()->with('employee.salaryStructures')->get();
+        foreach ($lines as $line) {
+            $e = $line->employee;
+            $structure = $e?->structureOn($payroll->month.'-01');
+            $line->update(['employee_snapshot' => $e ? [
+                'empNo' => $e->emp_no, 'name' => $e->name, 'nameAr' => $e->name_ar,
+                'department' => $e->department, 'branch' => $e->branch, 'occupation' => $e->occupation,
+                'status' => $e->status, 'dateOfJoining' => $e->date_of_joining?->format('Y-m-d'), 'lastWorkingDate' => $e->last_working_date?->format('Y-m-d'),
+                'paymentMethod' => $e->salary_payment_method ?? 'Bank Transfer',
+                'paymentMethodApproved' => $e->paidOutsideBank() ? $e->outsideBankApproved() : null,
+                'bankName' => $e->bank_name, 'accountHolder' => $e->account_holder, 'accountNumber' => $e->account_number, 'iban' => $e->iban,
+                'socialProtection' => $e->social_protection,
+                'structures' => $line->details['structures'] ?? ($structure ? [['effectiveFrom' => $structure->effective_from?->format('Y-m-d'), 'basic' => (float) $structure->salary, 'gross' => $structure->gross()]] : []),
+            ] : null]);
+        }
+        $payroll->snapshot = [
+            'takenAt' => now()->toIso8601String(),
+            'rules' => PayrollCalculator::rules(),
+            'employees' => $lines->count(),
+            'totals' => ['gross' => round($lines->sum('gross'), 3), 'deductions' => round($lines->sum('deductions'), 3), 'net' => round($lines->sum('net'), 3)],
+            'fingerprint' => self::fingerprint($lines),
+        ];
+    }
+
+    /** Every line's figures, in one hash: a later change to any of them shows. */
+    private static function fingerprint(Collection $lines): string
+    {
+        $figures = $lines->sortBy('id')->map(fn (PayrollLine $line) => [
+            $line->id, $line->employee_id, ...array_map(fn ($key) => number_format((float) $line->{$key}, 3, '.', ''), ['basic', 'allowances', 'gross', 'deductions', 'net']),
+        ])->values()->all();
+
+        return hash('sha256', json_encode($figures));
     }
 
     /** Works the month out from the records and saves it as a draft. */
@@ -369,7 +413,19 @@ class PayrollController extends Controller
             'bankStatus' => $line->salary_payment_id ? (($reconciled[$line->salary_payment_id] ?? false) ? 'Reconciled' : 'Recorded') : null,
         ]);
 
-        return $this->shape($payroll->month, $payroll, $lines, $request);
+        $data = $this->shape($payroll->month, $payroll, $lines, $request);
+        // Part V 19.5: what it was approved on, and whether every figure is
+        // still as approved. Read against all its lines, whoever is looking.
+        $snapshot = $payroll->snapshot;
+        $data['snapshot'] = $snapshot ? [
+            'takenAt' => $snapshot['takenAt'] ?? null,
+            'rules' => $snapshot['rules'] ?? [],
+            'employees' => $snapshot['employees'] ?? null,
+            'totals' => $snapshot['totals'] ?? null,
+            'intact' => ($snapshot['fingerprint'] ?? null) === self::fingerprint(PayrollLine::where('payroll_id', $payroll->id)->get()),
+        ] : null;
+
+        return $data;
     }
 
     private function shape(string $month, ?Payroll $payroll, $lines, ?Request $request = null): array
@@ -548,13 +604,13 @@ class PayrollController extends Controller
                 $add('error', 'net', $line, 'Net pay is '.number_format($line['net'], 3).' OMR - deductions are more than the pay.');
             } elseif ($line['net'] == 0) {
                 $add('warning', 'net', $line, 'Net pay is 0.000 OMR - nothing to transfer this month.');
-            } elseif ($line['gross'] > 0 && $line['deductions'] > $line['gross'] * 0.5) {
+            } elseif ($line['gross'] > 0 && $line['deductions'] > $line['gross'] * PayrollCalculator::DEDUCTION_REVIEW_SHARE) {
                 $add('warning', 'deductions', $line, 'Deductions are '.round($line['deductions'] / $line['gross'] * 100).'% of gross pay.');
             }
             if ($line['separateSalary']) {
                 $add('info', 'duplicate', $line, 'This month\'s salary was already prepared on its own ('.($line['separateSalary']['reference'] ?? 'salary').') - the payroll will not pay it again.');
             }
-            if ($line['previousNet'] !== null && $line['previousNet'] > 0 && abs($line['netChange']) > $line['previousNet'] * 0.2) {
+            if ($line['previousNet'] !== null && $line['previousNet'] > 0 && abs($line['netChange']) > $line['previousNet'] * PayrollCalculator::NET_CHANGE_REVIEW_SHARE) {
                 $add('warning', 'change', $line, 'Net pay '.($line['netChange'] > 0 ? 'up' : 'down').' '.number_format(abs($line['netChange']), 3).' OMR on last month'.($line['changeReasons'] ? ' ('.implode(', ', $line['changeReasons']).')' : '').'.');
             }
         }

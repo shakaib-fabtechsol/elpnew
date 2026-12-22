@@ -38,6 +38,35 @@ final class PayrollCalculator
     /** [last day of the band (day of the year's sick leave), share of pay]. */
     public const SICK_BANDS = [[21, 1.0], [35, 0.75], [70, 0.5], [182, 0.35]];
 
+    /** Deductions above this share of gross are flagged for review. */
+    public const DEDUCTION_REVIEW_SHARE = 0.5;
+
+    /** A net pay that moves by more than this share from last month is flagged for review. */
+    public const NET_CHANGE_REVIEW_SHARE = 0.2;
+
+    /** Which rules a payroll is worked out by; raised whenever one of them changes. */
+    public const RULES_VERSION = '2026-12-23';
+
+    /**
+     * The rules this calculator applies, as kept with an approved payroll
+     * (Part V 19.5).
+     */
+    public static function rules(): array
+    {
+        return [
+            'version' => self::RULES_VERSION,
+            'proration' => 'Calendar days of the month: pay × days employed ÷ days in the month',
+            'salaryStructures' => 'Each stretch of the month at the salary structure in force for it',
+            'sickLeaveBands' => array_map(fn ($band) => ['upToDay' => $band[0], 'paidShare' => $band[1]], self::SICK_BANDS),
+            'unpaidLeave' => 'Days of approved unpaid leave × daily rate (gross ÷ days in the month)',
+            'loansAndAdvances' => 'Installments and advances due in the month, each deducted once',
+            'penalties' => 'Financial deductions decided in the month, after any appeal',
+            'deductionReviewShare' => self::DEDUCTION_REVIEW_SHARE,
+            'netChangeReviewShare' => self::NET_CHANGE_REVIEW_SHARE,
+            'cashOrCheque' => 'Needs an approved justification and document; never WPS-compliant',
+        ];
+    }
+
     /** @return list<array<string, mixed>> one set of line attributes per employee */
     public function lines(string $month): array
     {

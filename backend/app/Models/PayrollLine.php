@@ -20,7 +20,7 @@ class PayrollLine extends Model
     {
         $money = array_fill_keys(['basic', ...Employee::ALLOWANCES, 'allowances', 'gross', ...self::DEDUCTIONS, 'deductions', 'net'], Money::class);
 
-        return [...$money, 'details' => 'array', 'days_in_month' => 'integer', 'days_worked' => 'integer', 'held_at' => 'datetime', 'paid_on' => 'date:Y-m-d'];
+        return [...$money, 'details' => 'array', 'employee_snapshot' => 'array', 'days_in_month' => 'integer', 'days_worked' => 'integer', 'held_at' => 'datetime', 'paid_on' => 'date:Y-m-d'];
     }
 
     public function bankAccount(): BelongsTo

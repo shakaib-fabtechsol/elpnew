@@ -514,6 +514,23 @@ export default function PayrollPage() {
                   {line}
                 </span>
               ))}
+              {/* What it was approved on is kept, and checked (Part V 19.5). */}
+              {data?.snapshot && (
+                <span
+                  className={cn(
+                    "flex items-center gap-1 border-s border-container-border ps-3 font-medium",
+                    data.snapshot.intact ? "text-emerald-700" : "text-red-600"
+                  )}
+                  title={"Employee details, totals and rules (version " + (data.snapshot.rules?.version || "-") + ") kept at approval"}
+                >
+                  {data.snapshot.intact ? (
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                  ) : (
+                    <TriangleAlert className="size-4" aria-hidden="true" />
+                  )}
+                  {data.snapshot.intact ? "Approved record kept · figures unchanged" : "A figure has changed since approval"}
+                </span>
+              )}
               {data?.history?.length > 0 && (
                 <button
                   type="button"

@@ -453,4 +453,29 @@ class PayrollTest extends ApiTestCase
         $this->assertSame(['2026-10-16', '2026-10-09'], array_slice(array_column($list, 'effectiveFrom'), 0, 2));
         $this->as('aisha')->getJson($this->api('employees/4/salary-structures'))->assertForbidden();
     }
+
+    public function test_an_approved_payroll_keeps_what_it_was_approved_on(): void
+    {
+        $this->as('accounts')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
+        $this->as('accounts')->postJson($this->api('payroll/submit'), ['month' => '2026-10'])->assertOk();
+        $this->assertNull($this->month('accounts')['snapshot']);
+        $approved = $this->as('admin')->postJson($this->api('payroll/approve'), ['month' => '2026-10'])->assertOk()->json('data');
+
+        $this->assertTrue($approved['snapshot']['intact']);
+        $this->assertSame(\App\Services\Payroll\PayrollCalculator::RULES_VERSION, $approved['snapshot']['rules']['version']);
+        $this->assertEqualsWithDelta($approved['totals']['net'], $approved['snapshot']['totals']['net'], 0.0005);
+
+        // The employee as they stood, kept whatever changes on the record later.
+        $employee = Employee::find(2);
+        $iban = $employee->iban;
+        $employee->update(['iban' => 'OM810180000001299123456', 'department' => 'Somewhere Else']);
+        $line = \App\Models\PayrollLine::whereHas('payroll', fn ($q) => $q->where('month', '2026-10'))->where('employee_id', 2)->firstOrFail();
+        $this->assertSame($iban, $line->employee_snapshot['iban']);
+        $this->assertNotSame('Somewhere Else', $line->employee_snapshot['department']);
+        $this->assertNotEmpty($line->employee_snapshot['structures']);
+
+        // A figure changed behind the payroll's back shows.
+        \DB::table('payroll_lines')->where('id', $line->id)->update(['net' => (float) $line->net + 1]);
+        $this->assertFalse($this->month('accounts')['snapshot']['intact']);
+    }
 }
