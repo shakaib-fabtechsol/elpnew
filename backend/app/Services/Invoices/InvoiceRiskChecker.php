@@ -4,6 +4,7 @@ namespace App\Services\Invoices;
 
 use App\Models\EntitlementRequest;
 use App\Models\Supplier;
+use App\Services\Duplicates\DuplicateDocuments;
 use Carbon\CarbonImmutable;
 
 /**
@@ -11,6 +12,7 @@ use Carbon\CarbonImmutable;
  * run for real today; only the reading is a demo.
  *
  * - The same invoice number claimed before, by anyone           -> high risk
+ * - The same invoice raised as a payment request (DuplicateDocuments) -> high risk
  * - Medical: the same medication / service this employee claimed -> high risk
  * - VAT that does not add up to 0% or Oman's 5%                  -> high risk
  * - An invoice more than 90 days old                             -> high risk
@@ -39,6 +41,19 @@ final class InvoiceRiskChecker
             $reasons[] = 'Duplicate invoice number '.$invoice['invoiceNo'].' - already claimed in '
                 .($sameNumber->entitlement_no ?: $sameNumber->request_no)
                 .($sameNumber->employee_id !== $employeeId ? ' by '.$sameNumber->employee->name : '').'.';
+        }
+
+        // The same invoice raised as a payment request too, by anyone (Part IV 13.13).
+        $supplierOnFile = Supplier::matching($invoice['supplierVat'] ?? null, $invoice['supplierName']);
+        $asPayment = collect(app(DuplicateDocuments::class)->find([
+            'invoiceNo' => $invoice['invoiceNo'] ?? null,
+            'supplierId' => $supplierOnFile?->id,
+            'supplierName' => $invoice['supplierName'] ?? null,
+            'invoiceDate' => $invoice['invoiceDate'] ?? null,
+            'total' => isset($invoice['total']) ? (float) $invoice['total'] : null,
+        ], ['claim' => $exceptId]))->where('source', 'payment')->first();
+        if ($asPayment) {
+            $reasons[] = $asPayment['why'].' as payment request '.$asPayment['ref'].($asPayment['by'] ? ' by '.$asPayment['by'] : '').'.';
         }
 
         $repeated = [];

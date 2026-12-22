@@ -9,6 +9,7 @@ use App\Models\PaymentRequest;
 use App\Models\PaymentRequestPayment;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Duplicates\DuplicateDocuments;
 use App\Services\Permissions\Access;
 use App\Support\Numbering;
 use Illuminate\Http\JsonResponse;
@@ -159,6 +160,7 @@ class PaymentRequestController extends Controller
             }
 
             $this->log($one, $user, $creatorRole === 'admin' ? 'Submitted by Admin - accountant step skipped' : 'Submitted', null, $one->status);
+            $this->checkDuplicates($one);
 
             return $one;
         });
@@ -326,6 +328,7 @@ class PaymentRequestController extends Controller
         abort_unless($paymentRequest->created_by === $user->id || Access::allows($user, 'paymentRequests.approve'), 403, 'Only whoever raised this request can resubmit it.');
 
         $this->move($paymentRequest, $user, PaymentRequest::firstReviewFor($paymentRequest->creator_role), 'Resubmitted after correction');
+        $this->checkDuplicates($paymentRequest);
 
         return $this->answer($paymentRequest);
     }
@@ -374,6 +377,23 @@ class PaymentRequestController extends Controller
         $this->move($paymentRequest, $user, $status, $action, trim($data['reason']));
 
         return $this->answer($paymentRequest);
+    }
+
+    /**
+     * The earlier claims this request may repeat (Part IV 13.13), kept on it
+     * for whoever reviews it. Flagged, never refused on this alone.
+     */
+    private function checkDuplicates(PaymentRequest $paymentRequest): void
+    {
+        $paymentRequest->load('lines');
+        $matches = app(DuplicateDocuments::class)->find([
+            'invoiceNo' => $paymentRequest->no_invoice ? null : $paymentRequest->invoice_number,
+            'supplierId' => $paymentRequest->supplier_id,
+            'supplierName' => $paymentRequest->supplier_name,
+            'invoiceDate' => $paymentRequest->invoice_date?->format('Y-m-d'),
+            'total' => $paymentRequest->total(),
+        ], ['payment' => $paymentRequest->id]);
+        $paymentRequest->update(['duplicates' => $matches ?: null]);
     }
 
     private function move(PaymentRequest $paymentRequest, User $user, string $status, string $action, ?string $reason = null): void
@@ -487,6 +507,8 @@ class PaymentRequestController extends Controller
             // Requested | Approved | Paid, and what is left of the approved (Part IV 13.12).
             'approvedAmount' => in_array($one->status, ['approved', 'partiallyPaid', 'paid'], true) ? $one->approvedAmount() : null,
             'approvalNote' => $one->approval_note,
+            // Earlier claims it may repeat, for the reviewer to judge (Part IV 13.13).
+            'possibleDuplicates' => $one->duplicates ?? [],
             'remaining' => in_array($one->status, ['approved', 'partiallyPaid'], true) ? $one->outstanding() : null,
             'lines' => $one->lines->map(fn ($line) => [
                 'id' => $line->id,

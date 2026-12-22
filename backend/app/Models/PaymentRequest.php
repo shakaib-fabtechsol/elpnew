@@ -42,6 +42,7 @@ class PaymentRequest extends Model
         return [
             'invoice_date' => 'date:Y-m-d',
             'no_invoice' => 'boolean',
+            'duplicates' => 'array',
         ];
     }
 

@@ -272,4 +272,18 @@ class PaymentRequestTest extends ApiTestCase
         $this->assertSame(['accountant', 'approved', 'finance', 'paid', 'rejected', 'returned'], $statuses);
         $this->assertNull(PaymentRequest::where('status', 'paid')->value('request_no'));
     }
+
+    public function test_a_possible_duplicate_invoice_is_flagged_for_review_not_refused(): void
+    {
+        $first = $this->raise('aisha');
+        $this->assertSame([], $first['possibleDuplicates']);
+
+        $second = $this->raise('ahmed', ['invoiceNumber' => 'inv 9001']);
+        $this->assertCount(1, $second['possibleDuplicates']);
+        $this->assertSame('Same invoice number from the same supplier', $second['possibleDuplicates'][0]['why']);
+        $this->assertSame($first['id'], $second['possibleDuplicates'][0]['id']);
+
+        $third = $this->raise('admin', ['invoiceNumber' => 'INV-7777', 'supplier' => 'Ooredoo']);
+        $this->assertSame([], $third['possibleDuplicates']);
+    }
 }

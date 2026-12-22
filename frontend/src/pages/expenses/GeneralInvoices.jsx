@@ -45,6 +45,7 @@ import {
   UserCheck,
   ShieldCheck,
   Gavel,
+  TriangleAlert,
 } from "lucide-react";
 import { StatCard, StatCards } from "@/components/shared/StatCard";
 import { cn } from "@/lib/utils";
@@ -1097,6 +1098,20 @@ export default function GeneralInvoices({ partnersOnly = false }) {
                         </span>
                       </span>
                     </div>
+                    {/* Possible duplicates are flagged for the reviewer, never refused (Part IV 13.13). */}
+                    {invoice.possibleDuplicates?.length > 0 && invoice.status !== "paid" && (
+                      <div className="mt-2 space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        {invoice.possibleDuplicates.map((dup) => (
+                          <p key={dup.source + dup.id} className="flex items-start gap-1.5">
+                            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                            <span>
+                              Possible duplicate of {dup.ref}
+                              {dup.by ? " by " + dup.by : ""} ({dup.why}) — review before approving.
+                            </span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
                     {/* Requested | Approved | Paid apart (Part IV 13.12). */}
                     {invoice.approvedAmount != null && invoice.approvedAmount < total - 0.0005 && (
                       <p className="mt-1 text-xs font-medium text-amber-700">
