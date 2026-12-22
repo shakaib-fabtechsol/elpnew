@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { Percent } from "lucide-react";
+import { CalendarDays, Percent, Tags, UserRound } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import PageHeader from "@/components/shared/PageHeader";
 import DataTable from "@/components/shared/DataTable";
+import FilterPanel from "@/components/shared/FilterPanel";
+import { filterChips, withoutChip } from "@/lib/filterChips";
+import { useSavedFilters } from "@/lib/preferences";
 import { withRial } from "@/lib/money";
 import {
   commissionRecords,
   feesFor,
   commissionOn,
   monthAndYear,
+  FIXED_COMMISSION,
   INVOICE_LINKED_COMMISSION,
 } from "./commissionData";
 import { shortName } from "@/lib/shortName";
@@ -39,6 +43,38 @@ export default function CommissionsPage() {
   const dataset = useDataset(["commissions"]);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [filters, setFilters] = useSavedFilters("commissions", {});
+
+  // The table's Filters (Part I 3.3): the kind, the beneficiary and when it starts.
+  const beneficiaries = [...new Set(commissionRecords.map((row) => row.paidTo).filter(Boolean))].sort();
+  const fields = [
+    {
+      key: "type",
+      label: "Commission Type",
+      icon: Tags,
+      type: "checkbox",
+      options: [FIXED_COMMISSION, INVOICE_LINKED_COMMISSION].map((value) => ({ value, label: value })),
+    },
+    {
+      key: "paidTo",
+      label: "Beneficiary",
+      icon: UserRound,
+      type: "checkbox",
+      options: beneficiaries.map((value) => ({ value, label: shortName(value) })),
+    },
+    { key: "start", label: "Starting Between", icon: CalendarDays, type: "dates", wide: true },
+  ];
+  const narrow = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
+  const rows = commissionRecords.filter(
+    (row) =>
+      (!filters.type?.length || filters.type.includes(row.type)) &&
+      (!filters.paidTo?.length || filters.paidTo.includes(row.paidTo)) &&
+      (!filters.start?.from || (row.periodFrom || "") >= filters.start.from) &&
+      (!filters.start?.to || ((row.periodFrom || "") !== "" && row.periodFrom.slice(0, 10) <= filters.start.to))
+  );
 
   const columns = [
     {
@@ -173,8 +209,12 @@ export default function CommissionsPage() {
             columns={columns}
             itemLabel="commissions"
             dataset={dataset}
-            data={commissionRecords}
+            data={rows}
             searchPlaceholder="Search commissions..."
+            filters={<FilterPanel fields={fields} value={filters} onChange={narrow} />}
+            appliedFilters={filterChips(fields, filters)}
+            onRemoveFilter={(chip) => narrow(withoutChip(filters, chip))}
+            onClearFilters={() => narrow({})}
             exportFileName="commission-records.csv"
             enableColumnSearch={false}
             currentPage={currentPage}

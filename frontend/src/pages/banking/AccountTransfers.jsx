@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
-import { Download, Eye, Repeat, Save } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, Download, Eye, Repeat, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DataTable from "@/components/shared/DataTable";
 import DateField from "@/components/shared/DateField";
+import FilterPanel from "@/components/shared/FilterPanel";
 import PageHeader from "@/components/shared/PageHeader";
 import { Attach, checkRequired, Field } from "@/components/shared/formFields";
 import { bankingApi } from "@/lib/api/modules/banking";
@@ -14,6 +15,8 @@ import { downloadDocument, viewDocument } from "@/lib/api/modules/documents";
 import { amountInWords } from "@/lib/amountInWords";
 import { amountValue, CURRENCY } from "@/lib/money";
 import { AccountCell, longDate, mayCreate, todayIso, useLoad } from "./shared";
+import { filterChips, withoutChip } from "@/lib/filterChips";
+import { useSavedFilters } from "@/lib/preferences";
 
 const EMPTY = () => ({ transferDate: todayIso(), fromAccountId: "", toAccountId: "", amount: "", reference: "" });
 
@@ -57,7 +60,24 @@ export default function AccountTransfers({ accounts, reloadAccounts }) {
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [filters, setFilters] = useSavedFilters("account-transfers", {});
   const formRef = useRef(null);
+
+  // The table's Filters (Part I 3.3): either account, and the transfer date.
+  const accountOptions = [{ value: "all", label: "All" }, ...accounts.map((a) => ({ value: String(a.id), label: a.bankName + " – " + a.accountNumber }))];
+  const fields = [
+    { key: "from", label: "From Account", icon: ArrowUpFromLine, type: "radio", options: accountOptions },
+    { key: "to", label: "To Account", icon: ArrowDownToLine, type: "radio", options: accountOptions },
+    { key: "date", label: "Transfer Date", icon: CalendarDays, type: "dates", wide: true },
+  ];
+  const is = (value, wanted) => !wanted || wanted === "all" || String(value) === wanted;
+  const rows = (transfers.data || []).filter(
+    (t) =>
+      is(t.fromAccountId, filters.from) &&
+      is(t.toAccountId, filters.to) &&
+      (!filters.date?.from || (t.transferDate || "") >= filters.date.from) &&
+      (!filters.date?.to || (t.transferDate || "").slice(0, 10) <= filters.date.to)
+  );
   const set = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }));
   const byId = (id) => accounts.find((a) => a.id === Number(id));
   const active = accounts.filter((a) => a.active);
@@ -221,7 +241,7 @@ export default function AccountTransfers({ accounts, reloadAccounts }) {
           <p className="border-s-4 border-primary ps-3 text-lg font-bold text-primary">Account Transfers</p>
           <DataTable
             columns={columns}
-            data={transfers.data || []}
+            data={rows}
             keepOrder
             itemLabel="transfers"
             exportFileName="account-transfers.csv"
@@ -229,6 +249,10 @@ export default function AccountTransfers({ accounts, reloadAccounts }) {
             loadError={transfers.status === "failed" ? "The transfers could not be loaded." : null}
             onRetry={transfers.reload}
             searchPlaceholder="Search by reference number, account, or amount..."
+            filters={<FilterPanel fields={fields} value={filters} onChange={(next) => { setFilters(next); setPage(1); }} />}
+            appliedFilters={filterChips(fields, filters)}
+            onRemoveFilter={(chip) => setFilters(withoutChip(filters, chip))}
+            onClearFilters={() => setFilters({})}
             enableColumnSearch={false}
             currentPage={page}
             pageSize={pageSize}
