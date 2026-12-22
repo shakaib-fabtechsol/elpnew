@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** An invoice the firm raised to a client, on one of the client's cases. */
 class ClientInvoice extends Model
 {
+    // Its audit history (Part IV 13.6, 13.18): every change kept, by whom and when.
+    use Concerns\LogsProfileChanges;
+
     public const STAGES = ['Pre-Litigation', 'Primary', 'Appeal', 'Supreme', 'Execution'];
 
     /** Where an invoice stands, as the Invoices page's cards count it. */

@@ -271,6 +271,7 @@ Route::prefix('v1')->group(function () {
         /* ------------------------------------------------ Finance > Invoices */
         Route::get('invoices', [InvoiceController::class, 'index']);
         Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->whereNumber('invoice');
+        Route::get('invoices/{invoice}/history', [ProfileHistoryController::class, 'invoice'])->whereNumber('invoice');
 
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);

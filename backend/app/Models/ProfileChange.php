@@ -20,6 +20,7 @@ class ProfileChange extends Model
         'client' => Client::class,
         'supplier' => Supplier::class,
         'firm' => FirmProfile::class,
+        'invoice' => ClientInvoice::class,
     ];
 
     /**
@@ -39,6 +40,7 @@ class ProfileChange extends Model
         'payment_terms_days' => 'Invoice Payment Terms (Days)', 'commercial_registration' => 'CR No.',
         'cr_number' => 'CR No.', 'moj_license_no' => 'MOJ License No.', 'moj_license_expiry' => 'MOJ License Expiry',
         'account_with_iban' => 'Account with IBAN', 'swift_code' => 'SWIFT Code', 'swift' => 'SWIFT',
+        'cancelled_at' => 'Cancelled On', 'cancelled_by' => 'Cancelled By', 'cancelled_by_role' => 'Cancelled By (Role)',
     ];
 
     protected $guarded = ['id'];

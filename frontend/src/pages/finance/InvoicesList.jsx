@@ -38,6 +38,7 @@ import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
 import { longDate, useLoad } from "@/pages/banking/shared";
 import { useSavedFilters } from "@/lib/preferences";
 import { useFirm } from "@/lib/firm/context";
+import ChangeHistory from "@/components/shared/ChangeHistory";
 
 /**
  * Finance > Invoices: the firm's invoices to its clients.
@@ -589,6 +590,15 @@ function InvoiceDialog({ invoice, reasons, onClose, onCancelled }) {
                   {invoice.cancelledByRole && " (" + invoice.cancelledByRole + ")"} on {longDate(invoice.cancelledAt)} ·{" "}
                   {invoice.cancellationReason}
                 </p>
+              )}
+              {/* The invoice's audit history (Part IV 13.6, 13.18): payments,
+                  cancellation and any other change, by whom and when. */}
+              {!cancelling && (
+                <ChangeHistory
+                  key={invoice.id}
+                  load={async () => (await api("invoices/" + invoice.id + "/history")).data}
+                  note="Every change made to this invoice, newest first"
+                />
               )}
               {cancelling && (
                 <div className="space-y-3 rounded-xl border border-red-200 bg-red-50/50 p-4">

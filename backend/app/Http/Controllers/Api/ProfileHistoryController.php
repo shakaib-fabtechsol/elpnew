@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\ClientInvoice;
 use App\Models\Employee;
 use App\Models\FirmProfile;
 use App\Models\ProfileChange;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Gate;
  *   GET /clients/{id}/history
  *   GET /suppliers/{id}/history
  *   GET /firm/history
+ *   GET /invoices/{id}/history     an invoice's audit history (Part IV 13.6)
  */
 class ProfileHistoryController extends Controller
 {
@@ -39,6 +41,11 @@ class ProfileHistoryController extends Controller
     public function supplier(Supplier $supplier): JsonResponse
     {
         return $this->history($supplier);
+    }
+
+    public function invoice(ClientInvoice $invoice): JsonResponse
+    {
+        return $this->history($invoice);
     }
 
     public function firm(): JsonResponse
