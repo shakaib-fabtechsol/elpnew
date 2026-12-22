@@ -167,6 +167,7 @@ import { can } from "@/lib/access";
 import PaperDownload from "@/components/shared/PaperDownload";
 import SystemPermissionsSection from "./sections/SystemPermissionsSection";
 import SalaryMethodPanel from "./sections/SalaryMethodPanel";
+import SalaryStructures from "./sections/SalaryStructures";
 import ChangeHistory from "@/components/shared/ChangeHistory";
 import { createdRequest } from "@/lib/api/modules/unified";
 import GeneralRequestSection from "./sections/GeneralRequestSection";
@@ -4216,6 +4217,11 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                             onChange={onChange}
                             required
                           />
+                          {isEditMode && (
+                            <p className="text-xs text-muted-foreground">
+                              A later date is kept as an upcoming change; the figures here stay those paid today.
+                            </p>
+                          )}
                         </div>
                         <MoneyField id="salary" label="Basic Salary" value={formData.salary} onChange={onChange} required />
                         <MoneyField id="special" label="Special Allowance" value={formData.special} onChange={onChange} />
@@ -4247,6 +4253,13 @@ export default function EmployeeForm({ self, onDirtyChange }) {
                             savedMethod={record.salaryPaymentMethod || "Bank Transfer"}
                             chosenMethod={formData.salaryPaymentMethod || "Bank Transfer"}
                           />
+                        )}
+                        {/* The pay from each effective date (Part V 19.4). */}
+                        {isEditMode && record?.id && (
+                          <div className="form-field span-12 space-y-2">
+                            <p className="text-sm font-semibold text-primary">Salary History</p>
+                            <SalaryStructures employeeId={record.id} version={record.updatedAt} />
+                          </div>
                         )}
                       </div>
                     </SectionCard>

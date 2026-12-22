@@ -39,6 +39,21 @@ Artisan::command('payroll:remind {--force}', function (PayrollController $payrol
 Schedule::command('payroll:remind')->dailyAt('09:00');
 
 /*
+ * Part V 19.4: a salary change set for a later date waits in the employee's
+ * salary structures; on its day the record takes it up. The payroll itself
+ * always pays by the structures, whatever the record says.
+ */
+Artisan::command('payroll:apply-salary-changes', function () {
+    $applied = 0;
+    \App\Models\Employee::query()->with('salaryStructures')->each(function (\App\Models\Employee $employee) use (&$applied) {
+        $applied += $employee->applyPayInForce() ? 1 : 0;
+    });
+    $this->info($applied.' employee record(s) brought up to the pay now in force.');
+})->purpose('Bring employee records up to salary changes that have reached their effective date');
+
+Schedule::command('payroll:apply-salary-changes')->dailyAt('00:10');
+
+/*
  * Clients' contracts and powers of attorney (Part II 6): the people
  * responsible are told once when an active client's is missing or expired.
  */

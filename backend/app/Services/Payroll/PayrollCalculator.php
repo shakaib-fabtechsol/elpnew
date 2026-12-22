@@ -63,8 +63,10 @@ final class PayrollCalculator
                 ->where(fn ($q) => $q->where('status', 'Active')->where(fn ($q) => $q->whereNull('last_working_date')->orWhere('last_working_date', '>=', $start->format('Y-m-d'))))
                 ->orWhere(fn ($q) => $q->where('status', '!=', 'Active')->where('last_working_date', '>=', $start->format('Y-m-d'))))
             ->orderBy('id')
+            ->with('salaryStructures')
             ->get()
-            ->filter(fn (Employee $e) => $e->grossSalary() > 0);
+            // Paid in the month by the pay in force then (Part V 19.4).
+            ->filter(fn (Employee $e) => $e->structureOn($end->format('Y-m-d'))->gross() > 0 || $e->structureOn($start->format('Y-m-d'))->gross() > 0);
     }
 
     private function line(Employee $employee, CarbonImmutable $start, CarbonImmutable $end): array
@@ -95,16 +97,25 @@ final class PayrollCalculator
             return $this->fromSeparate($base, $separate);
         }
 
-        $share = $worked / $daysInMonth;
-        $prorate = fn (float $amount) => round($amount * $share, 3);
-        $basic = $prorate((float) $employee->salary);
-        $allowances = [];
-        foreach (Employee::ALLOWANCES as $key) {
-            $allowances[$key] = $prorate((float) $employee->{$key});
+        // Each stretch of the month at the pay in force for it: a change
+        // effective mid-month pays the days before it at the old figures and
+        // the days from it at the new (Part V 19.4).
+        $periods = $this->periods($employee, $from, $to);
+        $basic = 0.0;
+        $allowances = array_fill_keys(Employee::ALLOWANCES, 0.0);
+        foreach ($periods as $period) {
+            $share = $period['days'] / $daysInMonth;
+            $basic += (float) $period['structure']->salary * $share;
+            foreach (Employee::ALLOWANCES as $key) {
+                $allowances[$key] += (float) $period['structure']->{$key} * $share;
+            }
         }
+        $basic = round($basic, 3);
+        $allowances = array_map(fn ($amount) => round($amount, 3), $allowances);
         $allowanceTotal = round(array_sum($allowances), 3);
         $gross = round($basic + $allowanceTotal, 3);
-        $dailyRate = $employee->grossSalary() / $daysInMonth;
+        $inForce = end($periods)['structure'];
+        $dailyRate = $inForce->gross() / $daysInMonth;
 
         $loans = $this->loans($employee, $start);
         $advances = $this->advances($employee, $start);
@@ -118,7 +129,7 @@ final class PayrollCalculator
             'sick_leave' => round(array_sum(array_column($sick, 'amount')), 3),
             'unpaid_leave' => round(array_sum(array_column($unpaid, 'amount')), 3),
             'penalties' => round(array_sum(array_column($penalties, 'amount')), 3),
-            'other_deduction' => round((float) $employee->other_deduction, 3),
+            'other_deduction' => round((float) $inForce->other_deduction, 3),
         ];
         $deductionTotal = round(array_sum($deductions), 3);
 
@@ -133,8 +144,13 @@ final class PayrollCalculator
             'net' => round($gross - $deductionTotal, 3),
             'separate_salary_id' => null,
             'details' => [
-                'monthlyBasic' => (float) $employee->salary,
-                'monthlyGross' => $employee->grossSalary(),
+                'monthlyBasic' => (float) $inForce->salary,
+                'monthlyGross' => $inForce->gross(),
+                'structures' => array_map(fn ($period) => [
+                    'from' => $period['from'], 'to' => $period['to'], 'days' => $period['days'],
+                    'effectiveFrom' => $period['structure']->effective_from?->format('Y-m-d'),
+                    'basic' => (float) $period['structure']->salary, 'gross' => $period['structure']->gross(),
+                ], $periods),
                 'dailyRate' => round($dailyRate, 3),
                 'from' => $from->format('Y-m-d'),
                 'to' => $to->format('Y-m-d'),
@@ -147,6 +163,33 @@ final class PayrollCalculator
                 'penalties' => $penalties,
             ],
         ];
+    }
+
+    /**
+     * The days from $from to $to split where the pay changes, each with the
+     * structure in force for it.
+     *
+     * @return list<array{from:string,to:string,days:int,structure:\App\Models\SalaryStructure}>
+     */
+    private function periods(Employee $employee, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $changes = $employee->salaryStructures
+            ->map(fn ($s) => $s->effective_from->format('Y-m-d'))
+            ->filter(fn ($day) => $day > $from->format('Y-m-d') && $day <= $to->format('Y-m-d'))
+            ->unique()->sort()->values();
+        $starts = [$from->format('Y-m-d'), ...$changes->all()];
+        $periods = [];
+        foreach ($starts as $i => $start) {
+            $last = isset($starts[$i + 1]) ? CarbonImmutable::parse($starts[$i + 1])->subDay() : $to;
+            $periods[] = [
+                'from' => $start,
+                'to' => $last->format('Y-m-d'),
+                'days' => (int) CarbonImmutable::parse($start)->diffInDays($last) + 1,
+                'structure' => $employee->structureOn($start),
+            ];
+        }
+
+        return $periods;
     }
 
     /** A salary prepared on its own: its figures, as that salary holds them. */

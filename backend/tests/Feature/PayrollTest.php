@@ -125,8 +125,8 @@ class PayrollTest extends ApiTestCase
 
         $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk()
             ->assertJsonPath('data.status', 'Draft')->assertJsonPath('data.calculatedBy', fn ($name) => filled($name));
-        // A draft recalculates, and picks up what changed.
-        Employee::find(4)->update(['housing' => 100]);
+        // A draft recalculates, and picks up what changed (here effective from the 1st).
+        Employee::find(4)->update(['housing' => 100, 'salary_effective_date' => '2026-10-01']);
         $this->as('admin')->postJson($this->api('payroll/calculate'), ['month' => '2026-10'])->assertOk();
         $this->assertEqualsWithDelta(802, $this->line($this->month(), 4)['gross'], 0.001);
 
@@ -404,5 +404,53 @@ class PayrollTest extends ApiTestCase
         // A change of method takes the approval away.
         $employee->refresh()->update(['salary_payment_method' => 'Check']);
         $this->assertFalse($employee->refresh()->outsideBankApproved());
+    }
+
+    public function test_a_pay_change_applies_from_its_effective_date_and_earlier_pay_is_kept(): void
+    {
+        $employee = Employee::find(4);
+        $before = $this->line($this->month(), 4);
+        $daily = fn (float $monthly) => $monthly / 31;
+
+        // A raise from 16 October: fifteen days at the old basic, sixteen at the new.
+        $oldBasic = (float) $employee->salary;
+        $oldDate = $employee->salary_effective_date?->format('Y-m-d');
+        $employee->update(['salary' => $oldBasic + 310, 'salary_effective_date' => '2026-10-16']);
+        $this->assertSame($oldDate, $employee->fresh()->salary_effective_date?->format('Y-m-d'));
+        // Until then the record shows the pay in force today.
+        $this->assertEqualsWithDelta($oldBasic, (float) $employee->refresh()->salary, 0.0005);
+        $october = $this->line($this->month(), 4);
+        $this->assertEqualsWithDelta($before['basic'] + 16 * $daily(310), $october['basic'], 0.002);
+        $this->assertCount(2, $october['details']['structures']);
+
+        // September is paid at the old pay, untouched by the change.
+        $this->assertEqualsWithDelta($before['basic'], $this->line($this->month('admin', '2026-09'), 4)['basic'], 0.002);
+
+        // Both structures are kept, oldest first.
+        $this->assertSame(2, $employee->salaryStructures()->count());
+        $this->assertSame('2026-10-16', $employee->salaryStructures()->get()->last()->effective_from->format('Y-m-d'));
+
+        // A change with no new date takes effect today (9 October), keeps the one
+        // before it, and carries into the raise still to come.
+        $housing = (float) $employee->housing + 31;
+        $employee->refresh()->update(['housing' => $housing]);
+        $this->assertSame('2026-10-09', $employee->refresh()->salary_effective_date->format('Y-m-d'));
+        $this->assertSame(3, $employee->salaryStructures()->count());
+        $raise = $employee->salaryStructures()->get()->last();
+        $this->assertEqualsWithDelta([$oldBasic + 310, $housing], [(float) $raise->salary, (float) $raise->housing], 0.0005);
+        $this->assertEqualsWithDelta($oldBasic, (float) $employee->salaryStructures()->where('effective_from', '2026-10-09')->value('salary'), 0.0005);
+
+        // On the 16th the record takes up the raise.
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-16 01:00'));
+        $this->artisan('payroll:apply-salary-changes')->assertSuccessful();
+        $this->assertEqualsWithDelta($oldBasic + 310, (float) $employee->refresh()->salary, 0.0005);
+        $this->travelBack();
+        \Carbon\Carbon::setTestNow('2026-10-09 10:00');
+
+        // Listed newest first: the raise still to come, today's, then the earlier one.
+        $list = $this->as('admin')->getJson($this->api('employees/4/salary-structures'))->assertOk()->json('data');
+        $this->assertSame(['Upcoming', 'Current', 'Previous'], array_column($list, 'state'));
+        $this->assertSame(['2026-10-16', '2026-10-09'], array_slice(array_column($list, 'effectiveFrom'), 0, 2));
+        $this->as('aisha')->getJson($this->api('employees/4/salary-structures'))->assertForbidden();
     }
 }

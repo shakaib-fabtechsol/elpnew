@@ -52,11 +52,38 @@ class Employee extends Model
             $employee->emp_no ??= Numbering::record('EMP');
         });
 
+        // The pay as entered, kept from its effective date (Part V 19.4).
+        static::saved(function (Employee $employee): void {
+            $changed = $employee->wasRecentlyCreated ? SalaryStructure::PAY : array_values(array_filter(SalaryStructure::PAY, fn ($key) => $employee->wasChanged($key)));
+            if (! $changed && ! $employee->wasChanged('salary_effective_date')) {
+                return;
+            }
+            $from = $employee->salary_effective_date?->format('Y-m-d') ?? now()->toDateString();
+            $figures = collect(SalaryStructure::PAY)->mapWithKeys(fn ($key) => [$key => (float) $employee->{$key}])->all();
+            SalaryStructure::updateOrCreate(['employee_id' => $employee->id, 'effective_from' => $from], [...$figures, 'recorded_by' => auth()->id()]);
+            // What changed now carries into the changes already set for later.
+            if ($changed) {
+                SalaryStructure::where('employee_id', $employee->id)->where('effective_from', '>', $from)
+                    ->update(array_intersect_key($figures, array_flip($changed)));
+            }
+            // The record shows the pay in force today; a later one waits in
+            // its structure until its day comes (payroll:apply-salary-changes).
+            $employee->unsetRelation('salaryStructures');
+            if ($from > now()->toDateString()) {
+                $employee->applyPayInForce();
+            }
+        });
+
         // A record saved without a short name is given one: first and family
         // name, lengthened only as far as it takes to be nobody else's. One
         // that is already there - worked out earlier or typed by hand - is
         // never replaced here, whatever happens to the full name.
         static::saving(function (Employee $employee): void {
+            // Pay changed with no new effective date: it takes effect today,
+            // so the structure in force until now is kept (Part V 19.4).
+            if ($employee->exists && $employee->isDirty(SalaryStructure::PAY) && ! $employee->isDirty('salary_effective_date')) {
+                $employee->salary_effective_date = now()->toDateString();
+            }
             // A new payment method needs approving afresh (Part V 19.2).
             if ($employee->exists && $employee->isDirty('salary_payment_method')) {
                 $employee->salary_method_approved_by = null;
@@ -68,6 +95,48 @@ class Employee extends Model
                 }
             }
         });
+    }
+
+    public function salaryStructures(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SalaryStructure::class)->orderBy('effective_from');
+    }
+
+    /**
+     * The pay in force on a day: the latest structure that began by then, or
+     * the earliest one for a day before any (Part V 19.4). One is made from
+     * the record itself when none has been kept.
+     */
+    public function structureOn(string $date): SalaryStructure
+    {
+        $all = $this->relationLoaded('salaryStructures') ? $this->salaryStructures : $this->salaryStructures()->get();
+        $found = $all->filter(fn (SalaryStructure $s) => $s->effective_from->format('Y-m-d') <= $date)->last() ?? $all->first();
+
+        return $found ?? new SalaryStructure([
+            'employee_id' => $this->id,
+            'effective_from' => $this->salary_effective_date?->format('Y-m-d'),
+            ...collect(SalaryStructure::PAY)->mapWithKeys(fn ($key) => [$key => (float) $this->{$key}])->all(),
+        ]);
+    }
+
+    /** The record's pay set to the structure in force today, without logging it as an edit. */
+    public function applyPayInForce(): bool
+    {
+        $today = $this->structureOn(now()->toDateString());
+        $figures = collect(SalaryStructure::PAY)->mapWithKeys(fn ($key) => [$key => (float) $today->{$key}])->all();
+        $current = collect(SalaryStructure::PAY)->mapWithKeys(fn ($key) => [$key => (float) $this->{$key}])->all();
+        $date = $today->effective_from?->format('Y-m-d');
+        if ($figures == $current && $this->salary_effective_date?->format('Y-m-d') === $date) {
+            return false;
+        }
+        // Written straight to the row: inside a save's own events the model
+        // still compares with the values from before that save, and would
+        // skip what looks unchanged.
+        $values = [...$figures, 'salary_effective_date' => $date];
+        $this->newQueryWithoutScopes()->whereKey($this->getKey())->update($values);
+        $this->forceFill($values)->syncOriginalAttributes(array_keys($values));
+
+        return true;
     }
 
     /**
