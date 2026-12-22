@@ -28,9 +28,9 @@ class PasswordChangeTest extends ApiTestCase
         // The same password again is refused; a new one opens everything.
         $this->postJson($this->api('auth/password'), ['currentPassword' => $temporary, 'password' => $temporary, 'password_confirmation' => $temporary], $headers)
             ->assertStatus(422)->assertJsonValidationErrors('password');
-        $this->postJson($this->api('auth/password'), ['currentPassword' => 'wrong', 'password' => 'NewPass123', 'password_confirmation' => 'NewPass123'], $headers)
+        $this->postJson($this->api('auth/password'), ['currentPassword' => 'wrong', 'password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], $headers)
             ->assertStatus(422)->assertJsonValidationErrors('currentPassword');
-        $this->postJson($this->api('auth/password'), ['currentPassword' => $temporary, 'password' => 'NewPass123', 'password_confirmation' => 'NewPass123'], $headers)
+        $this->postJson($this->api('auth/password'), ['currentPassword' => $temporary, 'password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], $headers)
             ->assertOk()->assertJsonPath('data.mustChangePassword', false);
         $this->app['auth']->forgetGuards();
         $this->getJson($this->api('employees'), $headers)->assertOk();

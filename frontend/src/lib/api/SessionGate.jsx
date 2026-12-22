@@ -137,7 +137,7 @@ export default function SessionGate({ children }) {
   if (state === "mustChange") {
     return (
       <div className="min-h-screen bg-background px-4 py-10">
-        <ForcedPasswordChange onChanged={() => setState("loading")} />
+        <ForcedPasswordChange reason={session.user?.passwordChangeReason} onChanged={() => setState("loading")} />
         <ApiNotice />
       </div>
     );

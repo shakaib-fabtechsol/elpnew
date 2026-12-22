@@ -4,9 +4,9 @@ namespace App\Console\Commands;
 
 use App\Enums\Role;
 use App\Models\User;
+use App\Services\Security\PasswordPolicy;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * Creates the administrator who can sign in to a fresh installation - or
@@ -34,7 +34,7 @@ class CreateAdmin extends Command
 
         $check = Validator::make(
             ['email' => $email, 'password' => $password],
-            ['email' => ['required', 'email'], 'password' => ['required', Password::min(12)]],
+            ['email' => ['required', 'email'], 'password' => PasswordPolicy::rules()],
         );
         if ($check->fails()) {
             foreach ($check->errors()->all() as $message) {

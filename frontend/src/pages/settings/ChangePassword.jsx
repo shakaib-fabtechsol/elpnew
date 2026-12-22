@@ -22,7 +22,8 @@ import { api } from "@/lib/api/client";
  * rather than appearing after a failed submit, so the target is known up front.
  */
 const RULES = [
-  { key: "length", label: "At least 8 characters", test: (v) => v.length >= 8 },
+  // Part VI 21.5: the server also refuses a password known from a data breach.
+  { key: "length", label: "At least 12 characters", test: (v) => v.length >= 12 },
   { key: "upper", label: "One uppercase letter", test: (v) => /[A-Z]/.test(v) },
   { key: "lower", label: "One lowercase letter", test: (v) => /[a-z]/.test(v) },
   { key: "number", label: "One number", test: (v) => /\d/.test(v) },

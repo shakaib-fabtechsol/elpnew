@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -15,12 +16,19 @@ abstract class ApiTestCase extends TestCase
 {
     use RefreshDatabase;
 
+    /** What the breach service answers for a hash prefix: "SUFFIX:count" lines. */
+    protected static array $breachedRanges = [];
+
     protected bool $seed = true;
 
     protected function setUp(): void
     {
         Carbon::setTestNow('2026-10-09 10:00:00');
         parent::setUp();
+        // The breach service is never called from tests: no password is in a
+        // breach unless a test puts its hash range in $breachedRanges.
+        static::$breachedRanges = [];
+        Http::fake(['api.pwnedpasswords.com/*' => fn ($request) => Http::response(static::$breachedRanges[basename($request->url())] ?? '', 200)]);
     }
 
     protected function tearDown(): void

@@ -20,12 +20,18 @@ class SecurityEvent extends Model
 
     public const RECOVERY_REQUESTED = 'recovery_requested';
 
+    public const PASSWORD_CHANGED = 'password_changed';
+
+    public const PASSWORD_COMPROMISED = 'password_compromised';
+
     /** How each event reads. */
     public const LABELS = [
         self::SIGNED_IN => 'Signed in',
         self::SIGN_IN_FAILED => 'Failed sign-in attempt',
         self::SIGN_IN_RESTRICTED => 'Sign-in temporarily restricted',
         self::RECOVERY_REQUESTED => 'Account recovery requested',
+        self::PASSWORD_CHANGED => 'Password changed',
+        self::PASSWORD_COMPROMISED => 'Password found in a known data breach - change required',
     ];
 
     protected $fillable = ['user_id', 'email', 'event', 'ip', 'device', 'detail'];

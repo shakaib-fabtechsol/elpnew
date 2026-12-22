@@ -11,6 +11,7 @@ use App\Models\UserPreference;
 use App\Services\Permissions\Access;
 use App\Services\Permissions\PermissionCatalog;
 use App\Services\Security\LoginGuard;
+use App\Services\Security\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -44,6 +45,16 @@ class AuthController extends Controller
         }
 
         $guard->succeeded($data['email'], $user, $request);
+
+        // Part VI 21.5: a password kept the older way moves to Argon2id now;
+        // one that turns up in a known breach has to be changed first.
+        if (Hash::needsRehash($user->password)) {
+            $user->forceFill(['password' => $data['password']])->saveQuietly();
+        }
+        if (config('security.breach_check_at_sign_in') && ! $user->must_change_password && PasswordPolicy::compromised($data['password'])) {
+            $user->forceFill(['must_change_password' => true, 'password_change_reason' => PasswordPolicy::COMPROMISED])->saveQuietly();
+            SecurityEvent::record(SecurityEvent::PASSWORD_COMPROMISED, $request, $user);
+        }
         $token = $user->createToken($data['deviceName'] ?? 'web')->plainTextToken;
 
         return response()->json(['data' => ['token' => $token, 'user' => $this->profile($user)]]);
@@ -98,14 +109,16 @@ class AuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'currentPassword' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:currentPassword'],
+            'password' => [...PasswordPolicy::rules(), 'confirmed', 'different:currentPassword'],
         ], [
             'password.different' => 'Choose a password different from the one you were given.',
+            'password.uncompromised' => 'This password appears in a known data breach. Choose a different one.',
         ]);
         if (! Hash::check($data['currentPassword'], $user->password)) {
             throw ValidationException::withMessages(['currentPassword' => 'The current password is incorrect.']);
         }
-        $user->update(['password' => $data['password'], 'must_change_password' => false]);
+        $user->update(['password' => $data['password'], 'must_change_password' => false, 'password_change_reason' => null]);
+        SecurityEvent::record(SecurityEvent::PASSWORD_CHANGED, $request, $user);
         // A new password signs out every other device; this one stays signed in.
         $current = $user->currentAccessToken();
         $user->tokens()->when($current instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($current->id))->delete();
@@ -130,6 +143,7 @@ class AuthController extends Controller
             'roleLabel' => $user->role->label(),
             // Signed in with a password an administrator set: a new one must be chosen first.
             'mustChangePassword' => (bool) $user->must_change_password,
+            'passwordChangeReason' => $user->must_change_password ? $user->password_change_reason : null,
             'permissions' => [
                 'manage' => $user->can('manage'),
                 'pay' => $user->can('pay'),

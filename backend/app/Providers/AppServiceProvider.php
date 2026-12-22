@@ -17,11 +17,14 @@ use App\Services\Requests\GeminiRequestInterpreter;
 use App\Services\Requests\OpenAiRequestInterpreter;
 use App\Services\Requests\RequestInterpreter;
 use App\Services\Requests\RuleBasedRequestInterpreter;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Console\ServeCommand;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 
@@ -32,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Part VI 21.5: the breach check waits at most 3 seconds, then lets the password through.
+        $this->app->extend(UncompromisedVerifier::class, fn ($verifier, $app) => new NotPwnedVerifier($app[HttpFactory::class], 3));
+
         // The AI model everything but the request box asks: OpenAI when it
         // has a key, Gemini when only that one does, none otherwise.
         $this->app->bind(AiClient::class, fn () => match (true) {
