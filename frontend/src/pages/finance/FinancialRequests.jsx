@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { reloadDataset } from "@/lib/api/session";
 import { financialRequestsApi } from "@/lib/api/modules/financialRequests";
 import { CURRENT_USER } from "@/pages/dashboard/dashboardData";
+import { can } from "@/lib/access";
 import { employeeRecords } from "@/pages/employees/employeeData";
 import { REQUEST_TYPES, normaliseStatus } from "@/pages/employees/requestsHub";
 import { useRequestRows } from "@/pages/employees/sections/RequestsHub";
@@ -545,6 +546,17 @@ export default function FinancialRequests() {
   const me = employeeRecords.find((one) => one.id === CURRENT_USER.employeeId) || null;
   const { rows: myHistory } = useRequestRows(me);
   const acts = Boolean(CURRENT_USER.permissions?.manage || CURRENT_USER.permissions?.decide || CURRENT_USER.permissions?.pay);
+  // Part IV 11.4: Open Request only where it leads somewhere this person may
+  // go - the page a court fee or payment request lives on, a request they
+  // decide or pay, or their own. The server refuses the rest in any case.
+  const mayOpen = (row) => {
+    if (row.link) {
+      if (row.link.startsWith("/court-fee")) return can("courtFees.view");
+      if (row.link.startsWith("/expenses")) return can("expenses.view");
+      return can("paymentRequests.view");
+    }
+    return acts || (row.employee?.id != null && row.employee.id === CURRENT_USER.employeeId);
+  };
 
   // Every source, sorted newest first and counted, on the server.
   const allRows = useMemo(() => withIcons(list.data?.data), [list.data]);
@@ -778,7 +790,7 @@ export default function FinancialRequests() {
             onRetry={list.reload}
             searchPlaceholder="Search by request no., client, or opponent..."
             enableColumnSearch={false}
-            onRowClick={openRow}
+            onRowClick={(row) => (mayOpen(row) ? openRow(row) : setViewing(row))}
             currentPage={page}
             pageSize={pageSize}
             onPageChange={setPage}
@@ -792,10 +804,14 @@ export default function FinancialRequests() {
       <FinancialRequestStages
         row={viewing}
         onClose={() => setViewing(null)}
-        onOpen={(row) => {
-          setViewing(null);
-          openRow(row);
-        }}
+        onOpen={
+          viewing && mayOpen(viewing)
+            ? (row) => {
+                setViewing(null);
+                openRow(row);
+              }
+            : undefined
+        }
       />
       <RequestWorkflowDialog
         request={open}

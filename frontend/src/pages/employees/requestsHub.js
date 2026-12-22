@@ -151,6 +151,37 @@ export function longDate(value) {
   return `${d} ${MONTHS[Number(m) - 1] || m} ${y}`;
 }
 
+/** A moment with its time - "07 Nov 2026, 14:05" - or just the day when only the day is known. */
+export function stageMoment(value) {
+  const text = String(value || "");
+  if (!/T\d{2}:\d{2}/.test(text)) return longDate(text);
+  const at = new Date(text);
+  if (Number.isNaN(at.getTime())) return longDate(text);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(at.getDate())} ${MONTHS[at.getMonth()]} ${at.getFullYear()}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/**
+ * How long from one stage to the next (Part IV 11.2): "45 min", "3 h 20 min",
+ * "2 days 4 h". Where either end is only a day, in whole days ("Same day").
+ */
+export function elapsed(from, to) {
+  if (!from || !to) return "";
+  const timed = (v) => /T\d{2}:\d{2}/.test(String(v));
+  if (!timed(from) || !timed(to)) {
+    const days = Math.round((new Date(String(to).slice(0, 10)) - new Date(String(from).slice(0, 10))) / 86400000);
+    if (Number.isNaN(days) || days < 0) return "";
+    return days === 0 ? "Same day" : days === 1 ? "1 day" : days + " days";
+  }
+  const minutes = Math.round((new Date(to) - new Date(from)) / 60000);
+  if (Number.isNaN(minutes) || minutes < 0) return "";
+  if (minutes < 60) return Math.max(1, minutes) + " min";
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours + " h" + (minutes % 60 ? " " + (minutes % 60) + " min" : "");
+  const days = Math.floor(hours / 24);
+  return (days === 1 ? "1 day" : days + " days") + (hours % 24 ? " " + (hours % 24) + " h" : "");
+}
+
 /** 300 -> "300.000"; nothing for nothing. */
 export const omr = (value) =>
   value === null || value === undefined || value === "" || Number.isNaN(Number(value))
@@ -511,7 +542,8 @@ export function stagesOf(one) {
   const standing = standingOf(one);
   const r = one.record || {};
   const status = one.status;
-  const submitted = { key: "submitted", title: "Submitted", state: "done", at: one.date, by: one.employee };
+  // The first line of the history is the moment it was sent, to the minute.
+  const submitted = { key: "submitted", title: "Submitted", state: "done", at: events[0]?.at || one.date, by: one.employee };
 
   const reviewEvent = events.find((event) => /department|review/i.test(event.title));
   const decisionEvent = events.findLast((event) => /approv|reject|return|declin|decid/i.test(event.title));
@@ -530,22 +562,30 @@ export function stagesOf(one) {
     key: "decision",
     title: status === "Rejected" ? "Rejected" : status === "On Hold" ? "Returned" : "Approved",
     state: status === "Approved" ? "done" : status === "Rejected" || status === "On Hold" ? "stopped" : "waiting",
-    at: standing.decidedOn || decisionEvent?.at || "",
+    at: decisionEvent?.at || standing.decidedOn || "",
     by: decisionEvent?.by || "",
-    note: status === "Rejected" || status === "On Hold" ? standing.reason : "",
+    // What management wrote, whatever they decided (Part IV 11.2).
+    note:
+      status === "Rejected" || status === "On Hold"
+        ? standing.reason
+        : status === "Approved"
+          ? decisionEvent?.note || r.managementComment || ""
+          : "",
   };
 
   const stages = [submitted, review, decision];
-  // Money asked for is paid after it is approved; a leave or a letter is not.
-  if (one.amount != null && one.source !== "leave" && one.source !== "entitlement") {
+  // Part IV 11.1: money asked for is paid once approved; a leave or a letter
+  // is not, and a rejected request stops at its rejection.
+  if (one.amount != null && one.source !== "leave" && status !== "Rejected") {
     const paid = standing.paidOn;
+    const paidEvent = events.findLast((event) => /disburs|paid/i.test(event.title));
     stages.push({
       key: "paid",
       title: "Paid",
       state: paid ? "done" : status === "Approved" ? "current" : "waiting",
-      at: paid || "",
-      by: paid ? r.paidBy || "Finance" : "",
-      note: !paid && status === "Approved" ? "Waiting for payment" : "",
+      at: paid ? paidEvent?.at || paid : "",
+      by: paid ? paidEvent?.by || r.paidBy || "Finance" : "",
+      note: paid ? (paidEvent?.note && paidEvent.note !== r.paymentMethod ? paidEvent.note : "") : status === "Approved" ? "Waiting for payment" : "",
     });
   }
   return stages;

@@ -232,6 +232,12 @@ class FinancialRequestController extends Controller
                     // Approved and paid in one step: what was written there is about the payment.
                     'managementComment' => $paidWithDecision ? null : $decisionEvent?->reason,
                     'caseFileNo' => null,
+                    // When each stage happened, to the minute (Part IV 11.2).
+                    'times' => [
+                        'submitted' => $this->stamp($first?->created_at ?? $one->created_at),
+                        'decided' => $this->stamp($decisionEvent?->created_at),
+                        'paid' => $this->stamp($paidEvent?->created_at),
+                    ],
                     'disbursement' => $payment ? [
                         'method' => $payment->method,
                         'bank' => $payment->account?->bank_name ?? $payment->from_account,
@@ -330,6 +336,11 @@ class FinancialRequestController extends Controller
                         'by' => $fee->accountant_approved_by_name ?: $fee->finance_approved_by_name,
                         'comment' => null,
                     ] : null,
+                    'times' => [
+                        'submitted' => $this->stamp($fee->submitted_at),
+                        'decided' => $this->stamp($stage === 'rejected' ? $fee->rejected_at : $fee->finance_approved_at),
+                        'paid' => $this->stamp($stage === 'approved' ? $fee->finance_approved_at : null),
+                    ],
                     'link' => '/court-fee-payments/'.$fee->id,
                 ];
             });
@@ -375,6 +386,11 @@ class FinancialRequestController extends Controller
             'decision' => $record->decision?->label(),
             'managementComment' => $record->management_comment,
             'caseFileNo' => $record instanceof EntitlementRequest ? $record->case_file_no : null,
+            'times' => [
+                'submitted' => $this->stamp($record->created_at),
+                'decided' => $this->stamp($record->decided_at),
+                'paid' => $this->stamp($paid ? $record->paid_at : null),
+            ],
             'disbursement' => $paid ? [
                 'method' => $record->payment_method,
                 'bankAccount' => $record->bank_account,
@@ -497,6 +513,12 @@ class FinancialRequestController extends Controller
         }
 
         return null;
+    }
+
+    /** A moment as the screens show it: date and time, in the firm's time zone. */
+    private function stamp(mixed $value): ?string
+    {
+        return $value instanceof CarbonInterface ? $value->copy()->timezone(config('app.timezone'))->toIso8601String() : null;
     }
 
     private function day(mixed $value): ?string

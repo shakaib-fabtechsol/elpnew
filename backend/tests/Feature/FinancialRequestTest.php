@@ -255,6 +255,25 @@ class FinancialRequestTest extends ApiTestCase
         $this->assertSame('Other Entities', FinancialRequestController::payeeTypeOf(null));
     }
 
+    public function test_each_stage_carries_its_date_and_time(): void
+    {
+        // Part IV 11.2: who, when (to the minute) and how long each stage took.
+        $id = $this->as('aisha')->postJson($this->api('salary-advances'), ['amount' => 300, 'deductMonth' => 'December', 'deductYear' => 2026])->assertCreated()->json('data.id');
+        $this->travel(3)->hours();
+        $this->as('admin')->postJson($this->api("salary-advances/$id/decision"), ['decision' => 'full'])->assertOk();
+        $this->travel(1)->days();
+        $this->as('accounts')->postJson($this->api("salary-advances/$id/payment"), [
+            'paymentMethod' => 'Bank Transfer', 'paymentDate' => '2026-10-10', 'bankAccount' => 'Bank Muscat', 'paymentReference' => 'TRX-9',
+        ])->assertOk();
+
+        $row = collect($this->as('admin')->getJson($this->api('financial-requests'))->json('data'))
+            ->first(fn ($one) => $one['source'] === 'advance' && $one['recordId'] === $id);
+        $times = array_map(fn ($at) => \Carbon\CarbonImmutable::parse($at), $row['times']);
+
+        $this->assertSame(180, (int) $times['submitted']->diffInMinutes($times['decided']));
+        $this->assertSame(24 * 60, (int) $times['decided']->diffInMinutes($times['paid']));
+    }
+
     public function test_needs_a_signed_in_user(): void
     {
         $this->getJson($this->api('financial-requests'))->assertUnauthorized();

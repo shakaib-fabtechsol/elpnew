@@ -20,9 +20,11 @@ export function financialStages(row) {
   const decided = rejected || row.stage === "accounting" || row.stage === "approved";
   const paidOn = row.disbursement?.date || (row.stage === "approved" ? row.approvedAt : null);
   const by = row.employee?.name || "";
+  // To the minute where the server knows it (Part IV 11.2).
+  const times = row.times || {};
 
-  return [
-    { key: "submitted", title: "Submitted", state: "done", at: row.requestDate, by },
+  const stages = [
+    { key: "submitted", title: "Submitted", state: "done", at: times.submitted || row.requestDate, by },
     {
       key: "review",
       title: "Under Review",
@@ -33,17 +35,23 @@ export function financialStages(row) {
       key: "decision",
       title: rejected ? "Rejected" : returned ? "Returned" : "Approved",
       state: rejected || returned ? "stopped" : decided ? "done" : "waiting",
-      at: decided ? row.approvedAt || "" : "",
-      by: decided ? row.approvedBy || "" : "",
+      at: decided || returned ? times.decided || row.decidedAt || row.approvedAt || "" : "",
+      by: decided || returned ? row.decidedBy || row.approvedBy || "" : "",
+      note: decided || returned ? row.managementComment || "" : "",
     },
-    {
+  ];
+  // Part IV 11.1: a rejected request stops at its rejection - it is never paid.
+  if (!rejected) {
+    stages.push({
       key: "paid",
       title: "Paid",
       state: paidOn ? "done" : row.stage === "accounting" ? "current" : "waiting",
-      at: paidOn || "",
-      note: !paidOn && row.stage === "accounting" ? "Waiting for payment" : "",
-    },
-  ];
+      at: paidOn ? times.paid || paidOn : "",
+      by: paidOn ? row.disbursement?.by || "" : "",
+      note: paidOn ? row.disbursement?.comment || "" : row.stage === "accounting" ? "Waiting for payment" : "",
+    });
+  }
+  return stages;
 }
 
 function Fact({ label, children }) {

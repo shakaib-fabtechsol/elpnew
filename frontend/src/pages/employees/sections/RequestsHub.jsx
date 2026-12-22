@@ -39,6 +39,8 @@ import {
   collectRequests,
   detailsOf,
   longDate,
+  stageMoment,
+  elapsed,
   omr,
   stagesOf,
   standingOf,
@@ -549,6 +551,10 @@ export function RequestStages({ stages }) {
       <h3 className="mb-4 text-sm font-bold text-primary">Request Stages</h3>
       <ol className="grid gap-4 sm:flex sm:gap-0">
         {stages.map((stage, index) => {
+          // Part IV 11.2: how long since the stage before it - taken, or so far.
+          const before = stages.slice(0, index).findLast((one) => one.at)?.at;
+          const took =
+            index === 0 ? "" : stage.at ? elapsed(before, stage.at) : stage.state === "current" ? elapsed(before, new Date().toISOString()) : "";
           const Mark = stage.state === "done" ? CircleCheck : stage.state === "stopped" ? CircleX : stage.state === "current" ? Clock3 : null;
           return (
             <li key={stage.key} className="relative flex gap-3 sm:flex-1 sm:flex-col sm:items-center sm:gap-2 sm:text-center">
@@ -569,11 +575,20 @@ export function RequestStages({ stages }) {
                   {stage.title}
                   <span className="sr-only"> - {STAGE_WORD[stage.state]}</span>
                 </p>
-                {(stage.at || stage.by) && (
-                  <p className="text-xs text-muted-foreground">{[longDate(stage.at), stage.by].filter(Boolean).join(" · ")}</p>
+                {stage.by && <p className="text-xs text-muted-foreground">{stage.by}</p>}
+                {stage.at && <p className="numeric-value text-xs text-muted-foreground">{stageMoment(stage.at)}</p>}
+                {took && (
+                  <p className="text-xs text-primary/70">{stage.at ? "after " + took : "waiting " + took}</p>
                 )}
                 {stage.note && (
-                  <p className={cn("mt-0.5 text-xs", stage.state === "stopped" ? "text-red-700" : "text-amber-700")}>{stage.note}</p>
+                  <p
+                    className={cn(
+                      "mt-0.5 text-xs",
+                      stage.state === "stopped" ? "text-red-700" : stage.state === "done" ? "italic text-primary/80" : "text-amber-700"
+                    )}
+                  >
+                    {stage.note}
+                  </p>
                 )}
               </div>
             </li>
