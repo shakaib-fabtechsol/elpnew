@@ -175,6 +175,12 @@ final class PermissionAdvisor
         // The modules and the actions the instruction names.
         $modules = [];
         foreach (PermissionCatalog::modules() as $module => [$label]) {
+            // A module that is one act on another's records (Hold Salaries,
+            // Correct Payroll, Export Payroll) is meant only when the act is named.
+            $verb = mb_strtolower(strtok($label, ' '));
+            if (in_array($verb, ['hold', 'correct', 'export'], true) && ! str_contains($plain, $verb)) {
+                continue;
+            }
             $words = array_filter(preg_split('/[^a-z]+/', mb_strtolower($label)), fn ($word) => strlen($word) > 3 && ! in_array($word, ['requests', 'records', 'details', 'information', 'system'], true));
             foreach ($words as $word) {
                 if (str_contains($plain, rtrim($word, 's'))) {

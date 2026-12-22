@@ -9,6 +9,7 @@ use App\Models\FirmBankAccount;
 use App\Models\Loan;
 use App\Models\Notice;
 use App\Models\Payroll;
+use App\Models\PayrollAccessEvent;
 use App\Models\PayrollLine;
 use App\Models\SalaryAdvance;
 use App\Models\SalaryPayment;
@@ -22,6 +23,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -57,6 +59,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class PayrollController extends Controller
 {
     public const NOT_CALCULATED = 'Not Calculated';
+
+    /** The ending of a payment document kept encrypted. */
+    private const ENCRYPTED = '.enc';
 
     public function __construct(private PayrollCalculator $calculator, private RequestWorkflow $workflow) {}
 
@@ -262,7 +267,8 @@ class PayrollController extends Controller
      */
     public function reopen(Request $request): JsonResponse
     {
-        Gate::authorize('permission', 'salaries.approve');
+        // Part V 19.17: correcting is its own permission, apart from approving.
+        Gate::authorize('permission', 'payrollCorrections.edit');
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Say what needs amending.']);
         $payroll = $this->find($request);
         if ($payroll->status !== Payroll::APPROVED || $payroll->lines()->whereNotNull('salary_payment_id')->exists()) {
@@ -307,9 +313,40 @@ class PayrollController extends Controller
     public function document(Request $request, PayrollLine $line): StreamedResponse
     {
         Gate::authorize('permission', 'salaries.view');
-        abort_unless($line->payment_document && Storage::disk('local')->exists($line->payment_document), 404);
+        Gate::authorize('permission', 'payrollExports.view');
+        abort_unless($this->reaches($request->user(), $line->employee_id), 403);
+        $path = $line->payment_document;
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->download($line->payment_document, 'payroll-'.$line->payroll->month.'-payment'.'.'.pathinfo($line->payment_document, PATHINFO_EXTENSION));
+        // Kept encrypted (Part V 19.17); one stored before that is read as it is.
+        $encrypted = str_ends_with($path, self::ENCRYPTED);
+        $plain = $encrypted ? substr($path, 0, -strlen(self::ENCRYPTED)) : $path;
+        $name = 'payroll-'.$line->payroll->month.'-payment.'.pathinfo($plain, PATHINFO_EXTENSION);
+        PayrollAccessEvent::log($line->payroll->month, 'Downloaded', 'Payment document ('.$line->name.')', $request->user(), $request->ip());
+
+        return response()->streamDownload(function () use ($path, $encrypted) {
+            $bytes = Storage::disk('local')->get($path);
+            echo $encrypted ? Crypt::decryptString($bytes) : $bytes;
+        }, $name);
+    }
+
+    /**
+     * Records an export of the month taken from the Payroll page (Part V
+     * 19.17). The page builds the file only once this answers, so someone
+     * without the permission gets no file and every file is on record.
+     */
+    public function exported(Request $request): JsonResponse
+    {
+        Gate::authorize('permission', 'salaries.view');
+        Gate::authorize('permission', 'payrollExports.view');
+        $month = $this->month($request);
+        $data = $request->validate([
+            'scope' => ['required', 'in:view,all'],
+            'rows' => ['required', 'integer', 'min:0', 'max:100000'],
+        ]);
+        PayrollAccessEvent::log($month, 'Exported to Excel', ($data['scope'] === 'all' ? 'All employees' : 'Current view').' · '.$data['rows'].' rows', $request->user(), $request->ip());
+
+        return response()->json(['data' => ['recorded' => true]]);
     }
 
     /**
@@ -349,7 +386,12 @@ class PayrollController extends Controller
         }
 
         $account = FirmBankAccount::query()->findOrFail($data['bankAccountId']);
-        $document = $request->file('document')?->store('payroll/'.$payroll->month, 'local');
+        // Payment papers carry salary details: kept encrypted (Part V 19.17).
+        $document = null;
+        if ($file = $request->file('document')) {
+            $document = 'payroll/'.$payroll->month.'/'.$file->hashName().self::ENCRYPTED;
+            Storage::disk('local')->put($document, Crypt::encryptString($file->get()));
+        }
 
         DB::transaction(function () use ($payroll, $data, $request, $due, $account, $document) {
             foreach ($due as $line) {
@@ -486,7 +528,12 @@ class PayrollController extends Controller
             'returnedAt' => $payroll?->returned_at?->toIso8601String(),
             'returnedBy' => $payroll?->returner?->name,
             'returnReason' => $payroll?->return_reason,
-            'history' => array_reverse($payroll?->history ?? []),
+            // What was done to it, and every export and download of it (Part V 19.17).
+            'history' => collect(array_reverse($payroll?->history ?? []))
+                ->concat(PayrollAccessEvent::with('user')->where('month', $month)->get()->map(fn (PayrollAccessEvent $e) => [
+                    'action' => $e->action, 'by' => $e->user?->name ?? 'SADEED', 'at' => $e->created_at->toIso8601String(), 'note' => $e->detail,
+                ]))
+                ->sortByDesc('at')->values()->all(),
             // Unpaid, Partially Paid or Fully Paid, by the salaries paid.
             'payment' => [
                 'state' => ! in_array($payroll?->status, [Payroll::PARTIALLY_PAID, Payroll::PAID], true) ? 'Unpaid' : ($open->isEmpty() ? 'Fully Paid' : 'Partially Paid'),

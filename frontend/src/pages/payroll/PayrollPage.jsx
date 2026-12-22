@@ -76,6 +76,9 @@ const mayApprove = () => isAdmin() || can("salaries.approve");
 const mayPay = () => isAdmin() || can("salaries.pay");
 /** Holding a salary is its own permission, apart from paying (Part V 15.3). */
 const mayHold = () => isAdmin() || can("salaryHolds.edit");
+// Part V 19.17: correcting and exporting are permissions of their own.
+const mayCorrect = () => isAdmin() || can("payrollCorrections.edit");
+const mayExport = () => isAdmin() || can("payrollExports.view");
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTH_OPTIONS = MONTHS.map((label, i) => ({ value: String(i + 1).padStart(2, "0"), label }));
@@ -317,7 +320,7 @@ export default function PayrollPage() {
     );
   }
   // Amended only before anything is paid from it.
-  if (status === "Approved" && mayApprove() && !lines.some((line) => line.salaryNo)) {
+  if (status === "Approved" && mayCorrect() && !lines.some((line) => line.salaryNo)) {
     actions.push(
       <Button key="reopen" variant="outline" onClick={() => open("reopen")}>
         <Unlock className="me-2 size-4" aria-hidden="true" />
@@ -589,6 +592,18 @@ export default function PayrollPage() {
             itemLabel="employees"
             tableId="payroll"
             exportFileName={"payroll-" + month + ".csv"}
+            showExport={mayExport()}
+            onExport={async ({ scope, rows }) => {
+              // Every export is on the payroll's record first; no record, no file.
+              try {
+                await payrollApi.exported(month, scope, rows);
+                payroll.reload();
+                return true;
+              } catch (e) {
+                notify(e.message || "The export could not be recorded, so no file was made.");
+                return false;
+              }
+            }}
             isLoading={loading}
             searchPlaceholder="Search by employee, number, department or branch..."
             filters={<FilterPanel fields={fields} value={filters} onChange={setFilters} />}
@@ -899,7 +914,7 @@ function PaymentCell({ row, payrollStatus }) {
             {row.bankStatus === "Reconciled" ? "Reconciled with bank" : "Recorded · not yet reconciled"}
           </span>
         )}
-        {row.hasDocument && (
+        {row.hasDocument && mayExport() && (
           <PaperDownload paper={{ downloadPath: payrollApi.documentPath(row.id), fileName: "payment-" + row.salaryNo }} label="payment document" />
         )}
       </span>

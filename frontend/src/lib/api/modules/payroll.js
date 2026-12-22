@@ -25,6 +25,8 @@ export const payrollApi = {
   intelligence: (month) => api("payroll/intelligence", { query: { month } }).then((j) => j.data),
   /** The AI's reading of those, and its answer to a question (management only). */
   explain: (month, question) => post("intelligence/explain", { month, question: question || null }),
+  /** Puts an Excel export on the payroll's record (Part V 19.17); refused without the export permission. */
+  exported: (month, scope, rows) => post("exported", { month, scope, rows }),
   documentPath: (lineId) => "payroll/lines/" + lineId + "/document",
 };
 

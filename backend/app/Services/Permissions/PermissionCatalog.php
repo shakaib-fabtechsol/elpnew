@@ -78,6 +78,9 @@ final class PermissionCatalog
             'salaries' => ['Payroll Run', 'Monthly payroll (calculate, approve, mark paid) and salary transfers', ['view', 'create', 'approve', 'reject', 'pay']],
             // Part V 15.3: its own permission, apart from paying.
             'salaryHolds' => ['Hold Salaries', 'Hold a salary out of a payroll payment, with the reason, and release it', ['edit']],
+            // Part V 19.17: correcting and exporting are separate from preparing, approving and paying.
+            'payrollCorrections' => ['Correct Payroll', 'Unlock an approved payroll for amendment, with the reason (it then needs approval again)', ['edit']],
+            'payrollExports' => ['Export Payroll', 'Export the payroll to Excel and download its payment documents', ['view']],
             'expenses' => ['Expenses', 'General invoices and expense classification', self::MONEY],
             'paymentRequests' => ['Payment Requests', 'Requests for payment raised to finance', ['view', 'create', 'approve', 'reject', 'pay']],
             'taxes' => ['Taxes', 'VAT and tax records', ['view', 'create', 'edit']],
@@ -184,7 +187,7 @@ final class PermissionCatalog
                 ...$selfService,
                 ...$of(['financingRequests', 'entitlementRequests', 'allowanceRequests', 'endOfServiceRequests', 'salaries', 'expenses', 'paymentRequests', 'courtFees'], ['pay']),
                 ...$of(['salaries', 'expenses', 'paymentRequests', 'taxes', 'suppliers', 'banking'], ['view', 'create', 'edit']),
-                'salaryHolds.edit',
+                'salaryHolds.edit', 'payrollExports.view',
                 ...$of(['employees', 'employeeDocuments', 'payroll', 'bankDetails', 'clients', 'courtFees', 'firmSettings', 'reports'], ['view']),
             ])],
             'lawyer' => ['scope' => 'own', 'grants' => self::clean([

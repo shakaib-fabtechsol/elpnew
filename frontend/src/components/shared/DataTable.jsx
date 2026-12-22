@@ -108,6 +108,11 @@ export default function DataTable({
   loadError = false,
   onRetry,
   showExport = true,
+  /**
+   * Called before a file is made, with { scope: "view" | "all", rows }: a
+   * page that must put exports on record (Payroll) answers false to stop it.
+   */
+  onExport,
   // The Columns menu, for choosing which columns show.
   showColumns = true,
   /**
@@ -595,14 +600,18 @@ export default function DataTable({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-64">
                   <DropdownMenuItem
-                    onSelect={() =>
-                      downloadCsv(toCsv(shownColumns, orderedData), exportFileName)
-                    }
+                    onSelect={async () => {
+                      if (onExport && (await onExport({ scope: "view", rows: orderedData.length })) === false) return;
+                      downloadCsv(toCsv(shownColumns, orderedData), exportFileName);
+                    }}
                   >
                     Export current view ({orderedData.length})
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onSelect={() => downloadCsv(toCsv(ordered, data), exportFileName)}
+                    onSelect={async () => {
+                      if (onExport && (await onExport({ scope: "all", rows: data.length })) === false) return;
+                      downloadCsv(toCsv(ordered, data), exportFileName);
+                    }}
                   >
                     Export all {itemLabel || "records"} ({data.length})
                   </DropdownMenuItem>

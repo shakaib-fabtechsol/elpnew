@@ -328,6 +328,7 @@ Route::prefix('v1')->group(function () {
         Route::post('payroll/reopen', [PayrollController::class, 'reopen']);
         Route::post('payroll/hold', [PayrollController::class, 'hold']);
         Route::post('payroll/release', [PayrollController::class, 'release']);
+        Route::post('payroll/exported', [PayrollController::class, 'exported']);
         Route::get('payroll/lines/{line}/document', [PayrollController::class, 'document'])->whereNumber('line');
 
         /* ---------------------------------------------------------- notices */
