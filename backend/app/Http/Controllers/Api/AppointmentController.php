@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
+use App\Models\AuditLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,11 @@ class AppointmentController extends Controller
     {
         $data = $this->validated($request);
         $row = Appointment::query()->create([...$data, 'user_id' => $request->user()->id, 'created_by' => $request->user()->id]);
+
+        // Saved from a SADEED AI draft the person reviewed: on the audit log as an AI operation (9.12).
+        if ($request->boolean('via_ai')) {
+            AuditLog::record($request->user(), 'ai.created', $row, ['kind' => 'appointment']);
+        }
 
         return response()->json(['data' => $row->toRow()], 201);
     }

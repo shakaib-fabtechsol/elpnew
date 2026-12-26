@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Notice;
 use App\Models\Task;
 use App\Models\User;
@@ -63,6 +64,11 @@ class TaskController extends Controller
         abort_if($assignee !== $user->id && ! Access::allows($user, 'tasks.create'), 403, 'You may add tasks only for yourself.');
         $task = Task::query()->create([...$data, 'assignee_id' => $assignee, 'created_by' => $user->id]);
         $this->tellAssignee($task, $user);
+
+        // Saved from a SADEED AI draft the person reviewed: on the audit log as an AI operation (9.12).
+        if ($request->boolean('via_ai')) {
+            AuditLog::record($request->user(), 'ai.created', $task, ['kind' => 'task']);
+        }
 
         return response()->json(['data' => $task->load(['assignee', 'creator'])->toRow()], 201);
     }

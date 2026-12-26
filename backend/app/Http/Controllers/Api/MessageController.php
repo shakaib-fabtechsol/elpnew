@@ -74,6 +74,11 @@ class MessageController extends Controller
         ], ['recipient_id.not_in' => 'Choose someone other than yourself.']);
         $message = Message::query()->create([...$data, 'channel' => 'internal', 'sender_id' => $request->user()->id]);
 
+        // Saved from a SADEED AI draft the person reviewed: on the audit log as an AI operation (9.12).
+        if ($request->boolean('via_ai')) {
+            AuditLog::record($request->user(), 'ai.created', $message, ['kind' => 'message']);
+        }
+
         return response()->json(['data' => $message->load(['sender', 'recipient'])->toRow()], 201);
     }
 

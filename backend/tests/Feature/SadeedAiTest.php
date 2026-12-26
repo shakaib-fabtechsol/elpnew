@@ -85,4 +85,13 @@ class SadeedAiTest extends ApiTestCase
         $this->assertTrue($log->detail['before']['billable']);
         $this->assertFalse($log->detail['after']['billable']);
     }
+
+    public function test_a_record_saved_from_an_ai_draft_is_logged_as_an_ai_operation(): void
+    {
+        $this->as('aisha');
+        $this->postJson($this->api('tasks'), ['title' => 'Call the expert', 'via_ai' => true])->assertCreated();
+        $this->postJson($this->api('tasks'), ['title' => 'Typed by hand'])->assertCreated();
+        $this->assertSame(1, AuditLog::where('action', 'ai.created')->count());
+        $this->assertSame('Task', AuditLog::where('action', 'ai.created')->value('subject_type'));
+    }
 }
