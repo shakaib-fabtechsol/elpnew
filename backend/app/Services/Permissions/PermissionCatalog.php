@@ -45,6 +45,8 @@ final class PermissionCatalog
             'circulars' => ['Circulars', 'Firm circulars and their acknowledgements', self::CRUD],
             // A row of Add Employee's System Permissions sheet.
             'reports' => ['Reports', 'Firm reports and their figures', ['view', 'create', 'edit', 'delete', 'approve']],
+            // Everyone keeps their own tasks; these reach other people's.
+            'tasks' => ['Tasks & Follow-ups', 'Other people\'s tasks: see, assign, change and remove them', self::CRUD],
         ]],
         'legal' => ['Clients & Cases', 'The legal work of the firm', [
             'clients' => ['Clients', 'Client records and their contacts', [...self::CRUD, 'approve']],
@@ -52,6 +54,8 @@ final class PermissionCatalog
             'courtFees' => ['Court Fees', 'Court fee payments and their approval', ['view', 'create', 'edit', 'approve', 'reject', 'pay']],
             // A row of Add Employee's System Permissions sheet: the papers of a matter.
             'documents' => ['Documents', 'Matter documents and filed papers', [...self::CRUD, 'approve']],
+            // Everyone records and amends their own time; these reach other people's.
+            'timeEntries' => ['Time Entries', 'Other people\'s recorded hours on files: see and amend them', ['view', 'edit']],
         ]],
         'records' => ['Employee Records', 'Other employees\' files, within the record access set above', [
             'employees' => ['Employee Records', 'Personal, employment and contract information', self::CRUD],

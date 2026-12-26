@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AiCvController;
 use App\Http\Controllers\Api\AiOverviewController;
 use App\Http\Controllers\Api\AiSearchController;
+use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AssistanceRequestController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Banking\BankAccountBookController;
@@ -37,12 +38,15 @@ use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LookupController;
+use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NoticeController;
 use App\Http\Controllers\Api\NumberingController;
 use App\Http\Controllers\Api\OffboardingController;
 use App\Http\Controllers\Api\PaymentRequestController;
 use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\PreferenceController;
+use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\TimekeeperController;
 use App\Http\Controllers\Api\ProfileHistoryController;
 use App\Http\Controllers\Api\SalaryAdvanceController;
 use App\Http\Controllers\Api\SalaryMethodController;
@@ -332,6 +336,36 @@ Route::prefix('v1')->group(function () {
         Route::post('payroll/release', [PayrollController::class, 'release']);
         Route::post('payroll/exported', [PayrollController::class, 'exported']);
         Route::get('payroll/lines/{line}/document', [PayrollController::class, 'document'])->whereNumber('line');
+
+        /* ------------------------------- the Global Header's tools (v2.0) */
+        Route::get('timers', [TimekeeperController::class, 'timers']);
+        Route::post('timers', [TimekeeperController::class, 'start'])->middleware('throttle:60,1');
+        Route::post('timers/{timer}/pause', [TimekeeperController::class, 'pause']);
+        Route::post('timers/{timer}/resume', [TimekeeperController::class, 'resume']);
+        Route::post('timers/{timer}/toggle', [TimekeeperController::class, 'toggle']);
+        Route::post('timers/{timer}/save', [TimekeeperController::class, 'save']);
+        Route::delete('timers/{timer}', [TimekeeperController::class, 'discard']);
+        Route::get('time-entries', [TimekeeperController::class, 'entries']);
+        Route::patch('time-entries/{entry}', [TimekeeperController::class, 'amend']);
+        Route::get('time-entries/{entry}/amendments', [TimekeeperController::class, 'amendments']);
+
+        Route::get('tasks', [TaskController::class, 'index']);
+        Route::get('tasks/summary', [TaskController::class, 'summary']);
+        Route::post('tasks', [TaskController::class, 'store']);
+        Route::patch('tasks/{task}', [TaskController::class, 'update']);
+        Route::delete('tasks/{task}', [TaskController::class, 'destroy']);
+
+        Route::get('appointments', [AppointmentController::class, 'index']);
+        Route::post('appointments', [AppointmentController::class, 'store']);
+        Route::patch('appointments/{appointment}', [AppointmentController::class, 'update']);
+        Route::delete('appointments/{appointment}', [AppointmentController::class, 'destroy']);
+
+        Route::get('messages', [MessageController::class, 'index']);
+        Route::get('messages/summary', [MessageController::class, 'summary']);
+        Route::get('messages/recipients', [MessageController::class, 'recipients']);
+        Route::post('messages', [MessageController::class, 'store'])->middleware('throttle:60,1');
+        Route::post('messages/{message}/read', [MessageController::class, 'read']);
+        Route::patch('messages/{message}', [MessageController::class, 'associate']);
 
         /* ---------------------------------------------------------- notices */
         Route::get('notices', [NoticeController::class, 'index']);

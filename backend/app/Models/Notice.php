@@ -33,12 +33,20 @@ class Notice extends Model
     /**
      * The same notice to each of these people.
      *
+     * One event is told once (Global Header 9.13): a person who still has the
+     * very same notice unread is not sent it again. An escalation is a
+     * different notice - a new kind or title - and so always goes.
+     *
      * @param  iterable<User>|Collection<int, User>  $users
      */
     public static function send(iterable $users, string $kind, string $title, ?string $body = null, ?string $href = null): void
     {
         foreach ($users as $user) {
-            self::query()->create(['user_id' => $user->id, 'kind' => $kind, 'title' => $title, 'body' => $body, 'href' => $href]);
+            $same = ['user_id' => $user->id, 'kind' => $kind, 'title' => $title, 'body' => $body, 'href' => $href];
+            if (self::query()->where($same)->unread()->exists()) {
+                continue;
+            }
+            self::query()->create($same);
         }
     }
 
