@@ -2,6 +2,7 @@
 
 namespace App\Services\Timekeeper;
 
+use App\Models\AuditLog;
 use App\Models\Notice;
 use App\Models\TimeEntry;
 use App\Models\TimeEntryAmendment;
@@ -140,6 +141,7 @@ final class Timekeeper
                 'after' => $after,
                 'reason' => $reason,
             ]);
+            AuditLog::record($by, 'time_entry.amended', $entry, ['before' => $before, 'after' => $after, 'reason' => $reason]);
 
             return $entry->refresh();
         });

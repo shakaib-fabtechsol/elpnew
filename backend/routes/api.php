@@ -45,6 +45,8 @@ use App\Http\Controllers\Api\OffboardingController;
 use App\Http\Controllers\Api\PaymentRequestController;
 use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\PreferenceController;
+use App\Http\Controllers\Api\SadeedAiController;
+use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\TimekeeperController;
 use App\Http\Controllers\Api\ProfileHistoryController;
@@ -254,6 +256,10 @@ Route::prefix('v1')->group(function () {
         Route::post('ai/overview', AiOverviewController::class)->middleware('throttle:40,1');
         Route::post('ai/search', AiSearchController::class)->middleware('throttle:30,1');
         Route::post('ai/cv', AiCvController::class)->middleware('throttle:30,1');
+        Route::post('ai/assistant', [SadeedAiController::class, 'assistant'])->middleware('throttle:30,1');
+        Route::post('ai/smart-create', [SadeedAiController::class, 'smartCreate'])->middleware('throttle:30,1');
+        Route::get('ai/conversations', [SadeedAiController::class, 'conversations']);
+        Route::get('ai/conversations/{id}', [SadeedAiController::class, 'conversation'])->whereNumber('id');
 
         /* ------------------------------ the unified request (free text + AI) */
         Route::post('requests/interpret', [UnifiedRequestController::class, 'interpret'])->middleware('throttle:20,1');
@@ -338,6 +344,7 @@ Route::prefix('v1')->group(function () {
         Route::get('payroll/lines/{line}/document', [PayrollController::class, 'document'])->whereNumber('line');
 
         /* ------------------------------- the Global Header's tools (v2.0) */
+        Route::get('search', SearchController::class)->middleware('throttle:120,1');
         Route::get('timers', [TimekeeperController::class, 'timers']);
         Route::post('timers', [TimekeeperController::class, 'start'])->middleware('throttle:60,1');
         Route::post('timers/{timer}/pause', [TimekeeperController::class, 'pause']);
@@ -366,6 +373,7 @@ Route::prefix('v1')->group(function () {
         Route::post('messages', [MessageController::class, 'store'])->middleware('throttle:60,1');
         Route::post('messages/{message}/read', [MessageController::class, 'read']);
         Route::patch('messages/{message}', [MessageController::class, 'associate']);
+        Route::post('feedback', [MessageController::class, 'feedback'])->middleware('throttle:10,1');
 
         /* ---------------------------------------------------------- notices */
         Route::get('notices', [NoticeController::class, 'index']);

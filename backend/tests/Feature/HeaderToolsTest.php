@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Employee;
 use App\Models\Message;
 use App\Models\Notice;
 use App\Models\Task;
@@ -128,5 +129,35 @@ class HeaderToolsTest extends ApiTestCase
         Notice::where('user_id', $user->id)->update(['read_at' => now()]);
         Notice::send([$user], 'legal-alert', 'Appeal deadline in 3 days', null, '/litigation/1');
         $this->assertSame(3, Notice::where('user_id', $user->id)->count());
+    }
+
+    public function test_search_lists_only_what_the_person_may_see(): void
+    {
+        $employee = Employee::query()->where('id', '!=', User::where('email', 'ahmed@sadeed.om')->value('employee_id'))->firstOrFail();
+        $needle = substr($employee->name, 0, 4);
+
+        $this->as('admin');
+        $results = collect($this->getJson($this->api('search?q='.urlencode($needle)))->assertOk()->json('data'));
+        $this->assertTrue($results->contains('key', 'employees:'.$employee->id));
+        $hit = $results->firstWhere('key', 'employees:'.$employee->id);
+        $this->assertSame('/employees/'.$employee->id, $hit['href']);
+        $this->assertNotEmpty($hit['preview']);
+
+        // An employee with only their own record's reach never sees another's,
+        // in the list or its preview (criterion 1).
+        $this->app['auth']->forgetGuards();
+        $this->as('ahmed');
+        $theirs = collect($this->getJson($this->api('search?q='.urlencode($needle)))->assertOk()->json('data'));
+        $this->assertFalse($theirs->contains('key', 'employees:'.$employee->id));
+
+        $this->getJson($this->api('search?q=a'))->assertUnprocessable();
+    }
+
+    public function test_feedback_reaches_the_administrators_inbox(): void
+    {
+        $this->as('ahmed');
+        $this->postJson($this->api('feedback'), ['kind' => 'issue', 'body' => 'The payslip shows the wrong month.', 'page' => '/payroll'])
+            ->assertCreated()->assertJsonPath('data.ok', true);
+        $this->assertTrue(Message::where('recipient_id', $this->id('admin'))->where('subject', 'Issue report from '.User::find($this->id('ahmed'))->name)->exists());
     }
 }

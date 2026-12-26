@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\Permissions\Access;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,6 +22,7 @@ use Illuminate\Validation\Rule;
  *   POST  /messages                           send an internal message
  *   POST  /messages/{id}/read                 mark it read
  *   PATCH /messages/{id}                      link it to a client, case or service
+ *   POST  /feedback                           a suggestion or issue, to the firm's administrators' Inbox
  */
 class MessageController extends Controller
 {
@@ -94,6 +97,29 @@ class MessageController extends Controller
         $message->update(['related_type' => $data['related_type'] ?? null, 'related_ref' => $data['related_type'] ? $data['related_ref'] : null]);
 
         return response()->json(['data' => $message->load(['sender', 'recipient'])->toRow()]);
+    }
+
+    /** Feedback from the account menu (Help & Resources): a message to whoever runs the firm's SADEED. */
+    public function feedback(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['suggestion', 'feedback', 'issue'])],
+            'body' => ['required', 'string', 'max:5000'],
+            'page' => ['nullable', 'string', 'max:300'],
+        ]);
+        $user = $request->user();
+        $admins = User::query()->with('employee')->whereKeyNot($user->id)->get()->filter(fn (User $one) => Access::allows($one, 'firmSettings.edit'));
+        $label = ['suggestion' => 'Suggestion', 'feedback' => 'Feedback', 'issue' => 'Issue report'][$data['kind']];
+        foreach ($admins as $admin) {
+            Message::query()->create([
+                'channel' => 'internal', 'sender_id' => $user->id, 'recipient_id' => $admin->id,
+                'subject' => $label.' from '.$user->name,
+                'body' => $data['body'].(! empty($data['page']) ? "\n\nPage: ".$data['page'] : ''),
+            ]);
+        }
+        AuditLog::record($user, 'feedback.sent', null, ['kind' => $data['kind'], 'to' => $admins->count()]);
+
+        return response()->json(['data' => ['ok' => true, 'sentTo' => $admins->count()]], 201);
     }
 
     /** Whether the firm's email and WhatsApp accounts are connected yet. */
