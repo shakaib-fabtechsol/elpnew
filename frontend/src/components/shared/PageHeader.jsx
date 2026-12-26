@@ -4,6 +4,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trailFor } from "@/lib/navigation";
+import { useActionSlot } from "@/lib/pageActions";
+import { useCurrentPlace } from "@/lib/workspace";
+import { useSectionBarShown } from "@/components/layout/SectionBar";
 import { cn } from "@/lib/utils";
 import { InsideProfile, PROFILE_ACTIONS } from "./profileContext";
 
@@ -44,6 +47,14 @@ export default function PageHeader({
   // then draws only its buttons, on that title's row.
   const inside = useContext(InsideProfile);
   const [host, setHost] = useState(null);
+  // Global Header v2.0, sections 5 and 6: on a section's own page the title
+  // area above already names the section and its open tab, so a tab's main
+  // page drops its own title rather than repeat it; and the page's create
+  // button goes to the far end of its table's toolbar.
+  const barShown = useSectionBarShown();
+  const place = useCurrentPlace(pathname);
+  const slot = useActionSlot();
+  const tabPage = barShown && place?.tab && (pathname === place.tab.path || pathname === place.tab.path + "/");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the row is drawn by the layout above, found once it is on the page
     if (inside) setHost(document.getElementById(PROFILE_ACTIONS));
@@ -67,6 +78,37 @@ export default function PageHeader({
       </>
     );
     return host && (backTo || action || onAdd) ? createPortal(buttons, host) : null;
+  }
+
+  const actions = (action || onAdd) && (
+    <>
+      {action}
+      {onAdd && (
+        <Button type="button" variant={addVariant} className="h-9 rounded-[6px]" onClick={onAdd}>
+          <Plus className="me-2 h-4 w-4" />
+          {addLabel}
+        </Button>
+      )}
+    </>
+  );
+  if (barShown) {
+    const sent = slot && actions ? createPortal(actions, slot) : null;
+    // No table to sit on: the buttons keep a row of their own, at the far end.
+    const ownRow = !slot && actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null;
+    if (tabPage) return sent || ownRow;
+    return (
+      <div className={cn("space-y-2", className)}>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-primary">
+            {Icon && <Icon strokeWidth={1.5} className="size-5 shrink-0" aria-hidden="true" />}
+            {title}
+          </h2>
+          {ownRow}
+        </div>
+        {note && <p className="-mt-1 text-sm text-primary/75">{note}</p>}
+        {sent}
+      </div>
+    );
   }
 
   return (

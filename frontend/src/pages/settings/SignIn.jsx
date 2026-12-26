@@ -63,7 +63,7 @@ export default function SignIn({
     setError("");
     try {
       const user = await signIn(email.trim(), password);
-      if (!stayOnPage) navigate("/dashboard");
+      if (!stayOnPage) navigate("/");
       onSignedIn?.(user);
     } catch (failure) {
       setError(failure.field?.("email") || failure.message);

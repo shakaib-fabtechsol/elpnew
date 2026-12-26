@@ -4,9 +4,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import DataTable from "@/components/shared/DataTable";
+import PageHeader from "@/components/shared/PageHeader";
 import ActiveFilters from "@/components/shared/ActiveFilters";
 import { IdStatusDot, isEndedStatus } from "@/components/shared/panels";
-import { Scale, Plus, Eye, Edit } from "lucide-react";
+import { Scale, Eye, Edit } from "lucide-react";
 import { useListFilter } from "@/lib/useListFilter";
 import { daysUntil, formatDate } from "@/pages/dashboard/dashboardData";
 import { cases, courtLevel } from "./litigationData";
@@ -128,26 +129,14 @@ export default function LitigationList() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 sm:p-3 rounded-xl bg-primary">
-            <Scale className="h-5 w-5 sm:h-6 sm:w-6 text-primary-foreground" />
-          </div>
-          <div className="page-title-row">
-            <h1 className="text-xl sm:text-2xl font-bold text-primary">
-              Running Cases
-            </h1>
-            <p className="text-xs sm:text-sm text-primary/75">
-              Manage litigation cases
-            </p>
-          </div>
-        </div>
-        <Button onClick={() => navigate('/litigation/register')}>
-          <Plus className="me-2 h-4 w-4" />
-          Register Case
-        </Button>
-      </div>
+      <PageHeader
+        icon={Scale}
+        title="Active Cases"
+        note="Manage litigation cases"
+        onAdd={() => navigate('/litigation/register')}
+        addVariant="default"
+        addLabel="Register Case"
+      />
 
       <ActiveFilters
         filters={active}

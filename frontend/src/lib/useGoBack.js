@@ -15,7 +15,7 @@ import { useNavigate, useLocation } from "react-router-dom";
  * Nothing here depends on anything having been saved, so it works just as well
  * on a form somebody opened and then thought better of.
  */
-export function useGoBack(fallback = "/dashboard") {
+export function useGoBack(fallback = "/") {
   const navigate = useNavigate();
   const location = useLocation();
 

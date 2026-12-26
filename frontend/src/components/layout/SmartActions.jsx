@@ -27,7 +27,7 @@ import { canEditFirmSettings } from "@/lib/permissions";
  *   Smart Request   the Add Request window, for the person signed in.
  */
 
-const CHOICES = [
+export const CHOICES = [
   {
     key: "employee",
     title: "Add Employee",
@@ -60,7 +60,7 @@ const CHOICES = [
     title: "Add New Case",
     note: "Create a new case and link it to the relevant client.",
     icon: Scale,
-    tone: "bg-orange-50 text-orange-600",
+    tone: "bg-indigo-50 text-indigo-700",
     to: "/litigation/register",
     allowed: () => true,
   },
@@ -90,7 +90,7 @@ const RECORD_NAME = { employee: "a new Employee", client: "a new Client", partne
  * then asks for the documents, and Continue opens its form with them.
  * `onClose` closes the + Create window it is shown in.
  */
-function SmartAddPanel({ onClose }) {
+export function SmartAddPanel({ onClose, only }) {
   const navigate = useNavigate();
   const [picked, setPicked] = useState(null); // the chosen card
   const [items, setItems] = useState([]); // [{ file, kind, label, pointsTo }]
@@ -186,7 +186,7 @@ function SmartAddPanel({ onClose }) {
             <p className="text-primary/75">Choose the type of record you want to add to the system.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {CHOICES.filter((one) => one.allowed()).map((one) => {
+            {CHOICES.filter((one) => one.allowed() && (!only || only.includes(one.key))).map((one) => {
               const Icon = one.icon;
               return (
                 <button
@@ -304,7 +304,7 @@ function SmartAddPanel({ onClose }) {
 }
 
 /** Add Request for the person signed in, with their own history - inside the + Create window. */
-function SmartRequestPanel({ onClose }) {
+export function SmartRequestPanel({ onClose }) {
   const employee = employeeRecords.find((one) => one.id === CURRENT_USER.employeeId) || null;
   const { rows } = useRequestRows(employee);
   return (

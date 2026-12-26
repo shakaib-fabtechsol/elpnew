@@ -24,6 +24,7 @@ export const session = { user: null };
 function applyUser(profile) {
   session.user = profile;
   Object.assign(CURRENT_USER, {
+    id: profile.id,
     name: profile.name,
     role: profile.role,
     group: GROUP[profile.role] || "",

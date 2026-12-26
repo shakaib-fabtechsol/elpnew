@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ExcelIcon from "./ExcelIcon";
+import { offerActionSlot } from "@/lib/pageActions";
 import {
   Table,
   TableBody,
@@ -202,6 +203,8 @@ export default function DataTable({
     }
   };
   const toolbarRef = useRef(null);
+  const actionSlot = useRef(null);
+  useEffect(() => offerActionSlot(actionSlot.current), []);
   const [toolbarHeight, setToolbarHeight] = useState(0);
   // The styled scroll area scrolls both ways, which would hold a frozen
   // heading inside it instead of against the page.
@@ -631,8 +634,13 @@ export default function DataTable({
               record rather than on the view of the list, and a list inside a
               record has no page title for them to sit beside. A list that can
               be added to in more than one way shows each, side by side. */}
-          {(onAdd || moreAdds.length > 0) && !addPanel && (
-            <div className="ms-auto flex shrink-0 items-center gap-2">
+          {/* The page's own create button lands here too (Global Header 6:
+              "+ Register Case" on the side opposite the controls), sent by
+              its page header; see lib/pageActions. */}
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            <span ref={actionSlot} className="contents" />
+              {(onAdd || moreAdds.length > 0) && !addPanel && (
+                <>
               {moreAdds.map((action) => (
                 <Button key={action.label} type="button" variant="add" className="h-9 rounded-[6px]" onClick={action.onClick}>
                   <Plus className="me-2 h-4 w-4" />
@@ -644,9 +652,9 @@ export default function DataTable({
                   <Plus className="me-2 h-4 w-4" />
                   {addLabel}
                 </Button>
+              )}</>
               )}
-            </div>
-          )}
+          </div>
         </div>
       </div>
 

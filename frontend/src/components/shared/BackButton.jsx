@@ -11,7 +11,7 @@ import { useGoBack } from "@/lib/useGoBack";
  * out afresh. See `useGoBack` for what "back" means.
  */
 export default function BackButton({
-  fallback = "/dashboard",
+  fallback = "/",
   onBack,
   label,
   className,

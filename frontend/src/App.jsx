@@ -25,6 +25,13 @@ import Reports from "@/pages/Reports";
 // Profile Module
 import ProfileInfo from "@/pages/profile/ProfileInfo";
 import Tasks from "@/pages/profile/Tasks";
+import Today from "@/pages/today/Today";
+import MyWorkspace from "@/pages/workspace/MyWorkspace";
+import TimeEntries from "@/pages/time/TimeEntries";
+import CalendarPage from "@/pages/calendar/CalendarPage";
+import InboxPage from "@/pages/inbox/InboxPage";
+import PersonalSettings from "@/pages/settings/PersonalSettings";
+import { useLandingPage } from "@/lib/landing";
 
 // Clients Module
 import ClientsList from "@/pages/clients/ClientsList";
@@ -88,6 +95,11 @@ import PostJudgement from "@/pages/litigation/PostJudgement";
 import Execution from "@/pages/litigation/Execution";
 
 /** Suppliers are Business Partners now: an old /suppliers link lands on its new address. */
+// The index page: wherever the person chose to land in Personal Settings.
+function Landing() {
+  return <Navigate to={useLandingPage()} replace />;
+}
+
 function FormerSuppliersLink() {
   const { pathname, search } = useLocation();
   return <Navigate to={pathname.replace(/^\/suppliers/, "/business-partners") + search} replace />;
@@ -119,8 +131,14 @@ function App() {
           <ViolationsProvider>
           <Routes>
             <Route path="/" element={<MainLayout />}>
-              {/* Default redirect to dashboard */}
-              <Route index element={<Navigate to="/dashboard" replace />} />
+              {/* Each person opens on their own landing page: Today or My Workspace */}
+              <Route index element={<Landing />} />
+              <Route path="today" element={<Today />} />
+              <Route path="workspace" element={<MyWorkspace />} />
+              <Route path="time-entries" element={<TimeEntries />} />
+              <Route path="calendar" element={<CalendarPage />} />
+              <Route path="inbox" element={<InboxPage />} />
+              <Route path="settings/personal" element={<PersonalSettings />} />
 
               {/* Company Settings */}
               <Route path="settings/firm" element={<LawFirmProfile />} />

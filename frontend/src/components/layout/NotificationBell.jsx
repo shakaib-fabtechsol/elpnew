@@ -6,8 +6,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { usePreference } from "@/lib/preferences";
+import { MUTED_KEY, isMuted } from "@/lib/notifications/categories";
+import { HeaderIcon } from "./header/HeaderPopup";
 import { useClients } from "@/lib/clients/context";
 import { useSuppliers } from "@/lib/suppliers/context";
 import {
@@ -113,8 +115,10 @@ export default function NotificationBell() {
     b.expiryDate.localeCompare(a.expiryDate)
   );
   const { notices, readAll } = useNotices();
+  // Non-critical kinds the person turned off are left out; mandatory ones never are.
+  const [muted] = usePreference(MUTED_KEY, []);
   // What SADEED told this person - newest first, above everything else.
-  const told = notices.map((one) => ({
+  const told = notices.filter((one) => !isMuted(one.kind, muted)).map((one) => ({
     id: "notice:" + one.id,
     title: one.title,
     detail: one.body || "",
@@ -160,33 +164,14 @@ export default function NotificationBell() {
   return (
     <DropdownMenu open={open} onOpenChange={openPanel}>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative me-1 hover:bg-white/10"
-          title={
-            hasUnread
-              ? risky.length
-                ? unread.length + " unread alerts"
-                : unread.length + " documents expiring or expired"
-              : "Notifications"
-          }
-        >
-          <Bell
-            className={cn(
-              "h-5 w-5",
-              "text-white"
-            )}
-          />
-          {hasUnread && (
-            <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-              {unread.length}
-            </span>
-          )}
-          <span className="sr-only">
-            {hasUnread ? unread.length + " unread alerts" : "Notifications"}
-          </span>
-        </Button>
+        {/* The number unread, on the bell only (Global Header 8: no counters
+            on every icon). Reading a notice never completes what it is about. */}
+        <HeaderIcon
+          icon={Bell}
+          label="Notifications"
+          hint={hasUnread ? unread.length + " unread" : "What has changed that you need to know"}
+          count={unread.length}
+        />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent

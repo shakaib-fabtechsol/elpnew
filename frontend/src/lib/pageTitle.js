@@ -20,7 +20,13 @@ const APP = "SADEED";
 /** [pattern, title]: checked in order, the first that fits wins. */
 const PAGES = [
   [/^\/login$/, "Sign In"],
-  [/^\/(dashboard)?$/, "My Dashboard"],
+  [/^\/dashboard$/, "My Dashboard"],
+  [/^\/today$/, "Today"],
+  [/^\/workspace$/, "My Workspace"],
+  [/^\/time-entries$/, "Time Entries"],
+  [/^\/calendar$/, "Calendar"],
+  [/^\/inbox$/, "Inbox"],
+  [/^\/settings\/personal$/, "Personal Settings"],
 
   // Human Resources
   [/^\/employees$/, "Employees"],

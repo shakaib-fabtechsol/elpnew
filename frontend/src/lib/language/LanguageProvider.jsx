@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LanguageContext } from "./context";
+import { setPreference, usePreference } from "@/lib/preferences";
 
 const STORAGE_KEY = "yands.language";
 
@@ -16,12 +17,28 @@ function stored() {
 /**
  * Holds the language the interface is read in.
  *
- * Kept in the browser rather than on the record, because it is a property of
- * the person reading and not of the firm: two people at the same desk can want
- * different languages, and neither choice belongs in the database.
+ * Each person's own choice (Global Header 9.10 and 9.11): kept with their
+ * preferences on the server, so it follows them to another device and never
+ * changes anybody else's. The browser keeps a copy only so the sign-in page,
+ * shown before anybody is known, opens in the language last used here.
  */
 export default function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(stored);
+  const [kept] = usePreference("language");
+
+  // Signed in: the language this person chose, wherever they chose it.
+  useEffect(() => {
+    if ((kept === "en" || kept === "ar") && kept !== language) {
+      setLanguageState(kept);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, kept);
+      } catch {
+        // The server holds it; the copy here is a courtesy.
+      }
+    }
+    // Only when the kept choice changes: a choice made here is sent up below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept]);
 
   /**
    * The document itself is told which language it is in, and which way it
@@ -44,6 +61,7 @@ export default function LanguageProvider({ children }) {
 
   const setLanguage = (next) => {
     setLanguageState(next);
+    setPreference("language", next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
