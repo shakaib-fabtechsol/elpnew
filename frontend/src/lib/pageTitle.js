@@ -58,6 +58,8 @@ const PAGES = [
 
   // Litigation
   [/^\/litigation\/register$/, "Register Case"],
+  [/^\/litigation\/new$/, "New Case File"],
+  [/^\/litigation\/[^/]+$/, "Case File"],
   [/^\/litigation\/[^/]+\/hearing$/, "Hearing"],
   [/^\/litigation\/[^/]+\/judgement$/, "Judgement"],
   [/^\/litigation\/[^/]+\/execution$/, "Execution"],

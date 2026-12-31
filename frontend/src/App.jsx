@@ -14,6 +14,7 @@ import LeavesProvider from "@/lib/leaves/LeavesProvider";
 import BonusesProvider from "@/lib/bonuses/BonusesProvider";
 import AdvancesProvider from "@/lib/advances/AdvancesProvider";
 import ViolationsProvider from "@/lib/violations/ViolationsProvider";
+import { LitigationProvider } from "@/context/LitigationContext";
 import SessionGate from "@/lib/api/SessionGate";
 import { GlobalLoader } from "@/components/shared/Loader";
 
@@ -90,6 +91,7 @@ import CommissionsPage from "@/pages/firm/CommissionsPage";
 // Litigation Module
 import LitigationList from "@/pages/litigation/LitigationList";
 import Registration from "@/pages/litigation/Registration";
+import CaseDetail from "@/pages/litigation/CaseDetail";
 import CourtHearing from "@/pages/litigation/CourtHearing";
 import PostJudgement from "@/pages/litigation/PostJudgement";
 import Execution from "@/pages/litigation/Execution";
@@ -129,6 +131,7 @@ function App() {
           <BonusesProvider>
           <AdvancesProvider>
           <ViolationsProvider>
+          <LitigationProvider>
           <Routes>
             <Route path="/" element={<MainLayout />}>
               {/* Each person opens on their own landing page: Today or My Workspace */}
@@ -238,6 +241,8 @@ function App() {
               {/* Litigation Module */}
               <Route path="litigation" element={<LitigationList />} />
               <Route path="litigation/register" element={<Registration />} />
+              {/* The case file: opened from its file number, with the case options down the side */}
+              <Route path="litigation/:id" element={<CaseDetail />} />
               <Route path="litigation/:id/hearing" element={<CourtHearing />} />
               <Route
                 path="litigation/:id/judgement"
@@ -251,6 +256,7 @@ function App() {
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
+          </LitigationProvider>
           </ViolationsProvider>
           </AdvancesProvider>
           </BonusesProvider>
